@@ -147,8 +147,11 @@ export function createMem0MemoryStore(options: CreateMem0Options): Mem0MemorySto
     Memory: new (config?: Partial<MemoryConfig>) => Mem0Client;
   };
 
-  const baseUrl = (options.baseUrl ?? "http://localhost:11434").replace(/\/+$/, "");
-  const openAiBaseUrl = baseUrl.endsWith("/v1") ? baseUrl : `${baseUrl}/v1`;
+  const baseUrl = normalizeBaseUrl(options.baseUrl ?? "http://localhost:11434");
+  const embedBaseUrl = normalizeBaseUrl(options.embedBaseUrl ?? baseUrl);
+  const llmBaseUrl = normalizeBaseUrl(options.llmBaseUrl ?? baseUrl);
+  const embedApiKey = options.embedApiKey ?? options.apiKey ?? "ollama";
+  const llmApiKey = options.llmApiKey ?? options.apiKey ?? "ollama";
   const dimensions = options.dimensions;
   const mem0DbPath = options.dbPath;
 
@@ -156,8 +159,8 @@ export function createMem0MemoryStore(options: CreateMem0Options): Mem0MemorySto
     embedder: {
       provider: "openai",
       config: {
-        apiKey: options.apiKey ?? "ollama",
-        baseURL: openAiBaseUrl,
+        apiKey: embedApiKey,
+        baseURL: toOpenAiV1(embedBaseUrl),
         model: options.embedModel ?? "bge-m3",
         embeddingDims: dimensions
       }
@@ -165,8 +168,8 @@ export function createMem0MemoryStore(options: CreateMem0Options): Mem0MemorySto
     llm: {
       provider: "openai",
       config: {
-        apiKey: options.apiKey ?? "ollama",
-        baseURL: openAiBaseUrl,
+        apiKey: llmApiKey,
+        baseURL: toOpenAiV1(llmBaseUrl),
         model: options.chatModel ?? "qwen2.5:7b",
         temperature: 0.1
       }
@@ -198,4 +201,12 @@ export function createMem0MemoryStore(options: CreateMem0Options): Mem0MemorySto
 function clampScore(value: number): number {
   if (!Number.isFinite(value)) return 0;
   return Math.max(0, Math.min(1, value));
+}
+
+function normalizeBaseUrl(value: string): string {
+  return value.replace(/\/+$/, "");
+}
+
+function toOpenAiV1(baseUrl: string): string {
+  return baseUrl.endsWith("/v1") ? baseUrl : `${baseUrl}/v1`;
 }

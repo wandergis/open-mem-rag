@@ -37,6 +37,24 @@ npm run smoke:magpie
 
 脚本会用 HashEmbedder 建一个临时知识库，上传中文文本 PDF，然后通过 Magpie 的 LLM 做引用问答；成功时打印回答和 sources 数。
 
+### 完整 E2E（bge-m3 + Magpie + mem0）
+
+先确保 Ollama 有 `bge-m3`：
+
+```bash
+ollama pull bge-m3
+export MAGPIE_BASE_URL=http://127.0.0.1:3425
+export MAGPIE_API_KEY=...
+npm run smoke:full
+```
+
+这条链路会用真实 `bge-m3` 做文档和 mem0 的向量召回，用 Magpie LLM 做回答和 mem0 抽取，验证：
+
+- 中文文本 PDF 入库和语义检索
+- 带引用编号的 SSE 回答
+- 第一轮偏好自动写入 mem0
+- 新 session 仅靠 mem0 记忆回答偏好
+
 ## 模块用法
 
 ```ts
@@ -134,6 +152,7 @@ SSE 事件：
 - `sqlite-vec` 的 `vec0` 表使用 cosine 距离；写入主键使用 `BigInt`。
 - 一个模块实例对应一个逻辑租户；不要跨租户共享同一个 `dbPath`。
 - 长期记忆默认使用 mem0 OSS，落在 `${dbPath}.mem0.db`；mem0 使用 OpenAI 兼容的 Ollama embedder/LLM，并强制关闭匿名遥测。
+- mem0 的 embedding 和 LLM 可以分开配置：`embedBaseUrl` / `embedApiKey` 指向 Ollama，`llmBaseUrl` / `llmApiKey` 指向 Magpie 或其他网关。
 - mem0 默认 `infer: true`，由 LLM 抽取/合并记忆；qwen2.5:7b 的结构化输出需要实测，失败时可设 `MEM0_INFER=false`，退回直接存储原文。
 - `memoryBackend: "lightweight"` 使用模块内置的 `memories` / `vec_memories` 表，适合离线测试或不引入 mem0 的部署。
 - 记忆按 `user_id` 隔离，支持 `remember()` / `recall()` / `forget()`；偏好句会在对话结束后异步写入。

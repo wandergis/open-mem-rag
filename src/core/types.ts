@@ -58,8 +58,13 @@ export interface MemoryBackend {
 export interface Mem0Options {
   /** Defaults to `${dbPath}.mem0.db`. */
   dbPath?: string;
+  /** Base URL used by both embedder and LLM when the specific URLs are absent. */
   baseUrl?: string;
   apiKey?: string;
+  embedBaseUrl?: string;
+  embedApiKey?: string;
+  llmBaseUrl?: string;
+  llmApiKey?: string;
   embedModel?: string;
   chatModel?: string;
   dimensions?: number;

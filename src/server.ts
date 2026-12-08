@@ -43,6 +43,10 @@ const rag = createRagModule({
   mem0: {
     dbPath: process.env.MEM0_DB_PATH || undefined,
     baseUrl: process.env.OLLAMA_BASE_URL ?? "http://localhost:11434",
+    embedBaseUrl: process.env.MEM0_EMBED_BASE_URL || undefined,
+    embedApiKey: process.env.MEM0_EMBED_API_KEY || undefined,
+    llmBaseUrl: process.env.MEM0_LLM_BASE_URL || undefined,
+    llmApiKey: process.env.MEM0_LLM_API_KEY || undefined,
     embedModel: process.env.EMBED_MODEL ?? "bge-m3",
     chatModel: process.env.CHAT_MODEL ?? "qwen2.5:7b",
     infer: process.env.MEM0_INFER !== "false",
