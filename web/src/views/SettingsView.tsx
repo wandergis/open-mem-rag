@@ -77,6 +77,8 @@ export function SettingsView({
             <label className="field">
               <span>用户 ID</span>
               <input
+                id="settings-user-id"
+                name="userId"
                 value={userId}
                 onChange={(event) => onUserIdChange(event.target.value)}
                 placeholder="用于隔离长期记忆"
@@ -101,7 +103,12 @@ export function SettingsView({
 
             <label className="field">
               <span>引用数量</span>
-              <select value={topK} onChange={(event) => onTopKChange(Number(event.target.value))}>
+              <select
+                id="settings-top-k"
+                name="topK"
+                value={topK}
+                onChange={(event) => onTopKChange(Number(event.target.value))}
+              >
                 {[4, 6, 8, 10].map((value) => (
                   <option key={value} value={value}>
                     Top {value}

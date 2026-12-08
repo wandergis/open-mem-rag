@@ -170,6 +170,8 @@ export function LibraryView({ documents, config, onRefresh, notify }: LibraryVie
         >
           <input
             ref={inputRef}
+            id="library-file"
+            name="file"
             type="file"
             accept={ACCEPT}
             multiple

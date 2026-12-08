@@ -372,6 +372,8 @@ export function ChatView({
             <div className="composer">
               <textarea
                 ref={textareaRef}
+                id="chat-query"
+                name="query"
                 value={draft}
                 rows={2}
                 placeholder="问一个问题，或粘贴需要总结的内容"
@@ -396,6 +398,8 @@ export function ChatView({
                   <label className="select-inline">
                     引用
                     <select
+                      id="chat-top-k"
+                      name="topK"
                       value={topK}
                       onChange={(event) => onTopKChange(Number(event.target.value))}
                     >
