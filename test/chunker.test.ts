@@ -11,6 +11,10 @@ describe("normalizeMarkdown", () => {
   it("collapses excessive blank lines", () => {
     expect(normalizeMarkdown("A\n\n\n\nB")).toBe("A\n\nB");
   });
+
+  it("drops orphan heading punctuation", () => {
+    expect(normalizeMarkdown("## 、退款政策")).toBe("## 退款政策");
+  });
 });
 
 describe("chunkMarkdown", () => {

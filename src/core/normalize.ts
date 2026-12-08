@@ -20,6 +20,9 @@ export function normalizeMarkdown(input: string): string {
     "$2$1$3"
   );
 
+  // If pdf-inspector loses the numeral entirely, drop the orphan punctuation.
+  text = text.replace(/^(#{1,6})[ \t]+[、.．][ \t]*/gm, "$1 ");
+
   // Full-width spaces are common in Chinese PDFs; keep them as normal spaces.
   text = text.replace(/\u3000/g, " ");
 
