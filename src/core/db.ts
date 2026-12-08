@@ -1,0 +1,496 @@
+import Database from "better-sqlite3";
+import * as sqliteVec from "sqlite-vec";
+import { mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import type { ChatRole, DocumentInfo, MemoryItem, Source } from "./types.js";
+
+type Statement = Database.Statement<unknown[], unknown>;
+
+export interface DocRow {
+  id: string;
+  name: string;
+  mime: string | null;
+  size: number;
+  hash: string;
+  page_count: number | null;
+  status: string;
+  created_at: string;
+}
+
+export interface MessageRow {
+  id: number;
+  role: ChatRole;
+  content: string;
+  created_at: string;
+}
+
+export interface ChunkInsert {
+  docId: string;
+  pageNo: number | null;
+  chunkIndex: number;
+  headingPath: string | null;
+  text: string;
+  embedText: string;
+  hash: string;
+  tokenCount: number | null;
+}
+
+function assertDimensions(dimensions: number): void {
+  if (!Number.isInteger(dimensions) || dimensions < 1 || dimensions > 8192) {
+    throw new Error("embedding dimensions must be an integer between 1 and 8192");
+  }
+}
+
+function schemaSql(dimensions: number): string {
+  return `
+    CREATE TABLE IF NOT EXISTS meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS docs (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      mime TEXT,
+      size INTEGER NOT NULL,
+      hash TEXT NOT NULL UNIQUE,
+      page_count INTEGER,
+      status TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS doc_chunks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      doc_id TEXT NOT NULL,
+      page_no INTEGER,
+      chunk_index INTEGER NOT NULL,
+      heading_path TEXT,
+      text TEXT NOT NULL,
+      embed_text TEXT NOT NULL,
+      hash TEXT NOT NULL,
+      token_count INTEGER,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_doc_chunks_doc_id ON doc_chunks(doc_id);
+
+    CREATE TABLE IF NOT EXISTS messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      session_id TEXT NOT NULL,
+      user_id TEXT,
+      role TEXT NOT NULL,
+      content TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_messages_session_id ON messages(session_id, id);
+
+    CREATE TABLE IF NOT EXISTS memories (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id TEXT NOT NULL,
+      text TEXT NOT NULL,
+      hash TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE(user_id, hash)
+    );
+
+    CREATE VIRTUAL TABLE IF NOT EXISTS vec_chunks USING vec0(
+      chunk_id INTEGER PRIMARY KEY,
+      embedding FLOAT[${dimensions}] distance_metric=cosine
+    );
+
+    CREATE VIRTUAL TABLE IF NOT EXISTS vec_memories USING vec0(
+      memory_id INTEGER PRIMARY KEY,
+      user_id TEXT,
+      embedding FLOAT[${dimensions}] distance_metric=cosine
+    );
+  `;
+}
+
+function now(): string {
+  return new Date().toISOString();
+}
+
+function vectorBuffer(vector: Float32Array): Buffer {
+  return Buffer.from(vector.buffer, vector.byteOffset, vector.byteLength);
+}
+
+export class BrainDatabase {
+  readonly dimensions: number;
+  private readonly db: Database.Database;
+  private readonly q: Record<string, Statement>;
+  private closed = false;
+
+  constructor(dbPath: string, dimensions: number) {
+    assertDimensions(dimensions);
+    this.dimensions = dimensions;
+
+    if (dbPath !== ":memory:") {
+      mkdirSync(dirname(resolve(dbPath)), { recursive: true, mode: 0o700 });
+    }
+
+    this.db = new Database(dbPath);
+    this.db.pragma("journal_mode = WAL");
+    this.db.pragma("synchronous = NORMAL");
+    this.db.pragma("busy_timeout = 5000");
+    this.db.pragma("foreign_keys = ON");
+    this.db.loadExtension(sqliteVec.getLoadablePath());
+
+    // Create the non-vector tables first so we can check the dimension before
+    // creating vec0 tables with a fixed width.
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS docs (
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, mime TEXT, size INTEGER NOT NULL,
+        hash TEXT NOT NULL UNIQUE, page_count INTEGER, status TEXT NOT NULL,
+        created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS doc_chunks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, doc_id TEXT NOT NULL, page_no INTEGER,
+        chunk_index INTEGER NOT NULL, heading_path TEXT, text TEXT NOT NULL,
+        embed_text TEXT NOT NULL, hash TEXT NOT NULL, token_count INTEGER,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_doc_chunks_doc_id ON doc_chunks(doc_id);
+      CREATE TABLE IF NOT EXISTS messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, user_id TEXT,
+        role TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_messages_session_id ON messages(session_id, id);
+      CREATE TABLE IF NOT EXISTS memories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, text TEXT NOT NULL,
+        hash TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+        UNIQUE(user_id, hash)
+      );
+    `);
+
+    const stored = this.db
+      .prepare("SELECT value FROM meta WHERE key = 'dimensions'")
+      .get() as { value?: string } | undefined;
+    if (stored?.value && Number(stored.value) !== dimensions) {
+      throw new Error(
+        `database was created with ${stored.value}-dimensional embeddings; requested ${dimensions}. Use a new dbPath to change embedding models.`
+      );
+    }
+    if (!stored?.value) {
+      this.db
+        .prepare("INSERT INTO meta(key, value) VALUES ('dimensions', ?)")
+        .run(String(dimensions));
+    }
+
+    this.db.exec(schemaSql(dimensions));
+
+    this.q = {
+      insertDoc: this.db.prepare(
+        `INSERT INTO docs(id, name, mime, size, hash, page_count, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'ready', ?, ?)`
+      ),
+      insertChunk: this.db.prepare(
+        `INSERT INTO doc_chunks(doc_id, page_no, chunk_index, heading_path, text, embed_text, hash, token_count, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ),
+      insertChunkVector: this.db.prepare(
+        "INSERT INTO vec_chunks(chunk_id, embedding) VALUES (?, ?)"
+      ),
+      getDocByHash: this.db.prepare("SELECT * FROM docs WHERE hash = ?"),
+      getDocById: this.db.prepare("SELECT * FROM docs WHERE id = ?"),
+      countChunksByDoc: this.db.prepare("SELECT COUNT(*) AS count FROM doc_chunks WHERE doc_id = ?"),
+      chunkIdsByDoc: this.db.prepare("SELECT id FROM doc_chunks WHERE doc_id = ?"),
+      deleteChunkVector: this.db.prepare("DELETE FROM vec_chunks WHERE chunk_id = ?"),
+      deleteChunksByDoc: this.db.prepare("DELETE FROM doc_chunks WHERE doc_id = ?"),
+      deleteDoc: this.db.prepare("DELETE FROM docs WHERE id = ?"),
+      listDocs: this.db.prepare(
+        `SELECT d.*, (SELECT COUNT(*) FROM doc_chunks c WHERE c.doc_id = d.id) AS chunk_count
+         FROM docs d ORDER BY d.created_at DESC`
+      ),
+      searchChunks: this.db.prepare(
+        `SELECT c.id AS chunk_id, c.doc_id, c.page_no, c.heading_path, c.text, c.text AS snippet_text,
+                d.name AS doc_name, v.distance
+         FROM vec_chunks v
+         JOIN doc_chunks c ON c.id = v.chunk_id
+         JOIN docs d ON d.id = c.doc_id
+         WHERE v.embedding MATCH ? AND k = ?
+         ORDER BY v.distance`
+      ),
+      insertMessage: this.db.prepare(
+        "INSERT INTO messages(session_id, user_id, role, content, created_at) VALUES (?, ?, ?, ?, ?)"
+      ),
+      getMessages: this.db.prepare(
+        `SELECT id, role, content, created_at FROM messages
+         WHERE session_id = ? ORDER BY id DESC LIMIT ?`
+      ),
+      insertMemory: this.db.prepare(
+        "INSERT INTO memories(user_id, text, hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?)"
+      ),
+      insertMemoryVector: this.db.prepare(
+        "INSERT INTO vec_memories(memory_id, user_id, embedding) VALUES (?, ?, ?)"
+      ),
+      getMemoryByHash: this.db.prepare(
+        "SELECT id, text, created_at FROM memories WHERE user_id = ? AND hash = ?"
+      ),
+      deleteMemoryVector: this.db.prepare("DELETE FROM vec_memories WHERE memory_id = ?"),
+      deleteMemory: this.db.prepare("DELETE FROM memories WHERE id = ? AND user_id = ?"),
+      deleteUserMemories: this.db.prepare("DELETE FROM memories WHERE user_id = ?"),
+      memoryIdsByUser: this.db.prepare("SELECT id FROM memories WHERE user_id = ?"),
+      searchMemories: this.db.prepare(
+        `SELECT m.id, m.text, m.created_at, v.distance
+         FROM vec_memories v
+         JOIN memories m ON m.id = v.memory_id
+         WHERE v.embedding MATCH ? AND k = ? AND v.user_id = ?
+         ORDER BY v.distance`
+      )
+    };
+  }
+
+  private ensureOpen(): void {
+    if (this.closed) throw new Error("database is closed");
+  }
+
+  insertDocument(doc: {
+    id: string;
+    name: string;
+    mime: string | null;
+    size: number;
+    hash: string;
+    pageCount: number | null;
+  }, chunks: ChunkInsert[], vectors: Float32Array[]): number[] {
+    this.ensureOpen();
+    if (chunks.length !== vectors.length) {
+      throw new Error("chunks and vectors must have the same length");
+    }
+
+    const transaction = this.db.transaction(() => {
+      const timestamp = now();
+      this.q.insertDoc!.run(
+        doc.id,
+        doc.name,
+        doc.mime,
+        doc.size,
+        doc.hash,
+        doc.pageCount,
+        timestamp,
+        timestamp
+      );
+
+      const ids: number[] = [];
+      for (let index = 0; index < chunks.length; index++) {
+        const chunk = chunks[index]!;
+        const vector = vectors[index]!;
+        const result = this.q.insertChunk!.run(
+          chunk.docId,
+          chunk.pageNo,
+          chunk.chunkIndex,
+          chunk.headingPath,
+          chunk.text,
+          chunk.embedText,
+          chunk.hash,
+          chunk.tokenCount,
+          timestamp
+        );
+        const chunkId = Number(result.lastInsertRowid);
+        this.q.insertChunkVector!.run(BigInt(chunkId), vectorBuffer(vector));
+        ids.push(chunkId);
+      }
+      return ids;
+    });
+
+    return transaction();
+  }
+
+  getDocByHash(hash: string): DocRow | undefined {
+    this.ensureOpen();
+    return this.q.getDocByHash!.get(hash) as DocRow | undefined;
+  }
+
+  getDocById(id: string): DocRow | undefined {
+    this.ensureOpen();
+    return this.q.getDocById!.get(id) as DocRow | undefined;
+  }
+
+  countChunksByDoc(docId: string): number {
+    this.ensureOpen();
+    const row = this.q.countChunksByDoc!.get(docId) as { count: number } | undefined;
+    return Number(row?.count ?? 0);
+  }
+
+  listDocuments(): DocumentInfo[] {
+    this.ensureOpen();
+    const rows = this.q.listDocs!.all() as Array<
+      DocRow & { chunk_count: number }
+    >;
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      mime: row.mime,
+      size: row.size,
+      pageCount: row.page_count,
+      status: row.status,
+      chunkCount: Number(row.chunk_count),
+      createdAt: row.created_at
+    }));
+  }
+
+  deleteDocument(docId: string): boolean {
+    this.ensureOpen();
+    const transaction = this.db.transaction(() => {
+      const chunkRows = this.q.chunkIdsByDoc!.all(docId) as Array<{ id: number }>;
+      for (const row of chunkRows) {
+        this.q.deleteChunkVector!.run(BigInt(row.id));
+      }
+      this.q.deleteChunksByDoc!.run(docId);
+      const result = this.q.deleteDoc!.run(docId);
+      return result.changes > 0;
+    });
+    return transaction();
+  }
+
+  searchChunks(query: Float32Array, topK: number, maxDistance: number): Source[] {
+    this.ensureOpen();
+    const rows = this.q.searchChunks!.all(vectorBuffer(query), topK) as Array<{
+      chunk_id: number;
+      doc_id: string;
+      page_no: number | null;
+      heading_path: string | null;
+      text: string;
+      doc_name: string;
+      distance: number;
+    }>;
+
+    const sources: Source[] = [];
+    for (const row of rows) {
+      const distance = Number(row.distance);
+      if (distance > maxDistance) continue;
+      sources.push({
+        index: sources.length + 1,
+        chunkId: Number(row.chunk_id),
+        docId: row.doc_id,
+        docName: row.doc_name,
+        pageNo: row.page_no === null ? null : Number(row.page_no),
+        headingPath: row.heading_path,
+        score: Math.max(0, Math.min(1, 1 - distance)),
+        distance,
+        text: row.text,
+        snippet: row.text.length > 220 ? `${row.text.slice(0, 220)}…` : row.text
+      });
+    }
+    return sources;
+  }
+
+  insertMessage(input: {
+    sessionId: string;
+    userId: string | null;
+    role: ChatRole;
+    content: string;
+  }): number {
+    this.ensureOpen();
+    const result = this.q.insertMessage!.run(
+      input.sessionId,
+      input.userId,
+      input.role,
+      input.content,
+      now()
+    );
+    return Number(result.lastInsertRowid);
+  }
+
+  getMessages(sessionId: string, limit: number): MessageRow[] {
+    this.ensureOpen();
+    const rows = this.q.getMessages!.all(sessionId, limit) as MessageRow[];
+    return rows.reverse();
+  }
+
+  insertMemory(input: {
+    userId: string;
+    text: string;
+    hash: string;
+    vector: Float32Array;
+  }): number {
+    this.ensureOpen();
+    const transaction = this.db.transaction(() => {
+      const timestamp = now();
+      const result = this.q.insertMemory!.run(
+        input.userId,
+        input.text,
+        input.hash,
+        timestamp,
+        timestamp
+      );
+      const memoryId = Number(result.lastInsertRowid);
+      this.q.insertMemoryVector!.run(BigInt(memoryId), input.userId, vectorBuffer(input.vector));
+      return memoryId;
+    });
+    return transaction();
+  }
+
+  getMemoryByHash(userId: string, hash: string): { id: number; text: string; created_at: string } | undefined {
+    this.ensureOpen();
+    return this.q.getMemoryByHash!.get(userId, hash) as
+      | { id: number; text: string; created_at: string }
+      | undefined;
+  }
+
+  searchMemories(
+    userId: string,
+    query: Float32Array,
+    topK: number,
+    maxDistance: number
+  ): MemoryItem[] {
+    this.ensureOpen();
+    const rows = this.q.searchMemories!.all(
+      vectorBuffer(query),
+      topK,
+      userId
+    ) as Array<{ id: number; text: string; created_at: string; distance: number }>;
+
+    const memories: MemoryItem[] = [];
+    for (const row of rows) {
+      const distance = Number(row.distance);
+      if (distance > maxDistance) continue;
+      memories.push({
+        id: Number(row.id),
+        text: row.text,
+        score: Math.max(0, Math.min(1, 1 - distance)),
+        distance,
+        createdAt: row.created_at
+      });
+    }
+    return memories;
+  }
+
+  forget(userId: string, memoryId?: number): number {
+    this.ensureOpen();
+    const transaction = this.db.transaction(() => {
+      let ids: number[];
+      if (memoryId !== undefined) {
+        const found = this.db
+          .prepare("SELECT id FROM memories WHERE id = ? AND user_id = ?")
+          .get(memoryId, userId) as { id: number } | undefined;
+        ids = found ? [Number(found.id)] : [];
+      } else {
+        ids = (this.q.memoryIdsByUser!.all(userId) as Array<{ id: number }>).map((row) =>
+          Number(row.id)
+        );
+      }
+
+      for (const id of ids) {
+        this.q.deleteMemoryVector!.run(BigInt(id));
+        this.q.deleteMemory!.run(id, userId);
+      }
+      return ids.length;
+    });
+    return transaction();
+  }
+
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    try {
+      if (!this.db.memory) {
+        this.db.pragma("wal_checkpoint(TRUNCATE)");
+      }
+    } catch {
+      // A checkpoint failure must not prevent closing the handle.
+    }
+    this.db.close();
+  }
+}

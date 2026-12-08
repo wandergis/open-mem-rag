@@ -1,0 +1,189 @@
+import type { Logger } from "./logger.js";
+
+export type ChatRole = "system" | "user" | "assistant";
+
+export interface ChatMessage {
+  role: ChatRole;
+  content: string;
+}
+
+export interface ChatStreamOptions {
+  signal?: AbortSignal;
+  temperature?: number;
+  maxTokens?: number;
+}
+
+/** Embedding provider. Implementations must return `dimensions` floats. */
+export interface Embedder {
+  readonly dimensions: number;
+  embed(text: string): Promise<Float32Array>;
+  embedBatch(texts: string[]): Promise<Float32Array[]>;
+}
+
+/** Streaming chat provider. */
+export interface ChatModel {
+  stream(messages: ChatMessage[], options?: ChatStreamOptions): AsyncIterable<string>;
+}
+
+export interface Source {
+  index: number;
+  chunkId: number;
+  docId: string;
+  docName: string;
+  pageNo: number | null;
+  headingPath: string | null;
+  score: number;
+  distance: number;
+  text: string;
+  snippet: string;
+}
+
+export interface MemoryItem {
+  id: number;
+  text: string;
+  score: number;
+  distance: number;
+  createdAt: string;
+}
+
+export interface DocumentInfo {
+  id: string;
+  name: string;
+  mime: string | null;
+  size: number;
+  pageCount: number | null;
+  status: string;
+  chunkCount: number;
+  createdAt: string;
+}
+
+export interface IngestInput {
+  data: Buffer | Uint8Array;
+  filename: string;
+  mime?: string;
+}
+
+export interface IngestResult {
+  docId: string;
+  name: string;
+  pages: number | null;
+  chunks: number;
+  warnings: string[];
+  skippedPages: number[];
+  deduped: boolean;
+}
+
+export interface SearchOptions {
+  topK?: number;
+  maxDistance?: number;
+}
+
+export interface ChatInput {
+  query: string;
+  sessionId?: string;
+  userId?: string;
+  signal?: AbortSignal;
+}
+
+export type ChatEvent =
+  | { type: "sources"; sources: Source[]; memories: MemoryItem[]; sessionId: string }
+  | { type: "token"; token: string }
+  | {
+      type: "done";
+      sessionId: string;
+      messageId: number;
+      citations: { valid: number[]; invalid: number[] };
+    }
+  | { type: "error"; code: string; message: string };
+
+export interface ChunkOptions {
+  maxChars: number;
+  overlapChars: number;
+  maxTableChars: number;
+}
+
+export interface Chunk {
+  index: number;
+  text: string;
+  embedText: string;
+  headingPath: string | null;
+  pageNo: number | null;
+}
+
+export interface RetrievalOptions {
+  topK: number;
+  maxDistance: number;
+}
+
+export interface ChatBehaviorOptions {
+  maxHistoryMessages: number;
+  maxHistoryChars: number;
+  maxContextChars: number;
+  maxSources: number;
+  maxMemories: number;
+  temperature: number;
+  maxTokens: number;
+  strictGrounding: boolean;
+}
+
+export interface PdfClassification {
+  pdfType: "TextBased" | "Scanned" | "Mixed" | "ImageBased" | string;
+  pageCount: number;
+  /** 1-indexed pages. */
+  pagesNeedingOcr: number[];
+  confidence: number;
+}
+
+export interface PdfPageMarkdown {
+  /** 1-indexed page number. */
+  pageNo: number;
+  markdown: string;
+  needsOcr: boolean;
+  ocrReason?: string;
+}
+
+export interface PdfExtraction {
+  pages: PdfPageMarkdown[];
+  /** 1-indexed pages. */
+  pagesNeedingOcr: number[];
+  pagesWithTables: number[];
+  isComplex: boolean;
+}
+
+export interface PdfInspector {
+  classify(buffer: Buffer): Promise<PdfClassification>;
+  extractPagesMarkdown(buffer: Buffer): Promise<PdfExtraction>;
+}
+
+export interface RagModuleOptions {
+  /** SQLite database file. Use `:memory:` for tests. */
+  dbPath: string;
+  embedder?: Embedder;
+  chatModel?: ChatModel;
+  /**
+   * PDF inspector adapter. `undefined` loads the real package when available;
+   * `null` disables it and falls back to anydoc for PDFs.
+   */
+  pdfInspector?: PdfInspector | null;
+  onScannedPages?: "reject" | "skip";
+  memory?: boolean;
+  autoRemember?: boolean;
+  maxUploadBytes?: number;
+  maxPdfPages?: number;
+  chunking?: Partial<ChunkOptions>;
+  retrieval?: Partial<RetrievalOptions>;
+  chat?: Partial<ChatBehaviorOptions>;
+  logger?: Logger;
+}
+
+export interface RagModule {
+  ingest(input: IngestInput): Promise<IngestResult>;
+  search(query: string, options?: SearchOptions): Promise<Source[]>;
+  chat(input: ChatInput): AsyncGenerator<ChatEvent>;
+  remember(input: { userId: string; text: string }): Promise<MemoryItem>;
+  recall(input: { userId: string; query: string; topK?: number }): Promise<MemoryItem[]>;
+  forget(input: { userId: string; memoryId?: number }): Promise<number>;
+  listDocuments(): Promise<DocumentInfo[]>;
+  deleteDocument(docId: string): Promise<boolean>;
+  close(): Promise<void>;
+}

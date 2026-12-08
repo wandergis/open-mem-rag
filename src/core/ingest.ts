@@ -1,0 +1,255 @@
+import { basename, extname } from "node:path";
+import { formatFromBytes, formatFromExtension, toMarkdownBytes } from "@firecrawl/anydoc";
+import { chunkMarkdown, resolveChunkOptions } from "./chunker.js";
+import type { BrainDatabase } from "./db.js";
+import { mapAnyDocError, OcrRequiredError, RagError } from "./errors.js";
+import { sha256 } from "./hash.js";
+import type { Logger } from "./logger.js";
+import { normalizeMarkdown } from "./normalize.js";
+import type {
+  Chunk,
+  ChunkOptions,
+  Embedder,
+  IngestInput,
+  IngestResult,
+  PdfInspector
+} from "./types.js";
+
+type AnyDocFormat = NonNullable<ReturnType<typeof formatFromBytes>>;
+
+export interface IngestDependencies {
+  db: BrainDatabase;
+  embedder: Embedder;
+  pdfInspector: PdfInspector | null;
+  logger: Logger;
+  onScannedPages: "reject" | "skip";
+  maxUploadBytes: number;
+  maxPdfPages: number;
+  chunking: Partial<ChunkOptions>;
+}
+
+interface ExtractedDocument {
+  markdown: string;
+  pageCount: number | null;
+  skippedPages: number[];
+  warnings: string[];
+}
+
+export async function ingestDocument(
+  deps: IngestDependencies,
+  input: IngestInput
+): Promise<IngestResult> {
+  const { db, embedder, pdfInspector, logger } = deps;
+  const name = basename(input.filename || "unnamed");
+  const data = Buffer.isBuffer(input.data) ? input.data : Buffer.from(input.data);
+
+  if (data.length === 0) {
+    throw new RagError("EMPTY_DOCUMENT", "file is empty");
+  }
+  if (data.length > deps.maxUploadBytes) {
+    throw new RagError(
+      "DOCUMENT_TOO_LARGE",
+      `file is ${data.length} bytes; limit is ${deps.maxUploadBytes}`
+    );
+  }
+
+  const hash = sha256(data);
+  const existing = db.getDocByHash(hash);
+  if (existing) {
+    return {
+      docId: existing.id,
+      name: existing.name,
+      pages: existing.page_count,
+      chunks: db.countChunksByDoc(existing.id),
+      warnings: [],
+      skippedPages: [],
+      deduped: true
+    };
+  }
+
+  const format = detectFormat(data, name);
+  if (!format) {
+    throw new RagError("UNSUPPORTED_FORMAT", `unsupported document format: ${name}`);
+  }
+
+  const extracted =
+    format === "pdf"
+      ? await extractPdf(deps, data, format)
+      : await extractNonPdf(data, format, logger);
+
+  const markdown = normalizeMarkdown(extracted.markdown);
+  if (!markdown.trim()) {
+    throw new RagError("EMPTY_DOCUMENT", `no text could be extracted from ${name}`);
+  }
+
+  const chunkOptions = resolveChunkOptions(deps.chunking);
+  const chunks = chunkMarkdown(name, markdown, chunkOptions);
+  if (chunks.length === 0) {
+    throw new RagError("EMPTY_DOCUMENT", `no chunks could be produced from ${name}`);
+  }
+
+  let vectors: Float32Array[];
+  try {
+    vectors = await embedder.embedBatch(chunks.map((chunk) => chunk.embedText));
+  } catch (error) {
+    throw new RagError(
+      "EMBEDDING_FAILED",
+      error instanceof Error ? error.message : String(error)
+    );
+  }
+
+  if (vectors.length !== chunks.length) {
+    throw new RagError("EMBEDDING_FAILED", "embedder returned a mismatched number of vectors");
+  }
+  for (const vector of vectors) {
+    if (vector.length !== embedder.dimensions) {
+      throw new RagError(
+        "EMBEDDING_FAILED",
+        `embedder returned ${vector.length}-dimensional vector; expected ${embedder.dimensions}`
+      );
+    }
+  }
+
+  const docId = hash;
+  const chunkInserts = chunks.map((chunk: Chunk) => ({
+    docId,
+    pageNo: chunk.pageNo,
+    chunkIndex: chunk.index,
+    headingPath: chunk.headingPath,
+    text: chunk.text,
+    embedText: chunk.embedText,
+    hash: sha256(chunk.text),
+    tokenCount: Math.ceil(chunk.text.length / 1.5)
+  }));
+
+  db.insertDocument(
+    {
+      id: docId,
+      name,
+      mime: input.mime ?? null,
+      size: data.length,
+      hash,
+      pageCount: extracted.pageCount
+    },
+    chunkInserts,
+    vectors
+  );
+
+  logger.info("document ingested", {
+    docId,
+    name,
+    chunks: chunks.length,
+    pages: extracted.pageCount,
+    skippedPages: extracted.skippedPages.length
+  });
+
+  return {
+    docId,
+    name,
+    pages: extracted.pageCount,
+    chunks: chunks.length,
+    warnings: extracted.warnings,
+    skippedPages: extracted.skippedPages,
+    deduped: false
+  };
+}
+
+function detectFormat(data: Buffer, filename: string): AnyDocFormat | null {
+  const fromContent = formatFromBytes(data);
+  if (fromContent) return fromContent;
+  return formatFromExtension(extname(filename).toLowerCase());
+}
+
+async function extractNonPdf(
+  data: Buffer,
+  format: AnyDocFormat,
+  logger: Logger
+): Promise<ExtractedDocument> {
+  try {
+    const markdown = await toMarkdownBytes(data, format);
+    return { markdown, pageCount: null, skippedPages: [], warnings: [] };
+  } catch (error) {
+    logger.warn("anydoc conversion failed", {
+      format,
+      error: error instanceof Error ? error.message : String(error)
+    });
+    throw mapAnyDocError(error);
+  }
+}
+
+async function extractPdf(
+  deps: IngestDependencies,
+  data: Buffer,
+  format: AnyDocFormat
+): Promise<ExtractedDocument> {
+  const { pdfInspector, logger, onScannedPages, maxPdfPages } = deps;
+
+  if (pdfInspector) {
+    try {
+      const classification = await pdfInspector.classify(data);
+      if (classification.pageCount > maxPdfPages) {
+        throw new RagError(
+          "TOO_MANY_PAGES",
+          `PDF has ${classification.pageCount} pages; limit is ${maxPdfPages}`
+        );
+      }
+      if (classification.pagesNeedingOcr.length > 0 && onScannedPages === "reject") {
+        throw new OcrRequiredError(classification.pagesNeedingOcr);
+      }
+
+      const extraction = await pdfInspector.extractPagesMarkdown(data);
+      const skippedPages = [
+        ...new Set([...classification.pagesNeedingOcr, ...extraction.pagesNeedingOcr])
+      ].sort((a, b) => a - b);
+
+      if (skippedPages.length > 0 && onScannedPages === "reject") {
+        throw new OcrRequiredError(skippedPages);
+      }
+
+      const parts: string[] = [];
+      for (const page of extraction.pages) {
+        if (page.needsOcr) continue;
+        const pageMarkdown = normalizeMarkdown(page.markdown);
+        if (!pageMarkdown) continue;
+        parts.push(`<!-- page:${page.pageNo} -->\n${pageMarkdown}`);
+      }
+
+      if (parts.length === 0) {
+        throw new OcrRequiredError(skippedPages.length > 0 ? skippedPages : [1]);
+      }
+
+      return {
+        markdown: parts.join("\n\n"),
+        pageCount: classification.pageCount,
+        skippedPages,
+        warnings:
+          skippedPages.length > 0
+            ? [`skipped scanned pages: ${skippedPages.join(", ")}`]
+            : []
+      };
+    } catch (error) {
+      if (error instanceof RagError) throw error;
+      logger.warn("pdf-inspector failed; falling back to anydoc", {
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
+  }
+
+  // pdf-inspector is unavailable (or failed). anydoc's PDF path is text-only
+  // and rejects with `needsOcr` when it encounters scanned pages.
+  try {
+    const markdown = await toMarkdownBytes(data, format);
+    return {
+      markdown,
+      pageCount: null,
+      skippedPages: [],
+      warnings: [
+        pdfInspector
+          ? "pdf-inspector failed; used anydoc PDF fallback"
+          : "pdf-inspector unavailable on this platform; used anydoc PDF fallback"
+      ]
+    };
+  } catch (error) {
+    throw mapAnyDocError(error);
+  }
+}
