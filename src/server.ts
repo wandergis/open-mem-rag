@@ -142,6 +142,7 @@ const publicConfig: PublicConfig = {
 };
 
 const app = createHonoApp(rag, { maxUploadBytes, config: publicConfig });
+app.all("/api/*", (c) => c.json({ error: "not found" }, 404));
 app.use("/assets/*", serveStatic({ root: "./web/dist" }));
 app.get("*", serveStatic({ path: "./web/dist/index.html" }));
 const server = serve({ fetch: app.fetch, port }, (info) => {

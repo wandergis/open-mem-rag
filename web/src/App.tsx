@@ -89,6 +89,10 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    if (view === "library") void refreshDocuments();
+  }, [refreshDocuments, view]);
+
+  useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(null), 4200);
     return () => window.clearTimeout(timer);
