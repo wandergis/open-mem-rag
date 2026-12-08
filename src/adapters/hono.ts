@@ -1,0 +1,230 @@
+import { randomUUID } from "node:crypto";
+import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { cors } from "hono/cors";
+import { HTTPException } from "hono/http-exception";
+import { streamSSE } from "hono/streaming";
+import { z } from "zod";
+import { OcrRequiredError, RagError } from "../core/errors.js";
+import type { Logger } from "../core/logger.js";
+import { consoleLogger } from "../core/logger.js";
+import type { RagModule } from "../core/types.js";
+
+export interface HonoAdapterOptions {
+  logger?: Logger;
+  maxUploadBytes?: number;
+}
+
+interface TaskRecord {
+  id: string;
+  status: "processing" | "completed" | "failed";
+  createdAt: string;
+  updatedAt: string;
+  result?: unknown;
+  error?: { code: string; message: string; pages?: number[] };
+}
+
+const chatSchema = z.object({
+  query: z.string().trim().min(1).max(8000),
+  sessionId: z.string().trim().max(200).optional(),
+  userId: z.string().trim().max(200).optional()
+});
+
+export function createHonoApp(
+  rag: RagModule,
+  options: HonoAdapterOptions = {}
+): Hono {
+  const logger = options.logger ?? consoleLogger;
+  const maxUploadBytes = options.maxUploadBytes ?? 50 * 1024 * 1024;
+  const tasks = new Map<string, TaskRecord>();
+  const startedAt = Date.now();
+  const app = new Hono();
+
+  app.use("*", cors());
+  app.use("*", async (c, next) => {
+    const requestId = c.req.header("x-request-id") ?? randomUUID();
+    c.header("x-request-id", requestId);
+    const start = Date.now();
+    await next();
+    logger.info("http request", {
+      requestId,
+      method: c.req.method,
+      path: c.req.path,
+      status: c.res.status,
+      durationMs: Date.now() - start
+    });
+  });
+
+  app.get("/health", async (c) => {
+    try {
+      const documents = await rag.listDocuments();
+      return c.json({
+        ok: true,
+        documents: documents.length,
+        uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000)
+      });
+    } catch (error) {
+      return c.json(
+        { ok: false, error: error instanceof Error ? error.message : String(error) },
+        503
+      );
+    }
+  });
+
+  app.post(
+    "/api/documents/ingest",
+    bodyLimit({ maxSize: maxUploadBytes }),
+    async (c) => {
+      const form = await c.req.parseBody();
+      const file = form["file"];
+      if (!(file instanceof File)) {
+        return c.json({ error: "multipart field 'file' is required" }, 400);
+      }
+
+      const taskId = randomUUID();
+      const now = new Date().toISOString();
+      tasks.set(taskId, { id: taskId, status: "processing", createdAt: now, updatedAt: now });
+      pruneTasks(tasks);
+
+      const data = Buffer.from(await file.arrayBuffer());
+      void rag
+        .ingest({ data, filename: file.name, mime: file.type || undefined })
+        .then((result) => {
+          tasks.set(taskId, {
+            id: taskId,
+            status: "completed",
+            createdAt: now,
+            updatedAt: new Date().toISOString(),
+            result
+          });
+        })
+        .catch((error: unknown) => {
+          const ragError =
+            error instanceof RagError
+              ? error
+              : new RagError("MALFORMED_DOCUMENT", error instanceof Error ? error.message : String(error));
+          tasks.set(taskId, {
+            id: taskId,
+            status: "failed",
+            createdAt: now,
+            updatedAt: new Date().toISOString(),
+            error: {
+              code: ragError.code,
+              message: ragError.message,
+              ...(ragError instanceof OcrRequiredError ? { pages: ragError.pages } : {})
+            }
+          });
+          logger.warn("ingest task failed", { taskId, code: ragError.code });
+        });
+
+      return c.json({ taskId, status: "processing" }, 202);
+    }
+  );
+
+  app.get("/api/tasks/:id", (c) => {
+    const task = tasks.get(c.req.param("id"));
+    if (!task) return c.json({ error: "task not found" }, 404);
+    return c.json(task);
+  });
+
+  app.post("/api/chat", async (c) => {
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ error: "invalid JSON body" }, 400);
+    }
+
+    const parsed = chatSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: "invalid request", details: parsed.error.issues }, 400);
+    }
+
+    return streamSSE(c, async (stream) => {
+      const controller = new AbortController();
+      stream.onAbort(() => controller.abort());
+
+      try {
+        for await (const event of rag.chat({ ...parsed.data, signal: controller.signal })) {
+          await stream.writeSSE({
+            event: event.type,
+            data: JSON.stringify(event)
+          });
+        }
+      } catch (error) {
+        const ragError =
+          error instanceof RagError
+            ? error
+            : new RagError("CHAT_MODEL_FAILED", error instanceof Error ? error.message : String(error));
+        logger.error("chat stream failed", { code: ragError.code, error: ragError.message });
+        try {
+          await stream.writeSSE({
+            event: "error",
+            data: JSON.stringify({ type: "error", code: ragError.code, message: ragError.message })
+          });
+        } catch {
+          // The client is already gone.
+        }
+      }
+    });
+  });
+
+  app.get("/api/documents", async (c) => {
+    return c.json({ documents: await rag.listDocuments() });
+  });
+
+  app.delete("/api/documents/:id", async (c) => {
+    const deleted = await rag.deleteDocument(c.req.param("id"));
+    if (!deleted) return c.json({ error: "document not found" }, 404);
+    return c.json({ deleted: true });
+  });
+
+  app.onError((error, c) => {
+    if (error instanceof HTTPException) {
+      return error.getResponse();
+    }
+    if (error instanceof OcrRequiredError) {
+      return c.json({ error: error.message, code: error.code, pages: error.pages }, 422);
+    }
+    if (error instanceof RagError) {
+      return c.json({ error: error.message, code: error.code }, statusFor(error.code));
+    }
+    const message = error instanceof Error ? error.message : String(error);
+    logger.error("unhandled http error", { error: message });
+    return c.json({ error: message }, 500);
+  });
+
+  return app;
+}
+
+function statusFor(code: string): 400 | 404 | 413 | 415 | 422 | 502 | 500 {
+  switch (code) {
+    case "INVALID_INPUT":
+      return 400;
+    case "NOT_FOUND":
+      return 404;
+    case "DOCUMENT_TOO_LARGE":
+      return 413;
+    case "UNSUPPORTED_FORMAT":
+      return 415;
+    case "OCR_REQUIRED":
+    case "TOO_MANY_PAGES":
+    case "ENCRYPTED_DOCUMENT":
+    case "MALFORMED_DOCUMENT":
+    case "RESOURCE_LIMIT":
+    case "EMPTY_DOCUMENT":
+      return 422;
+    case "EMBEDDING_FAILED":
+    case "CHAT_MODEL_FAILED":
+      return 502;
+    default:
+      return 500;
+  }
+}
+
+function pruneTasks(tasks: Map<string, TaskRecord>): void {
+  const cutoff = Date.now() - 60 * 60 * 1000;
+  for (const [id, task] of tasks) {
+    if (new Date(task.updatedAt).getTime() < cutoff) tasks.delete(id);
+  }
+}
