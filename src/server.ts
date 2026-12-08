@@ -38,6 +38,17 @@ const rag = createRagModule({
   embedder,
   chatModel,
   memory: process.env.MEMORY_ENABLED !== "false",
+  memoryBackend:
+    process.env.MEMORY_BACKEND === "lightweight" ? "lightweight" : "mem0",
+  mem0: {
+    dbPath: process.env.MEM0_DB_PATH || undefined,
+    baseUrl: process.env.OLLAMA_BASE_URL ?? "http://localhost:11434",
+    embedModel: process.env.EMBED_MODEL ?? "bge-m3",
+    chatModel: process.env.CHAT_MODEL ?? "qwen2.5:7b",
+    infer: process.env.MEM0_INFER !== "false",
+    history: process.env.MEM0_HISTORY !== "false",
+    threshold: Number(process.env.MEM0_THRESHOLD ?? 0.1)
+  },
   autoRemember: process.env.AUTO_REMEMBER !== "false",
   maxUploadBytes,
   maxPdfPages,

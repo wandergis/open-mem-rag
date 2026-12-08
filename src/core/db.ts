@@ -447,7 +447,7 @@ export class BrainDatabase {
       const distance = Number(row.distance);
       if (distance > maxDistance) continue;
       memories.push({
-        id: Number(row.id),
+        id: String(row.id),
         text: row.text,
         score: Math.max(0, Math.min(1, 1 - distance)),
         distance,

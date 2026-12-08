@@ -1,6 +1,6 @@
 # open-mem-rag
 
-可嵌入 Node.js 服务的单实例中文文本 RAG 模块。它把文本类文档转成 Markdown、切片、写入 SQLite + `sqlite-vec`，并提供检索、流式对话和轻量长期记忆。
+可嵌入 Node.js 服务的单实例中文文本 RAG 模块。它把文本类文档转成 Markdown、切片、写入 SQLite + `sqlite-vec`，并提供检索、流式对话和长期记忆。长期记忆默认使用 `mem0ai/oss`，也可以切到内置 lightweight 表。
 
 ## 范围
 
@@ -8,6 +8,7 @@
 - PDF：`@firecrawl/pdf-inspector` 做页级分类和 Markdown 提取；纯文本页直接入库。
 - 扫描页：默认返回 `OCR_REQUIRED` 和页码，不实现 OCR。
 - 存储：一个模块实例对应一个 SQLite 文件；租户、认证、配额由集成方负责。
+- 记忆：默认 `mem0ai/oss`，独立 `${dbPath}.mem0.db`；`memoryBackend: "lightweight"` 可切到内置表。
 - 模型：通过 `Embedder` / `ChatModel` 注入；默认适配 Ollama。
 
 ## 安装与验证
@@ -43,7 +44,14 @@ const rag = createRagModule({
     numCtx: 8192
   }),
   onScannedPages: "reject",
-  memory: true
+  memory: true,
+  memoryBackend: "mem0",
+  mem0: {
+    baseUrl: "http://localhost:11434",
+    embedModel: "bge-m3",
+    chatModel: "qwen2.5:7b",
+    infer: true
+  }
 });
 
 const result = await rag.ingest({
@@ -110,7 +118,10 @@ SSE 事件：
 - SQLite 开启 WAL、`synchronous=NORMAL`、`busy_timeout=5000`。
 - `sqlite-vec` 的 `vec0` 表使用 cosine 距离；写入主键使用 `BigInt`。
 - 一个模块实例对应一个逻辑租户；不要跨租户共享同一个 `dbPath`。
+- 长期记忆默认使用 mem0 OSS，落在 `${dbPath}.mem0.db`；mem0 使用 OpenAI 兼容的 Ollama embedder/LLM，并强制关闭匿名遥测。
+- `memoryBackend: "lightweight"` 使用模块内置的 `memories` / `vec_memories` 表，适合离线测试或不引入 mem0 的部署。
 - 记忆按 `user_id` 隔离，支持 `remember()` / `recall()` / `forget()`；偏好句会在对话结束后异步写入。
+- mem0 没有公开 `close()`；一个进程内不要创建无上限的 mem0 模块实例。
 - 会话历史按 `sessionId` 保存，默认最近 12 条、6000 字符，并受 `maxContextChars` 约束。
 
 ## 错误码
@@ -131,11 +142,11 @@ SSE 事件：
 src/
   index.ts
   server.ts
-  core/        # db、chunker、normalize、ingest、retriever、memory、chat
+  core/        # db、chunker、normalize、ingest、retriever、memory、mem0、chat
   adapters/    # ollama、hono
 test/          # 离线测试与 fixtures
 ```
 
 ## 许可证
 
-项目本身标记为 `UNLICENSED`。依赖许可证：anydoc MIT、pdf-inspector MIT、Hono MIT、better-sqlite3 MIT、sqlite-vec MIT OR Apache-2.0、Ollama MIT；模型权重按其各自许可证使用。
+项目本身标记为 `UNLICENSED`。依赖许可证：anydoc MIT、pdf-inspector MIT、Hono MIT、better-sqlite3 MIT、sqlite-vec MIT OR Apache-2.0、mem0ai Apache-2.0、Ollama MIT；模型权重按其各自许可证使用。

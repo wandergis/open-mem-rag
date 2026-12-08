@@ -30,6 +30,7 @@ export function createTestRag(overrides: Partial<RagModuleOptions> = {}): RagMod
     chatModel: new MockChatModel(),
     pdfInspector: null,
     memory: true,
+    memoryBackend: "lightweight",
     autoRemember: true,
     logger: silentLogger,
     retrieval: { topK: 6, maxDistance: 0.9 },

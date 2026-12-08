@@ -9,7 +9,7 @@
 - 文本页直接入库；扫描页/图片页默认返回 `OCR_REQUIRED`，不实现 OCR。
 - SQLite + `sqlite-vec` 做本地向量检索。
 - 提供可注入的 Embedder / ChatModel 接口，默认适配 Ollama。
-- 提供会话历史、引用溯源、轻量长期记忆。
+- 提供会话历史、引用溯源、长期记忆；记忆默认使用 mem0 OSS，可切换为内置 lightweight 表。
 - 租户、认证、配额、审计由集成方负责。模块自身不读取租户请求头，不拼接租户路径。
 
 ## 2. 明确不做
@@ -29,6 +29,7 @@
 | HTTP（仅示例适配器） | `hono` + `@hono/node-server` | MIT |
 | 存储 | `better-sqlite3` + `sqlite-vec` | MIT / MIT OR Apache-2.0 |
 | 本地模型 | Ollama（`bge-m3`, `qwen2.5:7b`） | MIT / 模型各自许可证 |
+| 长期记忆 | `mem0ai/oss`（默认），内置 lightweight 表（可选） | Apache-2.0 |
 | 并发控制 | 嵌入按批调用（Embedder 内部批处理） | — |
 
 Node.js 20+，推荐 22 LTS。
@@ -58,7 +59,8 @@ open-mem-rag/
 │   │   ├── pdf.ts               # pdf-inspector 适配 + 能力检测
 │   │   ├── ingest.ts            # 格式路由、PDF 分类、入库
 │   │   ├── retriever.ts         # 向量检索
-│   │   ├── memory.ts            # 轻量长期记忆
+│   │   ├── memory.ts            # lightweight 记忆（可选）
+│   │   ├── mem0.ts              # mem0 OSS 记忆适配器（默认）
 │   │   ├── chat.ts              # 召回、Prompt、流式生成、引用
 │   │   └── rag.ts               # createRagModule 工厂
 │   └── adapters/
@@ -80,6 +82,13 @@ const rag = createRagModule({
   chatModel: new OllamaChatModel({ baseUrl: "http://localhost:11434", model: "qwen2.5:7b", numCtx: 8192 }),
   onScannedPages: "reject", // 或 "skip"
   memory: true,
+  memoryBackend: "mem0", // 或 "lightweight"
+  mem0: {
+    baseUrl: "http://localhost:11434",
+    embedModel: "bge-m3",
+    chatModel: "qwen2.5:7b",
+    infer: true
+  }
 });
 
 await rag.ingest({ filename: "manual.pdf", data: buffer });
@@ -96,7 +105,7 @@ await rag.close();
 - 一个模块实例对应一个逻辑租户/知识库；`dbPath` 由调用方传入。
 - 模块不读取 `process.env`、不信任 `x-tenant-id`、不创建全局单例。
 - 所有外部模型通过 `Embedder` / `ChatModel` 注入。
-- `close()` 释放 SQLite 连接；调用方负责生命周期。
+- `close()` 释放模块自己的 SQLite 连接；mem0 没有公开 close，模块实例数量需要有界。
 
 ## 6. PDF 路由
 
@@ -201,7 +210,10 @@ CREATE VIRTUAL TABLE vec_memories USING vec0(
 - Prompt 使用 JSON 包裹参考文档和用户记忆，明确“仅依据 reference_docs 回答，不足则说明”。
 - 会话历史按 `session_id` 读取最近 N 条，并按字符预算截断。
 - 生成结束后写入 user/assistant 消息。
-- 记忆采用轻量实现：显式 `remember()` + 偏好句自动记忆（“我喜欢/请记住/以后都”等），按 `user_id` 隔离；`recall()` 向量召回。
+- 记忆默认使用 `mem0ai/oss`：显式 `remember()` / `recall()` / `forget()`，偏好句在对话结束后自动 `add`，按 `user_id` 过滤。
+- mem0 使用自己的 SQLite 文件（默认 `${dbPath}.mem0.db`），显式配置 OpenAI 兼容的 Ollama embedder/LLM；`MEM0_TELEMETRY=false`。
+- `memoryBackend: "lightweight"` 可切到内置 `memories` / `vec_memories` 表，用于离线测试或不引入 mem0 的部署。
+- mem0 没有公开 `close()`；一个模块实例常驻一个 mem0 实例，模块数量需要有界。
 - 引用校验：解析 `[n]`，返回 valid/invalid 列表。
 
 ## 10. 错误码
@@ -267,4 +279,4 @@ CREATE VIRTUAL TABLE vec_memories USING vec0(
 - `pdf-inspector` 的 Markdown 可能带 `<u>` 标签或拆分标题，normalizer 只覆盖常见情况；需要用真实文档回归。
 - macOS x64 无法直接加载 `pdf-inspector` 预编译包；本地用 anydoc 兜底，Linux CI 测 pdf-inspector。
 - SQLite 单实例；多副本、跨节点共享需要集成方自行分片或替换存储。
-- 记忆是轻量实现，不包含 mem0 的图谱/冲突消解；需要更强记忆时再替换。
+- 记忆默认是 mem0 OSS；没有接 mem0 的图谱/额外托管能力。mem0 没有公开 close，模块实例数量要有界；需要完全无 mem0 依赖时用 `memoryBackend: "lightweight"`。

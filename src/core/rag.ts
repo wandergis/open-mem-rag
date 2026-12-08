@@ -4,6 +4,7 @@ import { BrainDatabase } from "./db.js";
 import { RagError } from "./errors.js";
 import { ingestDocument } from "./ingest.js";
 import { consoleLogger, type Logger } from "./logger.js";
+import { createMem0MemoryStore } from "./mem0.js";
 import { MemoryStore } from "./memory.js";
 import { createPdfInspector } from "./pdf.js";
 import { Retriever } from "./retriever.js";
@@ -14,6 +15,7 @@ import type {
   Embedder,
   IngestInput,
   IngestResult,
+  MemoryBackend,
   RagModule,
   RagModuleOptions,
   RetrievalOptions,
@@ -75,7 +77,7 @@ export function createRagModule(options: RagModuleOptions): RagModule {
 
   const db = new BrainDatabase(options.dbPath, embedder.dimensions);
   const retriever = new Retriever(db, embedder, retrieval);
-  const memory = new MemoryStore(db, embedder, { maxDistance: retrieval.maxDistance });
+  const memory = resolveMemoryBackend(options, db, embedder, retrieval, logger);
   const memoryEnabled = options.memory ?? true;
   const autoRemember = options.autoRemember ?? true;
 
@@ -123,7 +125,7 @@ export function createRagModule(options: RagModuleOptions): RagModule {
       return memory.recall(input.userId, input.query, input.topK ?? chatOptions.maxMemories);
     },
 
-    async forget(input: { userId: string; memoryId?: number }) {
+    async forget(input: { userId: string; memoryId?: string | number }) {
       return memory.forget(input.userId, input.memoryId);
     },
 
@@ -137,9 +139,46 @@ export function createRagModule(options: RagModuleOptions): RagModule {
     },
 
     async close() {
+      await memory.close?.();
       db.close();
     }
   };
+}
+
+function resolveMemoryBackend(
+  options: RagModuleOptions,
+  db: BrainDatabase,
+  embedder: Embedder,
+  retrieval: RetrievalOptions,
+  logger: Logger
+): MemoryBackend {
+  if (options.memoryStore) return options.memoryStore;
+
+  const backend = options.memoryBackend ?? "mem0";
+  if (backend !== "mem0" && backend !== "lightweight") {
+    throw new Error('memoryBackend must be "mem0" or "lightweight"');
+  }
+
+  if (backend === "lightweight") {
+    return new MemoryStore(db, embedder, { maxDistance: retrieval.maxDistance });
+  }
+
+  const mem0DbPath =
+    options.mem0?.dbPath ??
+    (options.dbPath === ":memory:" ? ":memory:" : `${options.dbPath}.mem0.db`);
+
+  logger.info("using mem0 OSS memory backend", { dbPath: mem0DbPath });
+  return createMem0MemoryStore({
+    dbPath: mem0DbPath,
+    dimensions: options.mem0?.dimensions ?? embedder.dimensions,
+    baseUrl: options.mem0?.baseUrl,
+    apiKey: options.mem0?.apiKey,
+    embedModel: options.mem0?.embedModel,
+    chatModel: options.mem0?.chatModel,
+    infer: options.mem0?.infer,
+    history: options.mem0?.history,
+    threshold: options.mem0?.threshold
+  });
 }
 
 function resolveRetrieval(options?: Partial<RetrievalOptions>): RetrievalOptions {

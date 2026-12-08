@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import type { BrainDatabase } from "./db.js";
 import { RagError } from "./errors.js";
 import type { Logger } from "./logger.js";
-import type { MemoryStore } from "./memory.js";
 import type { Retriever } from "./retriever.js";
 import type {
   ChatBehaviorOptions,
@@ -10,6 +9,7 @@ import type {
   ChatInput,
   ChatMessage,
   ChatModel,
+  MemoryBackend,
   MemoryItem,
   Source
 } from "./types.js";
@@ -17,7 +17,7 @@ import type {
 export interface ChatDependencies {
   db: BrainDatabase;
   retriever: Retriever;
-  memory: MemoryStore | null;
+  memory: MemoryBackend | null;
   chatModel: ChatModel;
   options: ChatBehaviorOptions;
   autoRemember: boolean;

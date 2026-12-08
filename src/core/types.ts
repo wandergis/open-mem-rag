@@ -39,11 +39,36 @@ export interface Source {
 }
 
 export interface MemoryItem {
-  id: number;
+  id: string;
   text: string;
   score: number;
   distance: number;
   createdAt: string;
+}
+
+/** Memory backend contract. Both the lightweight store and mem0 implement it. */
+export interface MemoryBackend {
+  remember(userId: string, text: string): Promise<MemoryItem>;
+  recall(userId: string, query: string, topK?: number): Promise<MemoryItem[]>;
+  forget(userId: string, memoryId?: string | number): Promise<number>;
+  shouldAutoRemember(text: string): boolean;
+  close?(): Promise<void>;
+}
+
+export interface Mem0Options {
+  /** Defaults to `${dbPath}.mem0.db`. */
+  dbPath?: string;
+  baseUrl?: string;
+  apiKey?: string;
+  embedModel?: string;
+  chatModel?: string;
+  dimensions?: number;
+  /** Let mem0 extract/update facts with the LLM. */
+  infer?: boolean;
+  /** Persist mem0 history in the same mem0 SQLite file. */
+  history?: boolean;
+  /** mem0 search threshold; lower is more permissive. */
+  threshold?: number;
 }
 
 export interface DocumentInfo {
@@ -167,6 +192,11 @@ export interface RagModuleOptions {
   pdfInspector?: PdfInspector | null;
   onScannedPages?: "reject" | "skip";
   memory?: boolean;
+  /** "mem0" (default) or the built-in lightweight memory table. */
+  memoryBackend?: "mem0" | "lightweight";
+  /** Inject a custom memory backend; takes precedence over memoryBackend. */
+  memoryStore?: MemoryBackend;
+  mem0?: Mem0Options;
   autoRemember?: boolean;
   maxUploadBytes?: number;
   maxPdfPages?: number;
@@ -182,7 +212,7 @@ export interface RagModule {
   chat(input: ChatInput): AsyncGenerator<ChatEvent>;
   remember(input: { userId: string; text: string }): Promise<MemoryItem>;
   recall(input: { userId: string; query: string; topK?: number }): Promise<MemoryItem[]>;
-  forget(input: { userId: string; memoryId?: number }): Promise<number>;
+  forget(input: { userId: string; memoryId?: string | number }): Promise<number>;
   listDocuments(): Promise<DocumentInfo[]>;
   deleteDocument(docId: string): Promise<boolean>;
   close(): Promise<void>;

@@ -1,10 +1,17 @@
 import type { BrainDatabase } from "./db.js";
 import { RagError } from "./errors.js";
 import { sha256 } from "./hash.js";
-import type { Embedder, MemoryItem } from "./types.js";
+import type { Embedder, MemoryBackend, MemoryItem } from "./types.js";
 
 export interface MemoryStoreOptions {
   maxDistance?: number;
+}
+
+/** Shared preference heuristic used by both memory backends. */
+export function isPreferenceStatement(text: string): boolean {
+  return /我(?:喜欢|偏好|习惯|希望|要求|通常|一般)|请记住|记住我|以后(?:都|请|不要)|always|i (?:prefer|like|want)/i.test(
+    text
+  );
 }
 
 /**
@@ -14,7 +21,7 @@ export interface MemoryStoreOptions {
  * small set of preference sentences, scoped by user id, in the same SQLite
  * database as the knowledge base.
  */
-export class MemoryStore {
+export class MemoryStore implements MemoryBackend {
   private readonly db: BrainDatabase;
   private readonly embedder: Embedder;
   private readonly maxDistance: number;
@@ -36,7 +43,7 @@ export class MemoryStore {
     const existing = this.db.getMemoryByHash(normalizedUserId, hash);
     if (existing) {
       return {
-        id: Number(existing.id),
+        id: String(existing.id),
         text: existing.text,
         score: 1,
         distance: 0,
@@ -53,7 +60,7 @@ export class MemoryStore {
     });
 
     return {
-      id,
+      id: String(id),
       text: memoryText,
       score: 1,
       distance: 0,
@@ -75,15 +82,18 @@ export class MemoryStore {
     );
   }
 
-  async forget(userId: string, memoryId?: number): Promise<number> {
-    return this.db.forget(requireUserId(userId), memoryId);
+  async forget(userId: string, memoryId?: string | number): Promise<number> {
+    let numericId: number | undefined;
+    if (memoryId !== undefined) {
+      numericId = typeof memoryId === "number" ? memoryId : Number(memoryId);
+      if (!Number.isInteger(numericId)) return 0;
+    }
+    return this.db.forget(requireUserId(userId), numericId);
   }
 
   /** Heuristic: only explicit preference statements become memories. */
   shouldAutoRemember(text: string): boolean {
-    return /我(?:喜欢|偏好|习惯|希望|要求|通常|一般)|请记住|记住我|以后(?:都|请|不要)|always|i (?:prefer|like|want)/i.test(
-      text
-    );
+    return isPreferenceStatement(text);
   }
 
   private async embed(text: string): Promise<Float32Array> {
@@ -104,7 +114,7 @@ export class MemoryStore {
   }
 }
 
-function requireUserId(userId: string): string {
+export function requireUserId(userId: string): string {
   const value = userId?.trim();
   if (!value) throw new RagError("INVALID_INPUT", "userId is required for memory operations");
   if (value.length > 200) throw new RagError("INVALID_INPUT", "userId is too long");
