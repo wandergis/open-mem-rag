@@ -65,6 +65,7 @@ open-mem-rag/
 │   │   └── rag.ts               # createRagModule 工厂
 │   └── adapters/
 │       ├── ollama.ts            # Ollama Embedder/ChatModel
+│       ├── openai.ts            # OpenAI 兼容 ChatModel（Magpie/vLLM/LM Studio）
 │       └── hono.ts              # 示例 HTTP 适配器
 └── test/
     ├── fixtures/

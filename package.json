@@ -1,6 +1,6 @@
 {
   "name": "open-mem-rag",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
@@ -32,6 +32,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
+    "smoke:magpie": "tsx scripts/magpie-smoke.ts",
     "clean": "rm -rf dist coverage"
   },
   "dependencies": {

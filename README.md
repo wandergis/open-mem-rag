@@ -9,7 +9,7 @@
 - 扫描页：默认返回 `OCR_REQUIRED` 和页码，不实现 OCR。
 - 存储：一个模块实例对应一个 SQLite 文件；租户、认证、配额由集成方负责。
 - 记忆：默认 `mem0ai/oss`，独立 `${dbPath}.mem0.db`；`memoryBackend: "lightweight"` 可切到内置表。
-- 模型：通过 `Embedder` / `ChatModel` 注入；默认适配 Ollama。
+- 模型：通过 `Embedder` / `ChatModel` 注入；默认适配 Ollama，另带 `OpenAIChatModel` 可接 Magpie、vLLM、LM Studio 等 OpenAI 兼容网关。
 
 ## 安装与验证
 
@@ -21,6 +21,21 @@ npm run build
 ```
 
 测试使用 `HashEmbedder` 和 `MockChatModel`，不需要 Ollama、GPU 或 OCR 模型。
+
+### 用 Magpie 网关做真实 LLM 冒烟测试
+
+`OpenAIChatModel` 适配任何 OpenAI 兼容的 `/v1/chat/completions`，包括 Magpie 网关：
+
+```bash
+export MAGPIE_BASE_URL=http://127.0.0.1:3425
+export MAGPIE_API_KEY=...
+# 也可以复用 ANTHROPIC_BASE_URL / ANTHROPIC_AUTH_TOKEN
+# MAGPIE_MODEL 默认 qwen-token-plan/glm-5.3
+
+npm run smoke:magpie
+```
+
+脚本会用 HashEmbedder 建一个临时知识库，上传中文文本 PDF，然后通过 Magpie 的 LLM 做引用问答；成功时打印回答和 sources 数。
 
 ## 模块用法
 
@@ -144,7 +159,7 @@ src/
   index.ts
   server.ts
   core/        # db、chunker、normalize、ingest、retriever、memory、mem0、chat
-  adapters/    # ollama、hono
+  adapters/    # ollama、openai、hono
 test/          # 离线测试与 fixtures
 ```
 
