@@ -50,6 +50,7 @@ export interface MemoryItem {
 export interface MemoryBackend {
   remember(userId: string, text: string): Promise<MemoryItem>;
   recall(userId: string, query: string, topK?: number): Promise<MemoryItem[]>;
+  list(userId: string, topK?: number): Promise<MemoryItem[]>;
   forget(userId: string, memoryId?: string | number): Promise<number>;
   shouldAutoRemember(text: string): boolean;
   close?(): Promise<void>;
@@ -74,6 +75,8 @@ export interface Mem0Options {
   history?: boolean;
   /** mem0 search threshold; lower is more permissive. */
   threshold?: number;
+  /** Instructions for mem0's fact extraction. */
+  customInstructions?: string;
 }
 
 export interface DocumentInfo {
@@ -112,6 +115,8 @@ export interface ChatInput {
   query: string;
   sessionId?: string;
   userId?: string;
+  topK?: number;
+  useMemory?: boolean;
   signal?: AbortSignal;
 }
 
@@ -217,8 +222,20 @@ export interface RagModule {
   chat(input: ChatInput): AsyncGenerator<ChatEvent>;
   remember(input: { userId: string; text: string }): Promise<MemoryItem>;
   recall(input: { userId: string; query: string; topK?: number }): Promise<MemoryItem[]>;
+  listMemories(input: { userId: string; topK?: number }): Promise<MemoryItem[]>;
   forget(input: { userId: string; memoryId?: string | number }): Promise<number>;
   listDocuments(): Promise<DocumentInfo[]>;
   deleteDocument(docId: string): Promise<boolean>;
   close(): Promise<void>;
+}
+
+export interface PublicConfig {
+  app: { name: string; version: string };
+  chat: { provider: string; model: string };
+  embedding: { provider: string; model: string; dimensions: number };
+  memory: { backend: string; enabled: boolean; infer?: boolean };
+  pdf: { inspector: boolean; onScannedPages: string };
+  limits: { maxUploadBytes: number; maxPdfPages: number };
+  retrieval: { topK: number; maxDistance: number };
+  chunking: { maxChars: number; overlapChars: number; maxTableChars: number };
 }

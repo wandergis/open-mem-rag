@@ -232,6 +232,9 @@ export class BrainDatabase {
       deleteMemory: this.db.prepare("DELETE FROM memories WHERE id = ? AND user_id = ?"),
       deleteUserMemories: this.db.prepare("DELETE FROM memories WHERE user_id = ?"),
       memoryIdsByUser: this.db.prepare("SELECT id FROM memories WHERE user_id = ?"),
+      listMemories: this.db.prepare(
+        "SELECT id, text, created_at FROM memories WHERE user_id = ? ORDER BY id DESC LIMIT ?"
+      ),
       searchMemories: this.db.prepare(
         `SELECT m.id, m.text, m.created_at, v.distance
          FROM vec_memories v
@@ -455,6 +458,22 @@ export class BrainDatabase {
       });
     }
     return memories;
+  }
+
+  listMemories(userId: string, topK = 100): MemoryItem[] {
+    this.ensureOpen();
+    const rows = this.q.listMemories!.all(userId, topK) as Array<{
+      id: number;
+      text: string;
+      created_at: string;
+    }>;
+    return rows.map((row) => ({
+      id: String(row.id),
+      text: row.text,
+      score: 0,
+      distance: 0,
+      createdAt: row.created_at
+    }));
   }
 
   forget(userId: string, memoryId?: number): number {

@@ -81,6 +81,26 @@ describe("chat", () => {
     }
   });
 
+  it("does not recall or write memory when the request disables it", async () => {
+    const rag = createTestRag();
+    try {
+      await rag.remember({ userId: "u1", text: "用户喜欢简洁回答" });
+      const events = await collect(
+        rag.chat({ query: "请记住我喜欢表格", userId: "u1", useMemory: false })
+      );
+      const sources = events.find((event) => event.type === "sources");
+      expect(sources?.type).toBe("sources");
+      if (sources?.type === "sources") {
+        expect(sources.memories).toEqual([]);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      const memories = await rag.listMemories({ userId: "u1" });
+      expect(memories.some((memory) => memory.text.includes("表格"))).toBe(false);
+    } finally {
+      await rag.close();
+    }
+  });
+
   it("does not emit done when the client aborts", async () => {
     const rag = createTestRag();
     try {

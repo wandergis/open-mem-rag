@@ -1,0 +1,222 @@
+import { Copy, Monitor, Moon, Sun } from "lucide-react";
+import type { ReactNode } from "react";
+import type { PublicConfig } from "../api";
+import { cx, formatBytes } from "../util";
+
+interface SettingsViewProps {
+  config: PublicConfig | null;
+  userId: string;
+  onUserIdChange: (value: string) => void;
+  useMemory: boolean;
+  onUseMemoryChange: (value: boolean) => void;
+  topK: number;
+  onTopKChange: (value: number) => void;
+  theme: "light" | "dark";
+  onThemeChange: (value: "light" | "dark") => void;
+  notify: (tone: "success" | "error" | "info", message: string) => void;
+}
+
+function Row({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="setting-row">
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
+}
+
+export function SettingsView({
+  config,
+  userId,
+  onUserIdChange,
+  useMemory,
+  onUseMemoryChange,
+  topK,
+  onTopKChange,
+  theme,
+  onThemeChange,
+  notify
+}: SettingsViewProps) {
+  const copyConfig = async () => {
+    if (!config) return;
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(config, null, 2));
+      notify("success", "服务配置已复制");
+    } catch {
+      notify("error", "复制失败");
+    }
+  };
+
+  return (
+    <section className="view settings-view is-visible">
+      <header className="view-head">
+        <div>
+          <p className="eyebrow">SETTINGS / 服务与偏好</p>
+          <h1>设置</h1>
+          <p className="lede">服务端的模型与存储来自环境变量；这里显示当前生效值，并提供本地偏好。</p>
+        </div>
+        <div className="head-actions">
+          <button type="button" className="btn btn-ghost" onClick={() => void copyConfig()}>
+            <Copy size={15} />
+            复制配置
+          </button>
+        </div>
+      </header>
+
+      <div className="settings-body">
+        <section className="settings-section">
+          <div className="section-head">
+            <span className="section-index">01</span>
+            <div>
+              <h2>本地偏好</h2>
+              <p>只保存在这台浏览器，用来控制对话作用域和展示。</p>
+            </div>
+          </div>
+
+          <div className="setting-controls">
+            <label className="field">
+              <span>用户 ID</span>
+              <input
+                value={userId}
+                onChange={(event) => onUserIdChange(event.target.value)}
+                placeholder="用于隔离长期记忆"
+              />
+              <small>记忆按这个 ID 隔离，切换 ID 会看到不同的记忆。</small>
+            </label>
+
+            <div className="field">
+              <span>对话记忆</span>
+              <button
+                type="button"
+                className={cx("switch", useMemory && "is-on")}
+                role="switch"
+                aria-checked={useMemory}
+                onClick={() => onUseMemoryChange(!useMemory)}
+              >
+                <span />
+                {useMemory ? "开启" : "关闭"}
+              </button>
+              <small>关闭后不会召回或写入 mem0 记忆。</small>
+            </div>
+
+            <label className="field">
+              <span>引用数量</span>
+              <select value={topK} onChange={(event) => onTopKChange(Number(event.target.value))}>
+                {[4, 6, 8, 10].map((value) => (
+                  <option key={value} value={value}>
+                    Top {value}
+                  </option>
+                ))}
+              </select>
+              <small>每次对话取回的资料片段数。</small>
+            </label>
+
+            <div className="field">
+              <span>界面主题</span>
+              <div className="segmented">
+                <button
+                  type="button"
+                  className={cx(theme === "light" && "is-active")}
+                  onClick={() => onThemeChange("light")}
+                >
+                  <Sun size={14} />
+                  亮色
+                </button>
+                <button
+                  type="button"
+                  className={cx(theme === "dark" && "is-active")}
+                  onClick={() => onThemeChange("dark")}
+                >
+                  <Moon size={14} />
+                  暗色
+                </button>
+              </div>
+              <small>暗色适合夜间长时间阅读。</small>
+            </div>
+          </div>
+        </section>
+
+        <section className="settings-section">
+          <div className="section-head">
+            <span className="section-index">02</span>
+            <div>
+              <h2>服务端配置</h2>
+              <p>只读，修改后需要重启服务。</p>
+            </div>
+          </div>
+
+          {config ? (
+            <div className="settings-grid">
+              <dl className="settings-list">
+                <h3>模型</h3>
+                <Row label="对话提供方" value={config.chat.provider} />
+                <Row label="对话模型" value={<code>{config.chat.model}</code>} />
+                <Row label="嵌入提供方" value={config.embedding.provider} />
+                <Row label="嵌入模型" value={<code>{config.embedding.model}</code>} />
+                <Row label="向量维度" value={config.embedding.dimensions} />
+              </dl>
+              <dl className="settings-list">
+                <h3>记忆与解析</h3>
+                <Row label="记忆后端" value={config.memory.backend} />
+                <Row label="记忆状态" value={config.memory.enabled ? "启用" : "关闭"} />
+                <Row label="记忆抽取" value={config.memory.infer ? "LLM 抽取" : "原文存储"} />
+                <Row
+                  label="PDF 解析"
+                  value={config.pdf.inspector ? "pdf-inspector" : "anydoc fallback"}
+                />
+                <Row label="扫描页策略" value={config.pdf.onScannedPages} />
+              </dl>
+              <dl className="settings-list">
+                <h3>检索与切片</h3>
+                <Row label="默认 Top K" value={config.retrieval.topK} />
+                <Row label="最大距离" value={config.retrieval.maxDistance} />
+                <Row label="切片长度" value={`${config.chunking.maxChars} 字`} />
+                <Row label="重叠" value={`${config.chunking.overlapChars} 字`} />
+                <Row label="表格上限" value={`${config.chunking.maxTableChars} 字`} />
+              </dl>
+              <dl className="settings-list">
+                <h3>限制</h3>
+                <Row label="上传上限" value={formatBytes(config.limits.maxUploadBytes)} />
+                <Row label="PDF 页数" value={config.limits.maxPdfPages} />
+                <Row label="版本" value={config.app.version} />
+                <Row label="服务" value={config.app.name} />
+              </dl>
+            </div>
+          ) : (
+            <div className="panel-empty">
+              <Monitor size={18} />
+              <strong>配置加载中</strong>
+              <span>服务端没有返回 /api/config。</span>
+            </div>
+          )}
+        </section>
+
+        <section className="settings-section">
+          <div className="section-head">
+            <span className="section-index">03</span>
+            <div>
+              <h2>接口</h2>
+              <p>示例 Hono 服务暴露的端点，集成方可以在外层加认证和租户路由。</p>
+            </div>
+          </div>
+          <div className="endpoint-list">
+            {[
+              ["POST", "/api/documents/ingest"],
+              ["GET", "/api/tasks/:id"],
+              ["POST", "/api/chat"],
+              ["GET", "/api/documents"],
+              ["GET / POST / DELETE", "/api/memories"],
+              ["GET", "/api/config"],
+              ["GET", "/health"]
+            ].map(([method, path]) => (
+              <div key={path} className="endpoint-row">
+                <span>{method}</span>
+                <code>{path}</code>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    </section>
+  );
+}

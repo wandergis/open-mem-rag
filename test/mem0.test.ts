@@ -29,6 +29,15 @@ class FakeMem0Client implements Mem0Client {
     return { id: memoryId, memory: "x", user_id: "u1" };
   }
 
+  async getAll() {
+    return {
+      results: [
+        { id: "m1", memory: "用户喜欢简洁回答", createdAt: "2026-01-01T00:00:00.000Z" },
+        { id: "m2", memory: "用户偏好表格" }
+      ]
+    };
+  }
+
   async delete(memoryId: string) {
     this.deleted.push(memoryId);
     return { message: "deleted" };
@@ -57,6 +66,10 @@ describe("mem0 memory backend", () => {
       topK: 2,
       filters: { user_id: "u1" }
     });
+
+    const listed = await store.list("u1", 10);
+    expect(listed).toHaveLength(2);
+    expect(listed[0]?.text).toContain("简洁");
 
     expect(await store.forget("u1", "m1")).toBe(1);
     expect(client.deleted).toEqual(["m1"]);

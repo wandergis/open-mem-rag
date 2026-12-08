@@ -1,0 +1,293 @@
+import {
+  AlertTriangle,
+  CheckCircle2,
+  FileText,
+  Loader2,
+  RefreshCw,
+  Trash2,
+  Upload
+} from "lucide-react";
+import { useRef, useState } from "react";
+import {
+  deleteDocument,
+  getTask,
+  ingestFile,
+  type DocumentInfo,
+  type IngestTask,
+  type PublicConfig
+} from "../api";
+import { cx, formatBytes, formatDate, makeId } from "../util";
+
+interface UploadRow {
+  localId: string;
+  fileName: string;
+  status: "uploading" | "processing" | "completed" | "failed";
+  message?: string;
+  task?: IngestTask;
+}
+
+interface LibraryViewProps {
+  documents: DocumentInfo[];
+  config: PublicConfig | null;
+  onRefresh: () => Promise<void>;
+  notify: (tone: "success" | "error" | "info", message: string) => void;
+}
+
+const ACCEPT =
+  ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf,.epub,.csv";
+
+export function LibraryView({ documents, config, onRefresh, notify }: LibraryViewProps) {
+  const [uploads, setUploads] = useState<UploadRow[]>([]);
+  const [dragging, setDragging] = useState(false);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const updateUpload = (localId: string, patch: Partial<UploadRow>) => {
+    setUploads((current) =>
+      current.map((row) => (row.localId === localId ? { ...row, ...patch } : row))
+    );
+  };
+
+  const pollTask = async (taskId: string, localId: string) => {
+    for (let attempt = 0; attempt < 180; attempt++) {
+      const task = await getTask(taskId);
+      if (task.status === "completed") {
+        updateUpload(localId, { status: "completed", task });
+        await onRefresh();
+        notify("success", `${task.result?.name ?? "文件"} 已入库`);
+        return;
+      }
+      if (task.status === "failed") {
+        updateUpload(localId, { status: "failed", task, message: task.error?.message });
+        const pages = task.error?.pages?.length
+          ? `，扫描页：${task.error.pages.join(", ")}`
+          : "";
+        notify("error", `${task.error?.message ?? "入库失败"}${pages}`);
+        return;
+      }
+      updateUpload(localId, { status: "processing", task });
+      await new Promise((resolve) => window.setTimeout(resolve, 1000));
+    }
+    updateUpload(localId, { status: "failed", message: "任务超时" });
+    notify("error", "入库任务超时，请稍后重试");
+  };
+
+  const handleFiles = async (files: FileList | File[]) => {
+    const list = Array.from(files);
+    for (const file of list) {
+      const limit = config?.limits.maxUploadBytes ?? 50 * 1024 * 1024;
+      if (file.size > limit) {
+        notify("error", `${file.name} 超过 ${formatBytes(limit)} 限制`);
+        continue;
+      }
+      const localId = makeId();
+      setUploads((current) => [
+        { localId, fileName: file.name, status: "uploading" },
+        ...current
+      ]);
+      try {
+        const taskId = await ingestFile(file);
+        updateUpload(localId, { status: "processing" });
+        await pollTask(taskId, localId);
+      } catch (caught) {
+        const message = caught instanceof Error ? caught.message : String(caught);
+        updateUpload(localId, { status: "failed", message });
+        notify("error", message);
+      }
+    }
+  };
+
+  const handleDelete = async (document: DocumentInfo) => {
+    try {
+      await deleteDocument(document.id);
+      setConfirmId(null);
+      await onRefresh();
+      notify("success", `${document.name} 已删除`);
+    } catch (caught) {
+      notify("error", caught instanceof Error ? caught.message : String(caught));
+    }
+  };
+
+  const totalChunks = documents.reduce((sum, document) => sum + document.chunkCount, 0);
+  const totalPages = documents.reduce((sum, document) => sum + (document.pageCount ?? 0), 0);
+
+  return (
+    <section className="view library-view is-visible">
+      <header className="view-head">
+        <div>
+          <p className="eyebrow">LIBRARY / 入库与索引</p>
+          <h1>资料库</h1>
+          <p className="lede">文本类文档会切片、向量化并写入本地索引；扫描页会明确标出页码。</p>
+        </div>
+        <div className="head-actions">
+          <button type="button" className="btn btn-ghost" onClick={() => void onRefresh()}>
+            <RefreshCw size={15} />
+            刷新
+          </button>
+        </div>
+      </header>
+
+      <div className="library-body">
+        <div className="metric-strip">
+          <div>
+            <span>资料</span>
+            <strong>{String(documents.length).padStart(2, "0")}</strong>
+          </div>
+          <div>
+            <span>切片</span>
+            <strong>{totalChunks}</strong>
+          </div>
+          <div>
+            <span>页数</span>
+            <strong>{totalPages || "—"}</strong>
+          </div>
+          <div>
+            <span>PDF 解析</span>
+            <strong className={config?.pdf.inspector ? "metric-ok" : "metric-warn"}>
+              {config?.pdf.inspector ? "pdf-inspector" : "anydoc fallback"}
+            </strong>
+          </div>
+        </div>
+
+        <div
+          className={cx("upload-zone", dragging && "is-dragging")}
+          onDragOver={(event) => {
+            event.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDragging(false);
+            void handleFiles(event.dataTransfer.files);
+          }}
+          onClick={() => inputRef.current?.click()}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") inputRef.current?.click();
+          }}
+        >
+          <input
+            ref={inputRef}
+            type="file"
+            accept={ACCEPT}
+            multiple
+            hidden
+            onChange={(event) => {
+              if (event.target.files) void handleFiles(event.target.files);
+              event.target.value = "";
+            }}
+            onClick={(event) => event.stopPropagation()}
+          />
+          <div className="upload-icon">
+            <Upload size={21} />
+          </div>
+          <div>
+            <strong>拖入文件，或点击选择</strong>
+            <span>
+              支持 PDF、Word、Excel、PowerPoint、EPUB、CSV，单文件不超过{" "}
+              {formatBytes(config?.limits.maxUploadBytes ?? 50 * 1024 * 1024)}
+            </span>
+          </div>
+        </div>
+
+        {uploads.length > 0 ? (
+          <div className="upload-list">
+            {uploads.map((upload) => (
+              <div key={upload.localId} className="upload-row">
+                <span className={cx("upload-state", `is-${upload.status}`)}>
+                  {upload.status === "failed" ? (
+                    <AlertTriangle size={15} />
+                  ) : upload.status === "completed" ? (
+                    <CheckCircle2 size={15} />
+                  ) : (
+                    <Loader2 size={15} className="spin" />
+                  )}
+                </span>
+                <div className="upload-copy">
+                  <strong>{upload.fileName}</strong>
+                  <span>
+                    {upload.message ??
+                      (upload.status === "uploading"
+                        ? "正在上传"
+                        : upload.status === "processing"
+                          ? "解析、切片、写入索引"
+                          : "已完成")}
+                  </span>
+                </div>
+                {upload.task?.result ? (
+                  <span className="upload-result">{upload.task.result.chunks} 段</span>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        <div className="document-block">
+          <div className="block-head">
+            <h2>已索引资料</h2>
+            <span className="block-note">删除会同时移除切片与向量</span>
+          </div>
+
+          {documents.length === 0 ? (
+            <div className="panel-empty library-empty">
+              <FileText size={20} />
+              <strong>资料库还是空的</strong>
+              <span>上传第一份文件，索引完成后就能在对话里引用。</span>
+            </div>
+          ) : (
+            <div className="document-list">
+              {documents.map((document) => (
+                <div key={document.id} className="document-row">
+                  <div className="doc-icon">
+                    <FileText size={17} />
+                  </div>
+                  <div className="doc-copy">
+                    <strong>{document.name}</strong>
+                    <span>
+                      {formatBytes(document.size)}
+                      <span>·</span>
+                      {document.pageCount ? `${document.pageCount} 页` : "单文档"}
+                      <span>·</span>
+                      {formatDate(document.createdAt)}
+                    </span>
+                  </div>
+                  <span className="chunk-count">{document.chunkCount} 段</span>
+                  <span className="doc-status">已就绪</span>
+                  {confirmId === document.id ? (
+                    <div className="confirm-actions">
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-small"
+                        onClick={() => void handleDelete(document)}
+                      >
+                        删除
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-small"
+                        onClick={() => setConfirmId(null)}
+                      >
+                        取消
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label={`删除 ${document.name}`}
+                      onClick={() => setConfirmId(document.id)}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

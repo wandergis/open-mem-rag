@@ -33,6 +33,7 @@ export interface Mem0Client {
     config: Record<string, unknown>
   ): Promise<Mem0AddResult>;
   search(query: string, config: Record<string, unknown>): Promise<Mem0SearchResult>;
+  getAll(config: Record<string, unknown>): Promise<Mem0SearchResult>;
   get(memoryId: string): Promise<Mem0GetResult | null>;
   delete(memoryId: string): Promise<unknown>;
   deleteAll(config: { userId: string }): Promise<unknown>;
@@ -112,6 +113,21 @@ export class Mem0MemoryStore implements MemoryBackend {
     });
   }
 
+  async list(userId: string, topK = 100): Promise<MemoryItem[]> {
+    const owner = requireUserId(userId);
+    const result = await this.client.getAll({
+      topK: Math.max(1, Math.min(topK, 500)),
+      filters: { user_id: owner }
+    });
+    return (result.results ?? []).map((item) => ({
+      id: String(item.id ?? ""),
+      text: item.memory ?? "",
+      score: 0,
+      distance: 0,
+      createdAt: item.createdAt ?? ""
+    }));
+  }
+
   async forget(userId: string, memoryId?: string | number): Promise<number> {
     const owner = requireUserId(userId);
 
@@ -181,6 +197,8 @@ export function createMem0MemoryStore(options: CreateMem0Options): Mem0MemorySto
         dimension: dimensions
       }
     },
+    customInstructions:
+      options.customInstructions ?? "用中文提取和保存用户记忆，保持简洁。",
     ...(options.history === false
       ? { disableHistory: true }
       : {

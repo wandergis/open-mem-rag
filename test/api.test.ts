@@ -1,7 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { createHonoApp } from "../src/adapters/hono.js";
 import { silentLogger } from "../src/core/logger.js";
+import type { PublicConfig } from "../src/core/types.js";
 import { createTestRag, loadFixture } from "./helpers.js";
+
+const publicConfig: PublicConfig = {
+  app: { name: "open-mem-rag", version: "test" },
+  chat: { provider: "openai", model: "test-model" },
+  embedding: { provider: "ollama", model: "bge-m3", dimensions: 1024 },
+  memory: { backend: "lightweight", enabled: true, infer: false },
+  pdf: { inspector: false, onScannedPages: "reject" },
+  limits: { maxUploadBytes: 1024 * 1024, maxPdfPages: 20 },
+  retrieval: { topK: 6, maxDistance: 0.9 },
+  chunking: { maxChars: 500, overlapChars: 80, maxTableChars: 1200 }
+};
 
 async function waitForTask(
   app: ReturnType<typeof createHonoApp>,
@@ -99,6 +111,38 @@ describe("Hono adapter", () => {
         body: form
       });
       expect(upload.status).toBe(413);
+    } finally {
+      await rag.close();
+    }
+  });
+
+  it("serves config and memory management endpoints", async () => {
+    const rag = createTestRag();
+    const app = createHonoApp(rag, { logger: silentLogger, config: publicConfig });
+    try {
+      const config = await app.request("/api/config");
+      expect(config.status).toBe(200);
+      expect(await config.json()).toMatchObject({ chat: { model: "test-model" } });
+
+      const created = await app.request("/api/memories", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ userId: "u1", text: "用户喜欢简洁回答" })
+      });
+      expect(created.status).toBe(201);
+      const { memory } = (await created.json()) as { memory: { id: string; text: string } };
+      expect(memory.text).toContain("简洁");
+
+      const listed = await app.request("/api/memories?userId=u1");
+      expect(listed.status).toBe(200);
+      const { memories } = (await listed.json()) as { memories: Array<{ id: string }> };
+      expect(memories.some((item) => item.id === memory.id)).toBe(true);
+
+      const removed = await app.request(`/api/memories/${memory.id}?userId=u1`, {
+        method: "DELETE"
+      });
+      expect(removed.status).toBe(200);
+      expect(await rag.listMemories({ userId: "u1" })).toEqual([]);
     } finally {
       await rag.close();
     }

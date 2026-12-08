@@ -1,7 +1,11 @@
 import { serve } from "@hono/node-server";
+import { serveStatic } from "@hono/node-server/serve-static";
 import { createHonoApp } from "./adapters/hono.js";
 import { OllamaChatModel, OllamaEmbedder } from "./adapters/ollama.js";
+import { OpenAIChatModel } from "./adapters/openai.js";
+import { createPdfInspector } from "./core/pdf.js";
 import { createRagModule } from "./core/rag.js";
+import type { PublicConfig } from "./core/types.js";
 
 try {
   // Node 22 can load .env directly; ignore when the file is absent.
@@ -25,30 +29,82 @@ const embedder = new OllamaEmbedder({
   dimensions
 });
 
-const chatModel = new OllamaChatModel({
-  baseUrl: process.env.OLLAMA_BASE_URL ?? "http://localhost:11434",
-  model: process.env.CHAT_MODEL ?? "qwen2.5:7b",
-  numCtx: Number(process.env.NUM_CTX ?? 8192),
-  temperature: Number(process.env.TEMPERATURE ?? 0.2),
-  maxTokens: Number(process.env.MAX_OUTPUT_TOKENS ?? 1024)
-});
+const chatProvider = (process.env.CHAT_PROVIDER ?? "ollama").toLowerCase();
+const openAiBaseUrl = (
+  process.env.OPENAI_BASE_URL ??
+  process.env.MAGPIE_BASE_URL ??
+  process.env.ANTHROPIC_BASE_URL ??
+  "http://127.0.0.1:3425"
+).replace(/\/+$/, "");
+const openAiApiKey =
+  process.env.OPENAI_API_KEY ??
+  process.env.MAGPIE_API_KEY ??
+  process.env.ANTHROPIC_AUTH_TOKEN ??
+  "";
+const openAiModel =
+  process.env.OPENAI_MODEL ??
+  process.env.MAGPIE_MODEL ??
+  "qwen-token-plan/glm-5.3";
+
+const chatModel =
+  chatProvider === "openai" || chatProvider === "magpie"
+    ? new OpenAIChatModel({
+        baseUrl: openAiBaseUrl,
+        apiKey: openAiApiKey,
+        model: openAiModel,
+        temperature: Number(process.env.TEMPERATURE ?? 0.2),
+        maxTokens: Number(process.env.MAX_OUTPUT_TOKENS ?? 2048),
+        timeoutMs: Number(process.env.CHAT_TIMEOUT_MS ?? 240_000)
+      })
+    : new OllamaChatModel({
+        baseUrl: process.env.OLLAMA_BASE_URL ?? "http://localhost:11434",
+        model: process.env.CHAT_MODEL ?? "qwen2.5:7b",
+        numCtx: Number(process.env.NUM_CTX ?? 8192),
+        temperature: Number(process.env.TEMPERATURE ?? 0.2),
+        maxTokens: Number(process.env.MAX_OUTPUT_TOKENS ?? 1024)
+      });
+
+const memoryBackend =
+  process.env.MEMORY_BACKEND === "lightweight" ? "lightweight" : "mem0";
+const memoryEnabled = process.env.MEMORY_ENABLED !== "false";
+const onScannedPages = process.env.ON_SCANNED_PAGES === "skip" ? "skip" : "reject";
+const pdfInspector = createPdfInspector();
+
+const retrieval = {
+  topK: Number(process.env.TOP_K ?? 6),
+  maxDistance: Number(process.env.MAX_DISTANCE ?? 0.8)
+};
+const chunking = {
+  maxChars: Number(process.env.CHUNK_MAX_CHARS ?? 500),
+  overlapChars: Number(process.env.CHUNK_OVERLAP_CHARS ?? 80),
+  maxTableChars: Number(process.env.CHUNK_MAX_TABLE_CHARS ?? 1200)
+};
 
 const rag = createRagModule({
   dbPath: process.env.DB_PATH ?? "./data/knowledge.db",
   embedder,
   chatModel,
-  memory: process.env.MEMORY_ENABLED !== "false",
-  memoryBackend:
-    process.env.MEMORY_BACKEND === "lightweight" ? "lightweight" : "mem0",
+  pdfInspector,
+  onScannedPages,
+  memory: memoryEnabled,
+  memoryBackend,
   mem0: {
     dbPath: process.env.MEM0_DB_PATH || undefined,
     baseUrl: process.env.OLLAMA_BASE_URL ?? "http://localhost:11434",
     embedBaseUrl: process.env.MEM0_EMBED_BASE_URL || undefined,
     embedApiKey: process.env.MEM0_EMBED_API_KEY || undefined,
-    llmBaseUrl: process.env.MEM0_LLM_BASE_URL || undefined,
-    llmApiKey: process.env.MEM0_LLM_API_KEY || undefined,
+    llmBaseUrl:
+      process.env.MEM0_LLM_BASE_URL ||
+      (chatProvider === "openai" || chatProvider === "magpie" ? openAiBaseUrl : undefined),
+    llmApiKey:
+      process.env.MEM0_LLM_API_KEY ||
+      (chatProvider === "openai" || chatProvider === "magpie" ? openAiApiKey : undefined),
     embedModel: process.env.EMBED_MODEL ?? "bge-m3",
-    chatModel: process.env.CHAT_MODEL ?? "qwen2.5:7b",
+    chatModel:
+      process.env.MEM0_CHAT_MODEL ??
+      (chatProvider === "openai" || chatProvider === "magpie"
+        ? openAiModel
+        : process.env.CHAT_MODEL),
     infer: process.env.MEM0_INFER !== "false",
     history: process.env.MEM0_HISTORY !== "false",
     threshold: Number(process.env.MEM0_THRESHOLD ?? 0.1)
@@ -56,18 +112,38 @@ const rag = createRagModule({
   autoRemember: process.env.AUTO_REMEMBER !== "false",
   maxUploadBytes,
   maxPdfPages,
-  chunking: {
-    maxChars: Number(process.env.CHUNK_MAX_CHARS ?? 500),
-    overlapChars: Number(process.env.CHUNK_OVERLAP_CHARS ?? 80),
-    maxTableChars: Number(process.env.CHUNK_MAX_TABLE_CHARS ?? 1200)
-  },
-  retrieval: {
-    topK: Number(process.env.TOP_K ?? 6),
-    maxDistance: Number(process.env.MAX_DISTANCE ?? 0.8)
-  }
+  chunking,
+  retrieval
 });
 
-const app = createHonoApp(rag, { maxUploadBytes });
+const publicConfig: PublicConfig = {
+  app: { name: "open-mem-rag", version: process.env.APP_VERSION ?? "0.3.0" },
+  chat: {
+    provider: chatProvider,
+    model:
+      chatProvider === "openai" || chatProvider === "magpie"
+        ? openAiModel
+        : process.env.CHAT_MODEL ?? "qwen2.5:7b"
+  },
+  embedding: {
+    provider: "ollama",
+    model: process.env.EMBED_MODEL ?? "bge-m3",
+    dimensions
+  },
+  memory: {
+    backend: memoryBackend,
+    enabled: memoryEnabled,
+    infer: process.env.MEM0_INFER !== "false"
+  },
+  pdf: { inspector: Boolean(pdfInspector), onScannedPages },
+  limits: { maxUploadBytes, maxPdfPages },
+  retrieval,
+  chunking
+};
+
+const app = createHonoApp(rag, { maxUploadBytes, config: publicConfig });
+app.use("/assets/*", serveStatic({ root: "./web/dist" }));
+app.get("*", serveStatic({ path: "./web/dist/index.html" }));
 const server = serve({ fetch: app.fetch, port }, (info) => {
   console.log(`open-mem-rag listening on http://localhost:${info.port}`);
 });

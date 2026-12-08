@@ -40,10 +40,12 @@ export async function* chat(
 
   const sessionId = normalizeId(input.sessionId) ?? randomUUID();
   const userId = normalizeId(input.userId);
+  const useMemory = input.useMemory !== false;
+  const topK = Math.max(1, Math.min(input.topK ?? deps.options.maxSources, 50));
 
   const [sourcesResult, memoriesResult] = await Promise.allSettled([
-    deps.retriever.search(query, { topK: deps.options.maxSources }),
-    deps.memory && userId
+    deps.retriever.search(query, { topK }),
+    useMemory && deps.memory && userId
       ? deps.memory.recall(userId, query, deps.options.maxMemories)
       : Promise.resolve<MemoryItem[]>([])
   ]);
@@ -113,6 +115,7 @@ export async function* chat(
 
   if (
     deps.autoRemember &&
+    useMemory &&
     deps.memory &&
     userId &&
     deps.memory.shouldAutoRemember(query)

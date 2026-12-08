@@ -82,6 +82,10 @@ export class MemoryStore implements MemoryBackend {
     );
   }
 
+  async list(userId: string, topK = 100): Promise<MemoryItem[]> {
+    return this.db.listMemories(requireUserId(userId), Math.max(1, Math.min(topK, 500)));
+  }
+
   async forget(userId: string, memoryId?: string | number): Promise<number> {
     let numericId: number | undefined;
     if (memoryId !== undefined) {

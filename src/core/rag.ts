@@ -125,6 +125,10 @@ export function createRagModule(options: RagModuleOptions): RagModule {
       return memory.recall(input.userId, input.query, input.topK ?? chatOptions.maxMemories);
     },
 
+    async listMemories(input: { userId: string; topK?: number }) {
+      return memory.list(input.userId, input.topK);
+    },
+
     async forget(input: { userId: string; memoryId?: string | number }) {
       return memory.forget(input.userId, input.memoryId);
     },
@@ -181,7 +185,8 @@ function resolveMemoryBackend(
     chatModel: options.mem0?.chatModel,
     infer: options.mem0?.infer,
     history: options.mem0?.history,
-    threshold: options.mem0?.threshold
+    threshold: options.mem0?.threshold,
+    customInstructions: options.mem0?.customInstructions
   });
 }
 

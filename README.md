@@ -16,7 +16,9 @@
 ```bash
 npm install
 npm run typecheck
+npm run web:typecheck
 npm test
+npm run web:build
 npm run build
 ```
 
@@ -54,6 +56,45 @@ npm run smoke:full
 - 带引用编号的 SSE 回答
 - 第一轮偏好自动写入 mem0
 - 新 session 仅靠 mem0 记忆回答偏好
+
+## Web 界面
+
+仓库自带一个可直接使用的本地知识工作台，包含对话、资料库、记忆和设置四个页面。
+
+```bash
+npm run web:build
+npm run dev
+```
+
+打开 `http://localhost:3000`。界面的主要能力：
+
+- 对话：流式回答、引用编号、资料片段与召回分数、记忆标签页。
+- 资料库：拖拽上传、任务进度、文档切片数、删除确认。
+- 记忆：按 `userId` 查看、手动新增、删除 mem0 记忆。
+- 设置：服务端模型/存储只读配置、用户 ID、记忆开关、Top K、亮色/暗色主题。
+- 移动端：底部导航；引用面板改为可开合的浮层。
+
+前端开发时开两个终端：
+
+```bash
+npm run dev       # API + 静态文件服务，端口 3000
+npm run web:dev   # Vite 开发服务器，端口 5173，/api 代理到 3000
+```
+
+### 用 Magpie 做对话模型
+
+```bash
+export CHAT_PROVIDER=openai
+export OPENAI_BASE_URL=http://127.0.0.1:3425
+export OPENAI_API_KEY=...
+export OPENAI_MODEL=qwen-token-plan/glm-5.3
+export OLLAMA_BASE_URL=http://127.0.0.1:11434
+export EMBED_MODEL=bge-m3
+export MEMORY_BACKEND=mem0
+npm run dev
+```
+
+`CHAT_PROVIDER=ollama` 时使用本地 `qwen2.5:7b`。embedding 始终走 Ollama 的 `bge-m3`，mem0 的 embedding 和 LLM 可以分别通过 `MEM0_EMBED_BASE_URL`、`MEM0_LLM_BASE_URL` 覆盖。
 
 ## 模块用法
 
@@ -124,7 +165,11 @@ npm run dev
 | `GET` | `/api/tasks/:id` | 查询入库任务状态 |
 | `GET` | `/api/documents` | 文档列表 |
 | `DELETE` | `/api/documents/:id` | 删除文档及其向量 |
-| `POST` | `/api/chat` | `{ query, sessionId?, userId? }`，SSE 事件流 |
+| `POST` | `/api/chat` | `{ query, sessionId?, userId?, topK?, useMemory? }`，SSE 事件流 |
+| `GET` | `/api/memories?userId=` | 列出用户的 mem0 记忆 |
+| `POST` | `/api/memories` | `{ userId, text }` 新增记忆 |
+| `DELETE` | `/api/memories/:id?userId=` | 删除记忆 |
+| `GET` | `/api/config` | 当前服务端公开配置，不包含密钥 |
 | `GET` | `/health` | 健康检查 |
 
 SSE 事件：
@@ -155,7 +200,9 @@ SSE 事件：
 - mem0 的 embedding 和 LLM 可以分开配置：`embedBaseUrl` / `embedApiKey` 指向 Ollama，`llmBaseUrl` / `llmApiKey` 指向 Magpie 或其他网关。
 - mem0 默认 `infer: true`，由 LLM 抽取/合并记忆；qwen2.5:7b 的结构化输出需要实测，失败时可设 `MEM0_INFER=false`，退回直接存储原文。
 - `memoryBackend: "lightweight"` 使用模块内置的 `memories` / `vec_memories` 表，适合离线测试或不引入 mem0 的部署。
-- 记忆按 `user_id` 隔离，支持 `remember()` / `recall()` / `forget()`；偏好句会在对话结束后异步写入。
+- 记忆按 `user_id` 隔离，支持 `remember()` / `recall()` / `list()` / `forget()`；偏好句会在对话结束后异步写入。
+- mem0 默认用中文指令抽取记忆；抽取语言仍可能受模型影响。
+- Web 界面会同时显示本轮召回记忆和该 `userId` 的全部记忆，后者用于管理。
 - mem0 没有公开 `close()`；一个进程内不要创建无上限的 mem0 模块实例。
 - 会话历史按 `sessionId` 保存，默认最近 12 条、6000 字符，并受 `maxContextChars` 约束。
 
@@ -167,6 +214,8 @@ SSE 事件：
 
 - 不做扫描件 OCR。
 - 不做多租户连接池、认证、计费、审计；这些属于集成方。
+- Hono 示例的入库任务存在进程内存里，重启会丢失；生产应换持久队列。
+- 示例上传会把文件读入内存；大文件场景建议流式解析或对象存储。
 - SQLite 单实例；多副本需要集成方按租户分片或替换为共享存储。
 - `pdf-inspector` 的 Markdown 可能包含 `<u>` 或拆分标题，`normalizeMarkdown` 覆盖了常见情况，仍建议用真实文档做回归。
 - 没有内置 hybrid search/reranker；当前是向量召回，后续可以加 FTS5 + RRF。
@@ -180,6 +229,7 @@ src/
   core/        # db、chunker、normalize、ingest、retriever、memory、mem0、chat
   adapters/    # ollama、openai、hono
 test/          # 离线测试与 fixtures
+web/           # React + Vite 知识工作台
 ```
 
 ## 许可证

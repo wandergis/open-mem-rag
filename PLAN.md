@@ -29,6 +29,8 @@
 | HTTP（仅示例适配器） | `hono` + `@hono/node-server` | MIT |
 | 存储 | `better-sqlite3` + `sqlite-vec` | MIT / MIT OR Apache-2.0 |
 | 本地模型 | Ollama（`bge-m3`, `qwen2.5:7b`） | MIT / 模型各自许可证 |
+| 对话网关 | OpenAI 兼容 `OpenAIChatModel`（Magpie/vLLM/LM Studio） | — |
+| Web 界面 | React 19 + Vite | MIT |
 | 长期记忆 | `mem0ai/oss`（默认），内置 lightweight 表（可选） | Apache-2.0 |
 | 并发控制 | 嵌入按批调用（Embedder 内部批处理） | — |
 
@@ -67,6 +69,10 @@ open-mem-rag/
 │       ├── ollama.ts            # Ollama Embedder/ChatModel
 │       ├── openai.ts            # OpenAI 兼容 ChatModel（Magpie/vLLM/LM Studio）
 │       └── hono.ts              # 示例 HTTP 适配器
+├── web/                         # React + Vite 知识工作台
+│   ├── src/
+│   ├── index.html
+│   └── vite.config.ts
 └── test/
     ├── fixtures/
     └── *.test.ts
@@ -275,6 +281,21 @@ CREATE VIRTUAL TABLE vec_memories USING vec0(
 - `curl` 上传文本 PDF → 轮询任务 → SSE 对话 → 第二轮验证记忆。
 - 上传扫描 PDF 返回 `OCR_REQUIRED`。
 - 客户端断开时上游请求取消。
+
+### M4：Web 知识工作台
+
+- `web/` React + Vite 前端，由 Hono 静态托管。
+- 对话页：SSE 流、引用编号、资料/记忆侧栏、停止与重试。
+- 资料库：拖拽上传、任务进度、文档列表、删除确认。
+- 记忆页：按 `userId` 查看、新增、删除 mem0 记忆。
+- 设置页：服务端只读配置、用户 ID、记忆开关、Top K、亮色/暗色主题。
+- 移动端底部导航与可开合引用面板。
+
+验收：
+
+- 桌面和 375px 宽度都能完成上传、问答、查看引用、管理记忆。
+- 关闭记忆后对话不再召回 mem0；重新开启后恢复。
+- 暗色主题下文字对比度与布局正常。
 
 ## 12. 已知限制
 

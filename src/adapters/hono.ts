@@ -8,11 +8,12 @@ import { z } from "zod";
 import { OcrRequiredError, RagError } from "../core/errors.js";
 import type { Logger } from "../core/logger.js";
 import { consoleLogger } from "../core/logger.js";
-import type { RagModule } from "../core/types.js";
+import type { PublicConfig, RagModule } from "../core/types.js";
 
 export interface HonoAdapterOptions {
   logger?: Logger;
   maxUploadBytes?: number;
+  config?: PublicConfig;
 }
 
 interface TaskRecord {
@@ -27,8 +28,26 @@ interface TaskRecord {
 const chatSchema = z.object({
   query: z.string().trim().min(1).max(8000),
   sessionId: z.string().trim().max(200).optional(),
-  userId: z.string().trim().max(200).optional()
+  userId: z.string().trim().max(200).optional(),
+  topK: z.number().int().min(1).max(50).optional(),
+  useMemory: z.boolean().optional()
 });
+
+const memorySchema = z.object({
+  userId: z.string().trim().min(1).max(200),
+  text: z.string().trim().min(1).max(1000)
+});
+
+const defaultConfig: PublicConfig = {
+  app: { name: "open-mem-rag", version: "dev" },
+  chat: { provider: "unknown", model: "unknown" },
+  embedding: { provider: "unknown", model: "unknown", dimensions: 0 },
+  memory: { backend: "unknown", enabled: true },
+  pdf: { inspector: false, onScannedPages: "reject" },
+  limits: { maxUploadBytes: 50 * 1024 * 1024, maxPdfPages: 300 },
+  retrieval: { topK: 6, maxDistance: 0.8 },
+  chunking: { maxChars: 500, overlapChars: 80, maxTableChars: 1200 }
+};
 
 export function createHonoApp(
   rag: RagModule,
@@ -36,6 +55,7 @@ export function createHonoApp(
 ): Hono {
   const logger = options.logger ?? consoleLogger;
   const maxUploadBytes = options.maxUploadBytes ?? 50 * 1024 * 1024;
+  const publicConfig = options.config ?? defaultConfig;
   const tasks = new Map<string, TaskRecord>();
   const startedAt = Date.now();
   const app = new Hono();
@@ -54,6 +74,8 @@ export function createHonoApp(
       durationMs: Date.now() - start
     });
   });
+
+  app.get("/api/config", (c) => c.json(publicConfig));
 
   app.get("/health", async (c) => {
     try {
@@ -171,6 +193,43 @@ export function createHonoApp(
 
   app.get("/api/documents", async (c) => {
     return c.json({ documents: await rag.listDocuments() });
+  });
+
+  app.get("/api/memories", async (c) => {
+    const userId = c.req.query("userId")?.trim();
+    if (!userId) return c.json({ error: "userId is required" }, 400);
+    const topK = Number(c.req.query("topK") ?? 100);
+    const memories = await rag.listMemories({
+      userId,
+      topK: Number.isFinite(topK) ? topK : 100
+    });
+    return c.json({ memories });
+  });
+
+  app.post("/api/memories", async (c) => {
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ error: "invalid JSON body" }, 400);
+    }
+    const parsed = memorySchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: "invalid request", details: parsed.error.issues }, 400);
+    }
+    const memory = await rag.remember(parsed.data);
+    return c.json({ memory }, 201);
+  });
+
+  app.delete("/api/memories/:id", async (c) => {
+    const userId = c.req.query("userId")?.trim();
+    if (!userId) return c.json({ error: "userId is required" }, 400);
+    const deleted = await rag.forget({
+      userId,
+      memoryId: c.req.param("id")
+    });
+    if (deleted === 0) return c.json({ error: "memory not found" }, 404);
+    return c.json({ deleted: true });
   });
 
   app.delete("/api/documents/:id", async (c) => {
