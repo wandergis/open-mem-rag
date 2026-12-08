@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MockChatModel } from "../src/core/chat-model.js";
 import { HashEmbedder } from "../src/core/embedder.js";
+import { silentLogger } from "../src/core/logger.js";
 import { createRagModule } from "../src/core/rag.js";
 import type {
   PdfClassification,
@@ -30,6 +31,7 @@ export function createTestRag(overrides: Partial<RagModuleOptions> = {}): RagMod
     pdfInspector: null,
     memory: true,
     autoRemember: true,
+    logger: silentLogger,
     retrieval: { topK: 6, maxDistance: 0.9 },
     ...overrides
   });

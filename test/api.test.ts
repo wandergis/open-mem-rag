@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createHonoApp } from "../src/adapters/hono.js";
+import { silentLogger } from "../src/core/logger.js";
 import { createTestRag, loadFixture } from "./helpers.js";
 
 async function waitForTask(
@@ -18,7 +19,7 @@ async function waitForTask(
 describe("Hono adapter", () => {
   it("serves health and ingests a PDF through a task", async () => {
     const rag = createTestRag();
-    const app = createHonoApp(rag);
+    const app = createHonoApp(rag, { logger: silentLogger });
     try {
       const health = await app.request("/health");
       expect(health.status).toBe(200);
@@ -48,7 +49,7 @@ describe("Hono adapter", () => {
 
   it("streams chat SSE events", async () => {
     const rag = createTestRag();
-    const app = createHonoApp(rag);
+    const app = createHonoApp(rag, { logger: silentLogger });
     try {
       await rag.ingest({ filename: "text-zh.pdf", data: loadFixture("text-zh.pdf") });
       const response = await app.request("/api/chat", {
@@ -67,9 +68,9 @@ describe("Hono adapter", () => {
     }
   });
 
-  it("returns 422 for scanned pages", async () => {
+  it("reports unsupported documents in the task", async () => {
     const rag = createTestRag();
-    const app = createHonoApp(rag);
+    const app = createHonoApp(rag, { logger: silentLogger });
     try {
       const form = new FormData();
       form.append("file", new File([Buffer.from("not a pdf")], "note.txt", { type: "text/plain" }));
@@ -89,7 +90,7 @@ describe("Hono adapter", () => {
 
   it("enforces the upload body limit", async () => {
     const rag = createTestRag();
-    const app = createHonoApp(rag, { maxUploadBytes: 10 });
+    const app = createHonoApp(rag, { logger: silentLogger, maxUploadBytes: 10 });
     try {
       const form = new FormData();
       form.append("file", new File([Buffer.alloc(100, 1)], "big.pdf", { type: "application/pdf" }));
