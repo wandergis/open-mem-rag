@@ -212,6 +212,7 @@ CREATE VIRTUAL TABLE vec_memories USING vec0(
 - 生成结束后写入 user/assistant 消息。
 - 记忆默认使用 `mem0ai/oss`：显式 `remember()` / `recall()` / `forget()`，偏好句在对话结束后自动 `add`，按 `user_id` 过滤。
 - mem0 使用自己的 SQLite 文件（默认 `${dbPath}.mem0.db`），显式配置 OpenAI 兼容的 Ollama embedder/LLM；`MEM0_TELEMETRY=false`。
+- mem0 默认 `infer: true`，由 LLM 抽取值；qwen2.5:7b 的 JSON 输出需要实测，失败时用 `infer: false` 直接存原文。
 - `memoryBackend: "lightweight"` 可切到内置 `memories` / `vec_memories` 表，用于离线测试或不引入 mem0 的部署。
 - mem0 没有公开 `close()`；一个模块实例常驻一个 mem0 实例，模块数量需要有界。
 - 引用校验：解析 `[n]`，返回 valid/invalid 列表。

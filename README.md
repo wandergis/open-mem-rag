@@ -119,6 +119,7 @@ SSE 事件：
 - `sqlite-vec` 的 `vec0` 表使用 cosine 距离；写入主键使用 `BigInt`。
 - 一个模块实例对应一个逻辑租户；不要跨租户共享同一个 `dbPath`。
 - 长期记忆默认使用 mem0 OSS，落在 `${dbPath}.mem0.db`；mem0 使用 OpenAI 兼容的 Ollama embedder/LLM，并强制关闭匿名遥测。
+- mem0 默认 `infer: true`，由 LLM 抽取/合并记忆；qwen2.5:7b 的结构化输出需要实测，失败时可设 `MEM0_INFER=false`，退回直接存储原文。
 - `memoryBackend: "lightweight"` 使用模块内置的 `memories` / `vec_memories` 表，适合离线测试或不引入 mem0 的部署。
 - 记忆按 `user_id` 隔离，支持 `remember()` / `recall()` / `forget()`；偏好句会在对话结束后异步写入。
 - mem0 没有公开 `close()`；一个进程内不要创建无上限的 mem0 模块实例。
