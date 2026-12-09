@@ -85,6 +85,9 @@ const ocr = {
   vlUrl: process.env.OCR_VL_URL || undefined,
   timeoutMs: Number(process.env.OCR_TIMEOUT_MS ?? 120_000),
   maxPagesPerRequest: Number(process.env.OCR_MAX_PAGES_PER_REQUEST ?? 8),
+  classicConcurrency: Number(process.env.OCR_CLASSIC_CONCURRENCY ?? 1),
+  vlConcurrency: Number(process.env.OCR_VL_CONCURRENCY ?? 1),
+  maxQueueSize: Number(process.env.OCR_MAX_QUEUE ?? 64),
   fallbackToVl: process.env.OCR_FALLBACK_TO_VL !== "false",
   routeComplexPages: process.env.OCR_ROUTE_COMPLEX_PAGES === "true"
 };
@@ -140,7 +143,7 @@ const rag = createRagModule({
 });
 
 const publicConfig: PublicConfig = {
-  app: { name: "open-mem-rag", version: process.env.APP_VERSION ?? "0.6.0" },
+  app: { name: "open-mem-rag", version: process.env.APP_VERSION ?? "0.7.0" },
   chat: {
     provider: chatProvider,
     model:

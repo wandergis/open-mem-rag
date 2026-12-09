@@ -129,6 +129,16 @@ OCR_VL_URL=http://127.0.0.1:8082/ocr
 
 测试不需要模型，`test/ocr.test.ts` 使用 fake provider 和 mock HTTP 服务。
 
+classic sidecar：
+
+```bash
+cd sidecars/classic-ocr
+docker compose up --build
+python -m unittest discover -s tests -v
+```
+
+Sidecar 的 Markdown 表格转换测试不加载 PaddleOCR。真实 OCR 模型验证需要单独准备 PDF 样张和 CPU/GPU。
+
 ## Web 界面
 
 前端在 `web/`，React 19 + Vite 7。设计方向：

@@ -238,6 +238,9 @@ export interface OcrConfig {
   vlUrl?: string;
   timeoutMs?: number;
   maxPagesPerRequest?: number;
+  classicConcurrency?: number;
+  vlConcurrency?: number;
+  maxQueueSize?: number;
   fallbackToVl?: boolean;
   /** Send pages with tables/complex layout to OCR even when a text layer exists. */
   routeComplexPages?: boolean;

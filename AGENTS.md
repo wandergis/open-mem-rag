@@ -51,6 +51,7 @@ src/adapters/          ollama, openai, hono
 src/server.ts          example HTTP server
 web/src/               React workspace
 eval/                  Chinese retrieval evaluation
+sidecars/classic-ocr/  PaddleOCR PP-StructureV3 sidecar
 ```
 
 ## Invariants
@@ -71,6 +72,8 @@ eval/                  Chinese retrieval evaluation
 - OCR stays behind `OcrProvider`. Node must not load OCR models or PDFium.
 - Classic vs VL routing is per page: tables, formulas and complex layout go to VL; simple scans go to classic.
 - Missing OCR page results must throw `OCR_FAILED`; never silently drop a page.
+- OCR concurrency is enforced twice: `p-queue` in Node and `asyncio.Semaphore` in the sidecar.
+- Classic OCR sidecar lives in `sidecars/classic-ocr/`; it uses PP-StructureV3 and converts HTML tables to pipe tables.
 - Do not add AGPL/GPL dependencies. Keep new dependencies MIT, Apache-2.0, BSD, or ISC.
 
 ## UI

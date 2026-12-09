@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | `PORT` | `3000` | HTTP 端口 |
 | `DB_PATH` | `./data/knowledge.db` | 知识库 SQLite 文件 |
-| `APP_VERSION` | `0.6.0` | `/api/config` 里展示的版本 |
+| `APP_VERSION` | `0.7.0` | `/api/config` 里展示的版本 |
 | `LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error` |
 | `ON_SCANNED_PAGES` | `reject` | `reject`、`skip` 或 `ocr` |
 
@@ -29,10 +29,15 @@
 | `OCR_VL_URL` | 空 | PaddleOCR-VL sidecar 的 `/ocr` 地址 |
 | `OCR_TIMEOUT_MS` | `120000` | 单次 OCR 请求超时 |
 | `OCR_MAX_PAGES_PER_REQUEST` | `8` | 每次请求最多页数 |
+| `OCR_CLASSIC_CONCURRENCY` | `1` | classic 出站并发 |
+| `OCR_VL_CONCURRENCY` | `1` | VL 出站并发 |
+| `OCR_MAX_QUEUE` | `64` | 每类 provider 的最大等待队列 |
 | `OCR_FALLBACK_TO_VL` | `true` | classic 失败时回退 VL |
 | `OCR_ROUTE_COMPLEX_PAGES` | `false` | 文本页含表格时也送 OCR |
 
 `auto` 会按页路由：简单扫描页走 classic，表格、公式和复杂版面走 VL。没有 sidecar 时保持 `none`。
+
+classic sidecar 在 `sidecars/classic-ocr/`，使用 PaddleOCR PP-StructureV3，默认单 worker 和 `MAX_CONCURRENCY=1`。Node 侧 `OCR_CLASSIC_CONCURRENCY` 控制出站队列，sidecar 内 `MAX_CONCURRENCY` 控制推理并发。
 
 ### 向量
 
@@ -157,6 +162,9 @@ createRagModule({
     provider: "auto",
     classicUrl: "http://127.0.0.1:8081/ocr",
     vlUrl: "http://127.0.0.1:8082/ocr",
+    classicConcurrency: 1,
+    vlConcurrency: 1,
+    maxQueueSize: 64,
     fallbackToVl: true,
     routeComplexPages: false
   },

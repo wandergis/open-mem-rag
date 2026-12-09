@@ -3,6 +3,9 @@ dist/
 web/dist/
 coverage/
 eval/results/
+sidecars/**/.venv/
+sidecars/**/__pycache__/
+*.pyc
 .env
 data/
 *.db

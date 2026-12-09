@@ -222,4 +222,48 @@ describe("HTTP OCR provider", () => {
     expect(lastBody?.pages).toEqual([2, 3]);
     expect(lastBody?.pdf).toBe(Buffer.from("fake pdf").toString("base64"));
   });
+
+  it("serializes requests when concurrency is 1", async () => {
+    let active = 0;
+    let maxActive = 0;
+    const slowServer = createServer((request, response) => {
+      const chunks: Buffer[] = [];
+      request.on("data", (chunk: Buffer) => chunks.push(chunk));
+      request.on("end", () => {
+        active++;
+        maxActive = Math.max(maxActive, active);
+        const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { pages: number[] };
+        setTimeout(() => {
+          active--;
+          response.writeHead(200, { "content-type": "application/json" });
+          response.end(
+            JSON.stringify({
+              pages: body.pages.map((pageNo) => ({
+                pageNo,
+                markdown: `# page ${pageNo}`,
+                provider: "classic"
+              }))
+            })
+          );
+        }, 80);
+      });
+    });
+    await new Promise<void>((resolve) => slowServer.listen(0, "127.0.0.1", resolve));
+    const address = slowServer.address() as AddressInfo;
+    try {
+      const provider = new HttpOcrProvider({
+        url: `http://127.0.0.1:${address.port}/ocr`,
+        mode: "classic",
+        concurrency: 1,
+        timeoutMs: 5_000
+      });
+      await Promise.all([
+        provider.ocrPages({ pdf: Buffer.from("a"), pages: [1] }),
+        provider.ocrPages({ pdf: Buffer.from("b"), pages: [2] })
+      ]);
+      expect(maxActive).toBe(1);
+    } finally {
+      await new Promise<void>((resolve) => slowServer.close(() => resolve()));
+    }
+  });
 });

@@ -144,6 +144,30 @@ Content-Type: application/json
 
 `routeComplexPages=true` 时，即使页面有文本层，只要含表格也会送 OCR。默认关闭，避免普通文本 PDF 被额外 OCR。
 
+### Classic OCR sidecar
+
+`sidecars/classic-ocr/` 使用 PaddleOCR PP-StructureV3：
+
+- `pypdfium2` 按页码渲染 PNG。
+- PP-StructureV3 做版面、OCR 和表格识别。
+- HTML 表格转换为 Markdown pipe table。
+- 公式识别默认关闭，可通过 `USE_FORMULA_RECOGNITION=true` 打开。
+- 单 worker，`asyncio.Semaphore` 限制推理并发。
+
+并发有两层：
+
+```text
+Node HttpOcrProvider
+  p-queue(concurrency=OCR_CLASSIC_CONCURRENCY)
+        ↓ HTTP
+FastAPI sidecar
+  asyncio.Semaphore(MAX_CONCURRENCY)
+        ↓
+PP-StructureV3 pipeline
+```
+
+`OCR_MAX_QUEUE` 限制 Node 侧等待队列，避免 sidecar 慢时无限堆积。需要更高吞吐时优先启动多个 sidecar 副本。
+
 ## 切片
 
 - 按 Markdown 标题维护标题栈，生成 `headingPath`。

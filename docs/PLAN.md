@@ -6,7 +6,7 @@
 
 - 非 PDF 文档（docx/xlsx/pptx/odt/rtf/epub/csv 等）使用 `@firecrawl/anydoc` 转 Markdown。
 - PDF 使用 `@firecrawl/pdf-inspector` 做页级分类和 Markdown 提取。
-- 文本页直接入库；扫描页/图片页默认返回 `OCR_REQUIRED`，不实现 OCR。
+- 文本页直接入库；扫描页/图片页可通过 `OcrProvider` 路由到 classic OCR 或 PaddleOCR-VL，未配置时返回 `OCR_REQUIRED`。
 - SQLite + `sqlite-vec` 做本地向量检索，FTS5 + jieba 做关键词混合检索。
 - 提供可注入的 Embedder / ChatModel 接口，默认适配 Ollama。
 - 提供会话历史、引用溯源、长期记忆；记忆默认使用 mem0 OSS，可切换为内置 lightweight 表。
@@ -14,8 +14,8 @@
 
 ## 2. 明确不做
 
-- 不集成 PaddleOCR-VL、llama-server、PDFium、Poppler、MuPDF、Ghostscript。
-- 不实现扫描件 OCR；只负责识别并返回扫描页页码。
+- 核心进程不加载 PaddleOCR-VL、llama-server、PDFium、Poppler、MuPDF、Ghostscript。
+- OCR 通过 sidecar 提供；没有 provider 时只负责识别并返回扫描页页码。
 - 不实现多租户连接池、LRU、`tenant_{id}.db`、`x-tenant-id` 中间件。
 - 不做 Web 管理后台、计费、RBAC、审计。
 - 不保证多副本部署；SQLite 单实例是当前边界。
@@ -260,14 +260,14 @@ CREATE VIRTUAL TABLE vec_memories USING vec0(
 - 工程骨架、`createRagModule`、SQLite/sqlite-vec、anydoc + pdf-inspector、normalizer、chunker。
 - HashEmbedder / MockChatModel，保证离线测试。
 - 文本 PDF、CSV 入库；混合检索；流式回答；引用。
-- 扫描 PDF 返回 `OCR_REQUIRED`；混合 PDF 支持 reject/skip。
+- 扫描 PDF 在未配置 OCR 时返回 `OCR_REQUIRED`；混合 PDF 支持 reject/skip/ocr。
 
 验收：
 
 - `npm run typecheck`、`npm test`、`npm run build` 通过。
 - 中文文本 PDF 可入库并召回；`chat` 先 `sources` 后 `token`。
 - 扫描 PDF 返回正确页码；两个不同 `dbPath` 互不读取。
-- 依赖树中没有 PDFium/PaddleOCR/sharp/llama-server。
+- Node 依赖树中没有 PDFium/sharp/llama-server；PaddleOCR 只在可选 sidecar 中。
 
 ### M2：真实模型与会话
 

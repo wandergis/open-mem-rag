@@ -1,0 +1,25 @@
+services:
+  classic-ocr:
+    build: .
+    ports:
+      - "8081:8081"
+    environment:
+      PADDLE_DEVICE: cpu
+      MAX_CONCURRENCY: "1"
+      MAX_PAGES_PER_REQUEST: "8"
+      OCR_PAGE_SCALE: "2"
+      USE_TABLE_RECOGNITION: "true"
+      USE_FORMULA_RECOGNITION: "false"
+    volumes:
+      - paddlex-models:/root/.paddlex
+      - paddleocr-models:/root/.paddleocr
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 8G
+    restart: unless-stopped
+
+volumes:
+  paddlex-models:
+  paddleocr-models:

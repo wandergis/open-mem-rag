@@ -1,3 +1,4 @@
+import PQueue from "p-queue";
 import { RagError } from "./errors.js";
 import type {
   OcrConfig,
@@ -14,6 +15,8 @@ export interface HttpOcrProviderOptions {
   mode: OcrRoute;
   timeoutMs?: number;
   maxPagesPerRequest?: number;
+  concurrency?: number;
+  maxQueueSize?: number;
   headers?: Record<string, string>;
 }
 
@@ -40,6 +43,8 @@ export class HttpOcrProvider implements OcrProvider {
   private readonly timeoutMs: number;
   private readonly maxPagesPerRequest: number;
   private readonly headers: Record<string, string>;
+  private readonly queue: PQueue;
+  private readonly maxQueueSize: number;
 
   constructor(options: HttpOcrProviderOptions) {
     this.url = options.url.replace(/\/+$/, "");
@@ -47,6 +52,8 @@ export class HttpOcrProvider implements OcrProvider {
     this.timeoutMs = options.timeoutMs ?? 120_000;
     this.maxPagesPerRequest = Math.max(1, options.maxPagesPerRequest ?? 8);
     this.headers = options.headers ?? {};
+    this.queue = new PQueue({ concurrency: Math.max(1, options.concurrency ?? 1) });
+    this.maxQueueSize = Math.max(1, options.maxQueueSize ?? 64);
   }
 
   async ocrPages(request: OcrRequest): Promise<OcrPageResult[]> {
@@ -56,61 +63,75 @@ export class HttpOcrProvider implements OcrProvider {
     for (let start = 0; start < request.pages.length; start += this.maxPagesPerRequest) {
       const pages = request.pages.slice(start, start + this.maxPagesPerRequest);
       const signals = request.signals?.filter((signal) => pages.includes(signal.pageNo));
-      const response = await fetch(this.url, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          ...this.headers
-        },
-        body: JSON.stringify({
-          pdf: request.pdf.toString("base64"),
-          pages,
-          mode: this.mode,
-          signals
-        }),
-        signal: AbortSignal.timeout(this.timeoutMs)
-      });
-
-      if (!response.ok) {
-        const text = await response.text();
-        throw new RagError(
-          "OCR_FAILED",
-          `OCR ${this.mode} failed: ${response.status} ${text.slice(0, 500)}`,
-          { pages }
-        );
+      if (this.queue.size >= this.maxQueueSize) {
+        throw new RagError("OCR_FAILED", `OCR ${this.mode} queue is full`, { pages });
       }
-
-      const payload = (await response.json()) as OcrHttpResponse;
-      const byPage = new Map<number, OcrPageResult>();
-      for (const item of payload.pages ?? []) {
-        if (
-          typeof item.pageNo !== "number" ||
-          !pages.includes(item.pageNo) ||
-          typeof item.markdown !== "string"
-        ) {
-          continue;
-        }
-        byPage.set(item.pageNo, {
-          pageNo: item.pageNo,
-          markdown: item.markdown,
-          provider: item.provider ?? this.mode,
-          confidence: item.confidence,
-          warnings: item.warnings
-        });
-      }
-
-      for (const pageNo of pages) {
-        const result = byPage.get(pageNo);
-        if (!result) {
-          throw new RagError("OCR_FAILED", `OCR ${this.mode} returned no content for page ${pageNo}`, {
-            pages: [pageNo]
-          });
-        }
-        results.push(result);
-      }
+      const batch = await this.queue.add(() =>
+        this.requestBatch(request.pdf, pages, signals)
+      );
+      results.push(...batch);
     }
 
     return results.sort((a, b) => a.pageNo - b.pageNo);
+  }
+
+  private async requestBatch(
+    pdf: Buffer,
+    pages: number[],
+    signals: OcrPageSignal[] | undefined
+  ): Promise<OcrPageResult[]> {
+    const response = await fetch(this.url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...this.headers
+      },
+      body: JSON.stringify({
+        pdf: pdf.toString("base64"),
+        pages,
+        mode: this.mode,
+        signals
+      }),
+      signal: AbortSignal.timeout(this.timeoutMs)
+    });
+
+    if (!response.ok) {
+      const text = await response.text();
+      throw new RagError(
+        "OCR_FAILED",
+        `OCR ${this.mode} failed: ${response.status} ${text.slice(0, 500)}`,
+        { pages }
+      );
+    }
+
+    const payload = (await response.json()) as OcrHttpResponse;
+    const byPage = new Map<number, OcrPageResult>();
+    for (const item of payload.pages ?? []) {
+      if (
+        typeof item.pageNo !== "number" ||
+        !pages.includes(item.pageNo) ||
+        typeof item.markdown !== "string"
+      ) {
+        continue;
+      }
+      byPage.set(item.pageNo, {
+        pageNo: item.pageNo,
+        markdown: item.markdown,
+        provider: item.provider ?? this.mode,
+        confidence: item.confidence,
+        warnings: item.warnings
+      });
+    }
+
+    for (const pageNo of pages) {
+      if (!byPage.has(pageNo)) {
+        throw new RagError("OCR_FAILED", `OCR ${this.mode} returned no content for page ${pageNo}`, {
+          pages: [pageNo]
+        });
+      }
+    }
+
+    return pages.map((pageNo) => byPage.get(pageNo)!);
   }
 }
 
@@ -213,6 +234,8 @@ export function createOcrProvider(config: OcrConfig): OcrProvider | null {
         mode: "classic",
         timeoutMs: config.timeoutMs,
         maxPagesPerRequest: config.maxPagesPerRequest,
+        concurrency: config.classicConcurrency,
+        maxQueueSize: config.maxQueueSize,
         headers: config.headers
       })
     : undefined;
@@ -222,6 +245,8 @@ export function createOcrProvider(config: OcrConfig): OcrProvider | null {
         mode: "vl",
         timeoutMs: config.timeoutMs,
         maxPagesPerRequest: config.maxPagesPerRequest,
+        concurrency: config.vlConcurrency,
+        maxQueueSize: config.maxQueueSize,
         headers: config.headers
       })
     : undefined;

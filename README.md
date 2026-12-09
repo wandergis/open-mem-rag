@@ -104,13 +104,15 @@ MEMORY_BACKEND=mem0
 默认不启动 OCR。需要扫描页或复杂版面时：
 
 ```bash
+docker compose -f sidecars/classic-ocr/docker-compose.yml up --build
+
 ON_SCANNED_PAGES=ocr
-OCR_PROVIDER=auto
+OCR_PROVIDER=classic
 OCR_CLASSIC_URL=http://127.0.0.1:8081/ocr
-OCR_VL_URL=http://127.0.0.1:8082/ocr
+OCR_CLASSIC_CONCURRENCY=1
 ```
 
-`auto` 会把简单扫描页交给 classic OCR，把表格、公式和复杂版面交给 VL。没有部署 sidecar 时保持 `OCR_PROVIDER=none`，扫描页会返回 `OCR_REQUIRED`。
+`auto` 会把简单扫描页交给 classic OCR，把表格、公式和复杂版面交给 VL。没有部署 sidecar 时保持 `OCR_PROVIDER=none`，扫描页会返回 `OCR_REQUIRED`。classic sidecar 见 [sidecars/classic-ocr/README.md](sidecars/classic-ocr/README.md)。
 
 ### 前端开发
 
@@ -253,6 +255,7 @@ src/
   adapters/    # ollama、openai、hono
   server.ts    # 示例 HTTP 服务
 web/           # React + Vite 工作台
+sidecars/      # classic OCR sidecar（PaddleOCR PP-StructureV3）
 test/          # 离线测试与 fixtures
 eval/          # 中文检索评估集与运行器
 docs/          # 架构、配置、API、开发与实施计划
