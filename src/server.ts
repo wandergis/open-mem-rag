@@ -145,7 +145,7 @@ const rag = createRagModule({
 });
 
 const publicConfig: PublicConfig = {
-  app: { name: "open-mem-rag", version: process.env.APP_VERSION ?? "0.8.0" },
+  app: { name: "open-mem-rag", version: process.env.APP_VERSION ?? "0.9.0" },
   chat: {
     provider: chatProvider,
     model:

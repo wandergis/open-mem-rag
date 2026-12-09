@@ -148,16 +148,20 @@ Sidecar 的 Markdown 表格转换测试不加载 PaddleOCR。真实 OCR 模型�
 - 卡片克制，更多使用细分隔线、编号和留白
 - 引用面板作为回答的证据区，不做装饰性卡片网格
 - 移动端底部导航，引用面板变成可开合浮层
+- 纸白、墨黑、青瓷、炭火四套主题，`⌘K` 命令面板，删除先执行再给撤销窗口
 
 关键文件：
 
-- `web/src/App.tsx`：页面切换、本地偏好、文档刷新
+- `web/src/App.tsx`：页面切换、本地偏好、文档刷新、命令面板动作
 - `web/src/api.ts`：HTTP 与 SSE 解析
+- `web/src/theme.ts`：主题列表、迁移和循环顺序
+- `web/src/components/CommandPalette.tsx`：键盘命令面板与焦点管理
+- `web/src/components/Toast.tsx`：带撤销动作的提示
 - `web/src/views/ChatView.tsx`：流式对话、引用、记忆标签
 - `web/src/views/LibraryView.tsx`：上传、任务轮询、文档管理
 - `web/src/views/MemoryView.tsx`：mem0 记忆管理
 - `web/src/views/SettingsView.tsx`：只读服务端配置和本地偏好
-- `web/src/styles.css`：设计 Token、响应式、暗色主题
+- `web/src/styles.css`：设计 Token、响应式、四套主题
 
 ### 浏览器验证清单
 
@@ -166,9 +170,11 @@ Sidecar 的 Markdown 表格转换测试不加载 PaddleOCR。真实 OCR 模型�
 3. 点击引用编号，确认右侧资料卡高亮。
 4. 说一句偏好，确认记忆标签出现，刷新后仍在。
 5. 关闭记忆，再提问，确认不召回 mem0。
-6. 检查 375px 宽度：底部导航、引用浮层、设置页无横向溢出。
-7. 切换暗色主题，刷新后保持。
-8. 检查控制台无报错。
+6. 检查 375px 宽度：底部导航、引用浮层、提示词按钮、设置页无横向溢出。
+7. 切换纸白、墨黑、青瓷、炭火四套主题，刷新后保持。
+8. 按 `⌘K` 打开命令面板，用方向键选择、Enter 执行、Esc 关闭。
+9. 删除文档和记忆，确认列表立即更新，撤销后恢复。
+10. 检查控制台无报错。
 
 ## 调试
 

@@ -1,12 +1,13 @@
 import {
   Brain,
+  Command,
   LibraryBig,
   MessageSquareText,
-  Moon,
-  SlidersHorizontal,
-  Sun
+  Palette,
+  SlidersHorizontal
 } from "lucide-react";
 import type { PublicConfig } from "../api";
+import { themeOption, type Theme } from "../theme";
 import { cx } from "../util";
 
 export type View = "chat" | "library" | "memory" | "settings";
@@ -21,22 +22,26 @@ const NAV: Array<{ id: View; label: string; icon: typeof MessageSquareText }> = 
 interface SidebarProps {
   view: View;
   onNavigate: (view: View) => void;
+  onOpenCommand: () => void;
   documentsCount: number;
   config: PublicConfig | null;
   health: boolean | null;
-  theme: "light" | "dark";
-  onToggleTheme: () => void;
+  theme: Theme;
+  onCycleTheme: () => void;
 }
 
 export function Sidebar({
   view,
   onNavigate,
+  onOpenCommand,
   documentsCount,
   config,
   health,
   theme,
-  onToggleTheme
+  onCycleTheme
 }: SidebarProps) {
+  const currentTheme = themeOption(theme);
+
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -64,12 +69,26 @@ export function Sidebar({
               <span className="nav-dot" aria-hidden="true" />
               <Icon size={17} strokeWidth={1.8} />
               <span>{item.label}</span>
+              {item.id === "library" && documentsCount > 0 ? (
+                <span className="nav-badge">{documentsCount}</span>
+              ) : null}
             </button>
           );
         })}
       </nav>
 
       <div className="sidebar-foot">
+        <button
+          type="button"
+          className="command-trigger"
+          onClick={onOpenCommand}
+          aria-keyshortcuts="Meta+K Control+K"
+        >
+          <Command size={14} />
+          <span>命令面板</span>
+          <kbd>⌘K</kbd>
+        </button>
+
         <div className="status-row">
           <span
             className={cx(
@@ -84,9 +103,11 @@ export function Sidebar({
           <span>{documentsCount} 份资料</span>
           <span>{config?.memory.backend === "mem0" ? "mem0" : "本地记忆"}</span>
         </div>
-        <button type="button" className="theme-toggle" onClick={onToggleTheme}>
-          {theme === "light" ? <Moon size={15} /> : <Sun size={15} />}
-          <span>{theme === "light" ? "切换暗色" : "切换亮色"}</span>
+        <button type="button" className="theme-toggle" onClick={onCycleTheme}>
+          <Palette size={15} />
+          <span>
+            主题 · {currentTheme.label}
+          </span>
         </button>
       </div>
     </aside>

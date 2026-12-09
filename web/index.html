@@ -7,7 +7,11 @@
     <script>
       try {
         const saved = localStorage.getItem("omr.theme");
-        if (saved) document.documentElement.dataset.theme = JSON.parse(saved);
+        if (saved) {
+          const theme = JSON.parse(saved);
+          document.documentElement.dataset.theme =
+            theme === "dark" ? "ink" : theme === "light" ? "paper" : theme;
+        }
       } catch {
         // Keep the light default.
       }

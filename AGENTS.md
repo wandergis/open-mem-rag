@@ -88,7 +88,9 @@ Rules:
 - Verify changed UI in a browser at desktop and 375px width.
 - Exercise behavior, not only a screenshot.
 - Keep the four pages working: chat, library, memory, settings.
-- Maintain light and dark themes.
+- Maintain the four themes (`paper`, `ink`, `jade`, `ember`) and keep new colors in CSS tokens.
+- Preserve keyboard access: `⌘K` command palette, arrow/Enter navigation, Escape to close.
+- Prefer optimistic updates with an undo toast over confirmation dialogs for destructive actions.
 - Do not add a component library or router without a concrete reason.
 - Avoid decorative gradients, glassmorphism, and template-like card grids.
 

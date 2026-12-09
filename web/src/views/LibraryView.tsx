@@ -7,7 +7,7 @@ import {
   Trash2,
   Upload
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   deleteDocument,
   getTask,
@@ -29,18 +29,42 @@ interface UploadRow {
 interface LibraryViewProps {
   documents: DocumentInfo[];
   config: PublicConfig | null;
+  uploadSignal: number;
+  hiddenIds: Set<string>;
   onRefresh: () => Promise<void>;
-  notify: (tone: "success" | "error" | "info", message: string) => void;
+  onDocumentHidden: (id: string, hidden: boolean) => void;
+  notify: (
+    tone: "success" | "error" | "info",
+    message: string,
+    action?: { label: string; onClick: () => void },
+    duration?: number
+  ) => void;
 }
 
 const ACCEPT =
   ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf,.epub,.csv";
 
-export function LibraryView({ documents, config, onRefresh, notify }: LibraryViewProps) {
+export function LibraryView({
+  documents,
+  config,
+  uploadSignal,
+  hiddenIds,
+  onRefresh,
+  onDocumentHidden,
+  notify
+}: LibraryViewProps) {
   const [uploads, setUploads] = useState<UploadRow[]>([]);
   const [dragging, setDragging] = useState(false);
-  const [confirmId, setConfirmId] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const timers = useRef(new Map<string, number>());
+  const consumedUpload = useRef(0);
+
+  useEffect(() => {
+    if (uploadSignal > 0 && uploadSignal !== consumedUpload.current) {
+      consumedUpload.current = uploadSignal;
+      inputRef.current?.click();
+    }
+  }, [uploadSignal]);
 
   const updateUpload = (localId: string, patch: Partial<UploadRow>) => {
     setUploads((current) =>
@@ -97,19 +121,51 @@ export function LibraryView({ documents, config, onRefresh, notify }: LibraryVie
     }
   };
 
-  const handleDelete = async (document: DocumentInfo) => {
-    try {
-      await deleteDocument(document.id);
-      setConfirmId(null);
-      await onRefresh();
-      notify("success", `${document.name} 已删除`);
-    } catch (caught) {
-      notify("error", caught instanceof Error ? caught.message : String(caught));
-    }
+  const handleDelete = (document: DocumentInfo) => {
+    if (timers.current.has(document.id)) return;
+
+    onDocumentHidden(document.id, true);
+    const timer = window.setTimeout(async () => {
+      timers.current.delete(document.id);
+      try {
+        await deleteDocument(document.id);
+        await onRefresh();
+        notify("success", `${document.name} 已删除`);
+      } catch (caught) {
+        onDocumentHidden(document.id, false);
+        notify("error", caught instanceof Error ? caught.message : String(caught));
+        return;
+      }
+      onDocumentHidden(document.id, false);
+    }, 5000);
+
+    timers.current.set(document.id, timer);
+    notify(
+      "info",
+      `${document.name} 将在 5 秒后删除`,
+      {
+        label: "撤销",
+        onClick: () => {
+          const pending = timers.current.get(document.id);
+          if (pending) window.clearTimeout(pending);
+          timers.current.delete(document.id);
+          onDocumentHidden(document.id, false);
+          notify("success", "已撤销删除");
+        }
+      },
+      5600
+    );
   };
 
-  const totalChunks = documents.reduce((sum, document) => sum + document.chunkCount, 0);
-  const totalPages = documents.reduce((sum, document) => sum + (document.pageCount ?? 0), 0);
+  const visibleDocuments = documents.filter((document) => !hiddenIds.has(document.id));
+  const totalChunks = visibleDocuments.reduce(
+    (sum, document) => sum + document.chunkCount,
+    0
+  );
+  const totalPages = visibleDocuments.reduce(
+    (sum, document) => sum + (document.pageCount ?? 0),
+    0
+  );
 
   return (
     <section className="view library-view is-visible">
@@ -131,7 +187,7 @@ export function LibraryView({ documents, config, onRefresh, notify }: LibraryVie
         <div className="metric-strip">
           <div>
             <span>资料</span>
-            <strong>{String(documents.length).padStart(2, "0")}</strong>
+            <strong>{String(visibleDocuments.length).padStart(2, "0")}</strong>
           </div>
           <div>
             <span>切片</span>
@@ -164,6 +220,7 @@ export function LibraryView({ documents, config, onRefresh, notify }: LibraryVie
           onClick={() => inputRef.current?.click()}
           role="button"
           tabIndex={0}
+          aria-describedby="upload-help"
           onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === " ") inputRef.current?.click();
           }}
@@ -187,7 +244,7 @@ export function LibraryView({ documents, config, onRefresh, notify }: LibraryVie
           </div>
           <div>
             <strong>拖入文件，或点击选择</strong>
-            <span>
+            <span id="upload-help">
               支持 PDF、Word、Excel、PowerPoint、EPUB、CSV，单文件不超过{" "}
               {formatBytes(config?.limits.maxUploadBytes ?? 50 * 1024 * 1024)}
             </span>
@@ -232,7 +289,7 @@ export function LibraryView({ documents, config, onRefresh, notify }: LibraryVie
             <span className="block-note">删除会同时移除切片与向量</span>
           </div>
 
-          {documents.length === 0 ? (
+          {visibleDocuments.length === 0 ? (
             <div className="panel-empty library-empty">
               <FileText size={20} />
               <strong>资料库还是空的</strong>
@@ -240,7 +297,7 @@ export function LibraryView({ documents, config, onRefresh, notify }: LibraryVie
             </div>
           ) : (
             <div className="document-list">
-              {documents.map((document) => (
+              {visibleDocuments.map((document) => (
                 <div key={document.id} className="document-row">
                   <div className="doc-icon">
                     <FileText size={17} />
@@ -257,33 +314,15 @@ export function LibraryView({ documents, config, onRefresh, notify }: LibraryVie
                   </div>
                   <span className="chunk-count">{document.chunkCount} 段</span>
                   <span className="doc-status">已就绪</span>
-                  {confirmId === document.id ? (
-                    <div className="confirm-actions">
-                      <button
-                        type="button"
-                        className="btn btn-danger btn-small"
-                        onClick={() => void handleDelete(document)}
-                      >
-                        删除
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-small"
-                        onClick={() => setConfirmId(null)}
-                      >
-                        取消
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      aria-label={`删除 ${document.name}`}
-                      onClick={() => setConfirmId(document.id)}
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={`删除 ${document.name}`}
+                    title="删除后 5 秒内可撤销"
+                    onClick={() => handleDelete(document)}
+                  >
+                    <Trash2 size={15} />
+                  </button>
                 </div>
               ))}
             </div>

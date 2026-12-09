@@ -2,13 +2,14 @@
 
 这份文档记录后续可能做的迭代。原则是**先测量，再优化**，不为“看起来更完整”而堆功能。
 
-当前版本 `0.8.0` 已经具备：
+当前版本 `0.9.0` 已经具备：
 
 - 文本 PDF、Office、EPUB、CSV 入库
 - bge-m3 向量 + jieba FTS5 混合检索 + RRF
 - 引用溯源、SSE 对话
 - mem0 OSS 长期记忆
 - 资料库、记忆、设置和移动端工作台
+- 纸白、墨黑、青瓷、炭火四套主题，`⌘K` 命令面板，乐观删除与撤销提示
 
 后续按 P0、P1、P2 排序。
 
@@ -21,6 +22,7 @@
 - [x] `ocrAllPages` + PDFium WASM：纯扫描件不依赖 pdf-inspector，通过 PDFium WASM 取页数并全页 OCR；Intel Mac 本地端到端已跑通。
 - [x] PaddleOCR-VL sidecar 骨架：PaddleOCRVL 管线、pypdfium2 渲染、llama-server 远程 VLM、同一 `/ocr` contract。真实模型验收待做。
 - [x] PaddleOCR-VL 接口验收：mock llama-server 下 sidecar 和 Node 全页 OCR 均跑通；Q4_K_M compose 和模型目录已就绪。真实 Q4 推理待 GPU。
+- [x] 工作台 UI 重构：四套主题、命令面板、键盘焦点管理、渐进披露的设置页、文档与记忆的乐观更新和撤销、上下文感知空状态、移动端 375px 适配。
 
 ## P0：下一轮优先
 

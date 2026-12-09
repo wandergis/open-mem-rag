@@ -6,11 +6,16 @@ import {
   listMemories,
   type MemoryItem
 } from "../api";
-import { formatDate, shortId } from "../util";
+import { cx, formatDate, makeId, shortId } from "../util";
 
 interface MemoryViewProps {
   userId: string;
-  notify: (tone: "success" | "error" | "info", message: string) => void;
+  notify: (
+    tone: "success" | "error" | "info",
+    message: string,
+    action?: { label: string; onClick: () => void },
+    duration?: number
+  ) => void;
 }
 
 export function MemoryView({ userId, notify }: MemoryViewProps) {
@@ -18,7 +23,6 @@ export function MemoryView({ userId, notify }: MemoryViewProps) {
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [confirmId, setConfirmId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!userId.trim()) {
@@ -43,25 +47,68 @@ export function MemoryView({ userId, notify }: MemoryViewProps) {
     const value = text.trim();
     if (!value || saving) return;
     setSaving(true);
+    const temporary: MemoryItem = {
+      id: `pending-${makeId()}`,
+      text: value,
+      score: 0,
+      distance: 0,
+      createdAt: new Date().toISOString()
+    };
+    setMemories((current) => [temporary, ...current]);
+    setText("");
+
     try {
-      await addMemory(userId.trim(), value);
-      setText("");
-      await load();
+      const memory = await addMemory(userId.trim(), value);
+      setMemories((current) =>
+        current.map((item) => (item.id === temporary.id ? memory : item))
+      );
       notify("success", "记忆已写入");
     } catch (caught) {
+      setMemories((current) => current.filter((item) => item.id !== temporary.id));
+      setText(value);
       notify("error", caught instanceof Error ? caught.message : String(caught));
     } finally {
       setSaving(false);
     }
   };
 
+  const restore = (memory: MemoryItem) => {
+    setMemories((current) =>
+      current.some((item) => item.id === memory.id) ? current : [memory, ...current]
+    );
+  };
+
   const remove = async (memory: MemoryItem) => {
+    setMemories((current) => current.filter((item) => item.id !== memory.id));
     try {
       await deleteMemory(userId.trim(), memory.id);
-      setConfirmId(null);
-      await load();
-      notify("success", "记忆已删除");
+      notify(
+        "success",
+        "记忆已删除",
+        {
+          label: "撤销",
+          onClick: () => {
+            restore(memory);
+            void (async () => {
+              try {
+                await addMemory(userId.trim(), memory.text);
+                await load();
+                notify("success", "记忆已恢复");
+              } catch (caught) {
+                setMemories((current) =>
+                  current.filter((item) => item.id !== memory.id)
+                );
+                notify("error", caught instanceof Error ? caught.message : String(caught));
+              }
+            })();
+          }
+        },
+        6000
+      );
     } catch (caught) {
+      setMemories((current) =>
+        current.some((item) => item.id === memory.id) ? current : [memory, ...current]
+      );
       notify("error", caught instanceof Error ? caught.message : String(caught));
     }
   };
@@ -115,7 +162,13 @@ export function MemoryView({ userId, notify }: MemoryViewProps) {
           <span className="block-note">{loading ? "读取中" : `${memories.length} 条`}</span>
         </div>
 
-        {memories.length === 0 ? (
+        {loading && memories.length === 0 ? (
+          <div className="panel-empty memory-empty">
+            <RefreshCw size={20} className="spin" />
+            <strong>正在读取记忆</strong>
+            <span>从 mem0 拉取当前用户的长期偏好。</span>
+          </div>
+        ) : memories.length === 0 ? (
           <div className="panel-empty memory-empty">
             <Brain size={20} />
             <strong>还没有记忆</strong>
@@ -125,36 +178,25 @@ export function MemoryView({ userId, notify }: MemoryViewProps) {
           <div className="memory-table">
             {memories.map((memory) => (
               <div key={memory.id} className="memory-table-row">
-                <span className="memory-id">{shortId(memory.id)}</span>
+                <span
+                  className={cx(
+                    "memory-id",
+                    memory.id.startsWith("pending-") && "is-pending"
+                  )}
+                >
+                  {memory.id.startsWith("pending-") ? "写入中" : shortId(memory.id)}
+                </span>
                 <p>{memory.text}</p>
                 <span className="memory-time">{formatDate(memory.createdAt)}</span>
-                {confirmId === memory.id ? (
-                  <div className="confirm-actions">
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-small"
-                      onClick={() => void remove(memory)}
-                    >
-                      删除
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-small"
-                      onClick={() => setConfirmId(null)}
-                    >
-                      取消
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    aria-label="删除记忆"
-                    onClick={() => setConfirmId(memory.id)}
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label="删除记忆"
+                  title="删除后 6 秒内可撤销"
+                  onClick={() => void remove(memory)}
+                >
+                  <Trash2 size={15} />
+                </button>
               </div>
             ))}
           </div>

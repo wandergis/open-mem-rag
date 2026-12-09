@@ -11,10 +11,12 @@ import {
   RefreshCw,
   Square,
   Trash2,
+  Upload,
   X
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  addMemory,
   deleteMemory,
   listMemories,
   streamChat,
@@ -40,10 +42,16 @@ interface ChatViewProps {
   userId: string;
   useMemory: boolean;
   topK: number;
+  commandSignal: { type: "new" | "focus"; seq: number } | null;
   onTopKChange: (value: number) => void;
   onToggleMemory: () => void;
   onOpenLibrary: () => void;
-  notify: (tone: "success" | "error" | "info", message: string) => void;
+  notify: (
+    tone: "success" | "error" | "info",
+    message: string,
+    action?: { label: string; onClick: () => void },
+    duration?: number
+  ) => void;
 }
 
 const PROMPTS = [
@@ -59,6 +67,7 @@ export function ChatView({
   userId,
   useMemory,
   topK,
+  commandSignal,
   onTopKChange,
   onToggleMemory,
   onOpenLibrary,
@@ -79,6 +88,7 @@ export function ChatView({
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const consumedCommand = useRef(0);
 
   const loadMemories = useCallback(async () => {
     if (!userId.trim()) {
@@ -224,14 +234,60 @@ export function ChatView({
   };
 
   const removeMemory = async (memory: MemoryItem) => {
+    setMemories((current) => current.filter((item) => item.id !== memory.id));
     try {
       await deleteMemory(userId, memory.id);
-      setMemories((current) => current.filter((item) => item.id !== memory.id));
-      notify("success", "记忆已删除");
+      notify("success", "记忆已删除", {
+        label: "撤销",
+        onClick: () => {
+          void restoreMemory(memory);
+        }
+      }, 6000);
     } catch (caught) {
+      setMemories((current) =>
+        current.some((item) => item.id === memory.id) ? current : [memory, ...current]
+      );
       notify("error", caught instanceof Error ? caught.message : String(caught));
     }
   };
+
+  const restoreMemory = async (memory: MemoryItem) => {
+    setMemories((current) =>
+      current.some((item) => item.id === memory.id) ? current : [memory, ...current]
+    );
+    try {
+      await addMemory(userId, memory.text);
+      await loadMemories();
+      notify("success", "记忆已恢复");
+    } catch (caught) {
+      setMemories((current) => current.filter((item) => item.id !== memory.id));
+      notify("error", caught instanceof Error ? caught.message : String(caught));
+    }
+  };
+
+  useEffect(() => {
+    if (!commandSignal || commandSignal.seq === consumedCommand.current) return;
+    consumedCommand.current = commandSignal.seq;
+    if (!visible) return;
+    if (commandSignal.type === "new") {
+      newSession();
+    } else {
+      textareaRef.current?.focus();
+    }
+  }, [commandSignal, visible]);
+
+  useEffect(() => {
+    if (!visible) return;
+    const handler = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && showInspector) {
+        setShowInspector(false);
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [showInspector, visible]);
+
+  const activeSource = sources.find((source) => source.index === selectedSource) ?? null;
 
   return (
     <section
@@ -249,7 +305,7 @@ export function ChatView({
           </p>
         </div>
         <div className="head-actions">
-          <span className="model-badge">
+          <span className="model-badge" title="当前对话模型">
             <span className="model-dot" />
             {config?.chat.model ?? "模型加载中"}
           </span>
@@ -281,24 +337,33 @@ export function ChatView({
                 <p className="eyebrow">ASK YOUR LIBRARY</p>
                 <h2>向你的资料提问</h2>
                 <p>
-                  回答会带引用编号，右侧可以展开原文、页码和召回分数。没有资料时，先建立索引。
+                  {documentsCount === 0
+                    ? "资料库还是空的。先上传一份文件，索引完成后就能在这里带引用提问。"
+                    : "回答会带引用编号，右侧可以展开原文、页码和召回分数。"}
                 </p>
-                <div className="prompt-list">
-                  {PROMPTS.map((prompt) => (
-                    <button
-                      key={prompt}
-                      type="button"
-                      className="prompt-chip"
-                      onClick={() => void send(prompt)}
-                    >
-                      <Quote size={13} />
-                      {prompt}
-                    </button>
-                  ))}
-                </div>
+                {documentsCount === 0 ? (
+                  <div className="empty-context">
+                    <Upload size={15} />
+                    <span>建议先上传制度、合同或产品手册，索引通常需要几秒到几分钟。</span>
+                  </div>
+                ) : (
+                  <div className="prompt-list">
+                    {PROMPTS.map((prompt) => (
+                      <button
+                        key={prompt}
+                        type="button"
+                        className="prompt-chip"
+                        onClick={() => void send(prompt)}
+                      >
+                        <Quote size={13} />
+                        {prompt}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <button type="button" className="text-link" onClick={onOpenLibrary}>
                   <BookOpen size={14} />
-                  打开资料库
+                  {documentsCount === 0 ? "上传资料" : "打开资料库"}
                 </button>
               </div>
             ) : (
@@ -374,6 +439,7 @@ export function ChatView({
                 ref={textareaRef}
                 id="chat-query"
                 name="query"
+                aria-keyshortcuts="Enter"
                 value={draft}
                 rows={2}
                 placeholder="问一个问题，或粘贴需要总结的内容"
@@ -391,6 +457,7 @@ export function ChatView({
                     type="button"
                     className={cx("toggle-pill", useMemory && "is-on")}
                     onClick={onToggleMemory}
+                    title="控制本轮是否召回和写入 mem0 记忆"
                   >
                     <Brain size={14} />
                     记忆 {useMemory ? "开" : "关"}
@@ -412,7 +479,7 @@ export function ChatView({
                   </label>
                 </div>
                 <div className="composer-actions">
-                  <span className="composer-hint">Enter 发送 · Shift+Enter 换行</span>
+                  <span className="composer-hint">Enter 发送 · ⇧Enter 换行 · ⌘K 命令</span>
                   {busy ? (
                     <button type="button" className="btn btn-stop" onClick={stop}>
                       <Square size={13} fill="currentColor" />
@@ -509,7 +576,9 @@ export function ChatView({
                           {String(source.index).padStart(2, "0")}
                         </span>
                         <span className="source-doc">{source.docName}</span>
-                        <span className="source-score">{scoreLabel(source.score)}%</span>
+                        <span className="source-score" title="混合检索综合分">
+                          {scoreLabel(source.score)}%
+                        </span>
                       </div>
                       <div className="source-meta">
                         {source.pageNo ? `第 ${source.pageNo} 页` : "未标页码"}
@@ -525,7 +594,18 @@ export function ChatView({
                       </div>
                     </button>
                   ))}
-                </div>
+                {activeSource ? (
+                  <details className="source-full">
+                    <summary>查看第 {activeSource.index} 条完整片段</summary>
+                    <pre>{activeSource.text}</pre>
+                    <div className="source-debug">
+                      <span>向量排名 {activeSource.retrieval?.vectorRank ?? "—"}</span>
+                      <span>关键词排名 {activeSource.retrieval?.ftsRank ?? "—"}</span>
+                      <span>综合分 {scoreLabel(activeSource.score)}%</span>
+                    </div>
+                  </details>
+                ) : null}
+              </div>
               )
             ) : memories.length === 0 ? (
               <div className="panel-empty">

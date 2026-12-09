@@ -1,6 +1,7 @@
-import { Copy, Monitor, Moon, Sun } from "lucide-react";
+import { Copy, Monitor } from "lucide-react";
 import type { ReactNode } from "react";
 import type { PublicConfig } from "../api";
+import { THEMES, type Theme } from "../theme";
 import { cx, formatBytes } from "../util";
 
 interface SettingsViewProps {
@@ -11,8 +12,8 @@ interface SettingsViewProps {
   onUseMemoryChange: (value: boolean) => void;
   topK: number;
   onTopKChange: (value: number) => void;
-  theme: "light" | "dark";
-  onThemeChange: (value: "light" | "dark") => void;
+  theme: Theme;
+  onThemeChange: (value: Theme) => void;
   notify: (tone: "success" | "error" | "info", message: string) => void;
 }
 
@@ -118,27 +119,43 @@ export function SettingsView({
               <small>每次对话取回的资料片段数。</small>
             </label>
 
-            <div className="field">
+            <div className="field field-wide">
               <span>界面主题</span>
-              <div className="segmented">
-                <button
-                  type="button"
-                  className={cx(theme === "light" && "is-active")}
-                  onClick={() => onThemeChange("light")}
-                >
-                  <Sun size={14} />
-                  亮色
-                </button>
-                <button
-                  type="button"
-                  className={cx(theme === "dark" && "is-active")}
-                  onClick={() => onThemeChange("dark")}
-                >
-                  <Moon size={14} />
-                  暗色
-                </button>
+              <div className="theme-grid">
+                {THEMES.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    className={cx("theme-choice", theme === option.id && "is-active")}
+                    onClick={() => onThemeChange(option.id)}
+                    aria-pressed={theme === option.id}
+                  >
+                    <span className={cx("theme-swatch", `swatch-${option.id}`)} />
+                    <strong>{option.label}</strong>
+                    <small>{option.description}</small>
+                  </button>
+                ))}
               </div>
-              <small>暗色适合夜间长时间阅读。</small>
+              <small>主题会立即应用，并保存在这台浏览器。</small>
+            </div>
+
+            <div className="field field-wide">
+              <span>键盘</span>
+              <div className="shortcut-grid">
+                <div>
+                  <kbd>⌘K</kbd>
+                  <span>打开命令面板</span>
+                </div>
+                <div>
+                  <kbd>Enter</kbd>
+                  <span>发送问题</span>
+                </div>
+                <div>
+                  <kbd>Esc</kbd>
+                  <span>关闭引用浮层</span>
+                </div>
+              </div>
+              <small>命令面板支持键盘上下选择和 Enter 执行。</small>
             </div>
           </div>
         </section>
@@ -153,51 +170,68 @@ export function SettingsView({
           </div>
 
           {config ? (
-            <div className="settings-grid">
-              <dl className="settings-list">
-                <h3>模型</h3>
-                <Row label="对话提供方" value={config.chat.provider} />
-                <Row label="对话模型" value={<code>{config.chat.model}</code>} />
-                <Row label="嵌入提供方" value={config.embedding.provider} />
-                <Row label="嵌入模型" value={<code>{config.embedding.model}</code>} />
-                <Row label="向量维度" value={config.embedding.dimensions} />
-              </dl>
-              <dl className="settings-list">
-                <h3>记忆与解析</h3>
-                <Row label="记忆后端" value={config.memory.backend} />
-                <Row label="记忆状态" value={config.memory.enabled ? "启用" : "关闭"} />
-                <Row label="记忆抽取" value={config.memory.infer ? "LLM 抽取" : "原文存储"} />
-                <Row
-                  label="PDF 解析"
-                  value={config.pdf.inspector ? "pdf-inspector" : "anydoc fallback"}
-                />
-                <Row label="OCR" value={config.pdf.ocr} />
-                <Row
-                  label="OCR 全部页"
-                  value={config.pdf.ocrAllPages ? "开启" : "关闭"}
-                />
-                <Row label="扫描页策略" value={config.pdf.onScannedPages} />
-              </dl>
-              <dl className="settings-list">
-                <h3>检索与切片</h3>
-                <Row
-                  label="混合检索"
-                  value={config.retrieval.hybrid ? "向量 + 关键词" : "纯向量"}
-                />
-                <Row label="默认 Top K" value={config.retrieval.topK} />
-                <Row label="最大距离" value={config.retrieval.maxDistance} />
-                <Row label="切片长度" value={`${config.chunking.maxChars} 字`} />
-                <Row label="重叠" value={`${config.chunking.overlapChars} 字`} />
-                <Row label="表格上限" value={`${config.chunking.maxTableChars} 字`} />
-              </dl>
-              <dl className="settings-list">
-                <h3>限制</h3>
-                <Row label="上传上限" value={formatBytes(config.limits.maxUploadBytes)} />
-                <Row label="PDF 页数" value={config.limits.maxPdfPages} />
-                <Row label="版本" value={config.app.version} />
-                <Row label="服务" value={config.app.name} />
-              </dl>
-            </div>
+            <>
+              <div className="settings-grid">
+                <dl className="settings-list">
+                  <h3>模型</h3>
+                  <Row label="对话提供方" value={config.chat.provider} />
+                  <Row label="对话模型" value={<code>{config.chat.model}</code>} />
+                  <Row label="嵌入提供方" value={config.embedding.provider} />
+                  <Row label="嵌入模型" value={<code>{config.embedding.model}</code>} />
+                  <Row label="向量维度" value={config.embedding.dimensions} />
+                </dl>
+                <dl className="settings-list">
+                  <h3>记忆与解析</h3>
+                  <Row label="记忆后端" value={config.memory.backend} />
+                  <Row label="记忆状态" value={config.memory.enabled ? "启用" : "关闭"} />
+                  <Row
+                    label="记忆抽取"
+                    value={config.memory.infer ? "LLM 抽取" : "原文存储"}
+                  />
+                  <Row
+                    label="PDF 解析"
+                    value={config.pdf.inspector ? "pdf-inspector" : "anydoc fallback"}
+                  />
+                  <Row label="OCR" value={config.pdf.ocr} />
+                  <Row
+                    label="OCR 全部页"
+                    value={config.pdf.ocrAllPages ? "开启" : "关闭"}
+                  />
+                  <Row label="扫描页策略" value={config.pdf.onScannedPages} />
+                </dl>
+              </div>
+
+              <details className="advanced-config">
+                <summary>
+                  <span>检索、切片与限制</span>
+                  <span className="advanced-hint">需要排查召回或资源限制时展开</span>
+                </summary>
+                <div className="settings-grid">
+                  <dl className="settings-list">
+                    <h3>检索与切片</h3>
+                    <Row
+                      label="混合检索"
+                      value={config.retrieval.hybrid ? "向量 + 关键词" : "纯向量"}
+                    />
+                    <Row label="默认 Top K" value={config.retrieval.topK} />
+                    <Row label="最大距离" value={config.retrieval.maxDistance} />
+                    <Row label="切片长度" value={`${config.chunking.maxChars} 字`} />
+                    <Row label="重叠" value={`${config.chunking.overlapChars} 字`} />
+                    <Row label="表格上限" value={`${config.chunking.maxTableChars} 字`} />
+                  </dl>
+                  <dl className="settings-list">
+                    <h3>限制</h3>
+                    <Row
+                      label="上传上限"
+                      value={formatBytes(config.limits.maxUploadBytes)}
+                    />
+                    <Row label="PDF 页数" value={config.limits.maxPdfPages} />
+                    <Row label="版本" value={config.app.version} />
+                    <Row label="服务" value={config.app.name} />
+                  </dl>
+                </div>
+              </details>
+            </>
           ) : (
             <div className="panel-empty">
               <Monitor size={18} />
