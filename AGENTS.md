@@ -22,6 +22,7 @@ npm install
 npm run typecheck
 npm run web:typecheck
 npm test
+npm run eval:ci
 npm run web:build
 npm run build
 
@@ -48,6 +49,7 @@ src/core/chat.ts       dual recall, prompt, SSE, citations
 src/adapters/          ollama, openai, hono
 src/server.ts          example HTTP server
 web/src/               React workspace
+eval/                  Chinese retrieval evaluation
 ```
 
 ## Invariants
@@ -102,6 +104,7 @@ Update the matching doc when behavior changes:
 - Env vars and providers: `docs/configuration.md`
 - HTTP endpoints and SSE: `docs/api.md`
 - Dev workflow and UI verification: `docs/development.md`
+- Retrieval evaluation: `docs/evaluation.md`
 - Roadmap and deferred work: `docs/ROADMAP.md`
 - Plan and milestones: `docs/PLAN.md`
 

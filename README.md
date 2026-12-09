@@ -205,11 +205,22 @@ SSE 事件、请求体和错误码见 [docs/api.md](docs/api.md)。
 npm run typecheck
 npm run web:typecheck
 npm test
+npm run eval:ci
 npm run web:build
 npm run build
 ```
 
 离线测试使用 `HashEmbedder` 和 `MockChatModel`，不需要 GPU 或模型。
+
+检索评估：
+
+```bash
+npm run eval        # HashEmbedder + 混合检索
+npm run eval:vector # 纯向量对照
+npm run eval:real   # 真实 bge-m3，需要 Ollama
+```
+
+当前基线：HashEmbedder 混合检索 `recall 97.2% / ndcg 95.4%`，bge-m3 混合检索 `recall 97.9% / ndcg 97.3%`。指标定义与用例见 [docs/evaluation.md](docs/evaluation.md)。
 
 真实链路：
 
@@ -229,6 +240,7 @@ src/
   server.ts    # 示例 HTTP 服务
 web/           # React + Vite 工作台
 test/          # 离线测试与 fixtures
+eval/          # 中文检索评估集与运行器
 docs/          # 架构、配置、API、开发与实施计划
 scripts/       # Magpie 冒烟与完整 E2E
 ```
@@ -239,6 +251,7 @@ scripts/       # Magpie 冒烟与完整 E2E
 - [配置与环境变量](docs/configuration.md)
 - [HTTP API 与 SSE](docs/api.md)
 - [开发、测试与调试](docs/development.md)
+- [检索评估集](docs/evaluation.md)
 - [路线图与优化项](docs/ROADMAP.md)
 - [实施计划](docs/PLAN.md)
 - [AGENTS.md](AGENTS.md)：给 AI 编码代理的仓库说明

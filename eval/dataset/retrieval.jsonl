@@ -1,0 +1,47 @@
+{"id": "refund-01", "type": "semantic", "query": "签收后几天内可以申请退款？", "expectedDocs": ["refund.md"], "expectedPhrases": ["7 天"]}
+{"id": "refund-02", "type": "semantic", "query": "退款审核通过后多久到账？", "expectedDocs": ["refund.md"], "expectedPhrases": ["3 个工作日"]}
+{"id": "refund-03", "type": "multi-hop", "query": "无理由退款的退回运费由谁承担？", "expectedDocs": ["refund.md"], "expectedPhrases": ["客户承担"]}
+{"id": "refund-04", "type": "semantic", "query": "哪些商品不支持无理由退款？", "expectedDocs": ["refund.md"], "expectedPhrases": ["定制开发服务"]}
+{"id": "invoice-01", "type": "semantic", "query": "可以开增值税专用发票吗？", "expectedDocs": ["invoice.md"], "expectedPhrases": ["增值税专用发票"]}
+{"id": "invoice-02", "type": "semantic", "query": "开专用发票需要提供哪些资料？", "expectedDocs": ["invoice.md"], "expectedPhrases": ["纳税人识别号"]}
+{"id": "invoice-03", "type": "semantic", "query": "发票抬头写错了怎么办？", "expectedDocs": ["invoice.md"], "expectedPhrases": ["重开"]}
+{"id": "invoice-04", "type": "semantic", "query": "发票超过 30 天还能红冲吗？", "expectedDocs": ["invoice.md"], "expectedPhrases": ["税务说明"]}
+{"id": "logistics-01", "type": "semantic", "query": "华东地区发货后多久能到？", "expectedDocs": ["logistics.md"], "expectedPhrases": ["1 到 2 个工作日"]}
+{"id": "logistics-02", "type": "semantic", "query": "偏远地区的物流时效是几天？", "expectedDocs": ["logistics.md"], "expectedPhrases": ["3 到 5 个工作日"]}
+{"id": "logistics-03", "type": "semantic", "query": "支持海外直邮吗？", "expectedDocs": ["logistics.md"], "expectedPhrases": ["港澳台及海外地区暂不支持"]}
+{"id": "logistics-04", "type": "semantic", "query": "节假日物流会顺延吗？", "expectedDocs": ["logistics.md"], "expectedPhrases": ["顺延"]}
+{"id": "warranty-01", "type": "semantic", "query": "标准版和专业版的质保期分别是多久？", "expectedDocs": ["warranty.md"], "expectedPhrases": ["12 个月", "24 个月"]}
+{"id": "warranty-02", "type": "semantic", "query": "人为损坏在质保范围内吗？", "expectedDocs": ["warranty.md"], "expectedPhrases": ["不在质保范围内"]}
+{"id": "warranty-03", "type": "semantic", "query": "专业版延保可以购买几次？", "expectedDocs": ["warranty.md"], "expectedPhrases": ["只能购买一次"]}
+{"id": "pricing-01", "type": "table", "query": "专业版多少钱？", "expectedDocs": ["pricing.md"], "expectedPhrases": ["599 元"]}
+{"id": "pricing-02", "type": "exact", "query": "A-102 的价格和库存是多少？", "expectedDocs": ["pricing.md"], "expectedPhrases": ["199 元", "100"]}
+{"id": "pricing-03", "type": "exact", "query": "B-205 还有现货吗？", "expectedDocs": ["pricing.md"], "expectedPhrases": ["B-205", "50"]}
+{"id": "pricing-04", "type": "table", "query": "C-310 有现货吗？", "expectedDocs": ["pricing.md"], "expectedPhrases": ["无现货"]}
+{"id": "pricing-05", "type": "semantic", "query": "年付有折扣吗？", "expectedDocs": ["pricing.md"], "expectedPhrases": ["9 折"]}
+{"id": "pricing-06", "type": "multi-hop", "query": "标准版升级专业版后质保怎么算？", "expectedDocs": ["pricing.md"], "expectedPhrases": ["质保期限按专业版重新计算"]}
+{"id": "support-01", "type": "semantic", "query": "P1 和 P2 工单分别多久响应？", "expectedDocs": ["support.md"], "expectedPhrases": ["30 分钟", "4 小时"]}
+{"id": "support-02", "type": "semantic", "query": "标准支持的服务时间是什么？", "expectedDocs": ["support.md"], "expectedPhrases": ["工作日 9:00 到 18:00"]}
+{"id": "support-03", "type": "semantic", "query": "P2 工单可以升级为 P1 吗？", "expectedDocs": ["support.md"], "expectedPhrases": ["升级为 P1"]}
+{"id": "onboarding-01", "type": "semantic", "query": "标准版实施周期一般多久？", "expectedDocs": ["onboarding.md"], "expectedPhrases": ["3 到 5 个工作日"]}
+{"id": "onboarding-02", "type": "semantic", "query": "数据导入支持哪些格式？", "expectedDocs": ["onboarding.md"], "expectedPhrases": ["CSV", "Excel", "API"]}
+{"id": "onboarding-03", "type": "semantic", "query": "培训录像什么时候发送？", "expectedDocs": ["onboarding.md"], "expectedPhrases": ["3 个工作日内"]}
+{"id": "refund-05", "type": "semantic", "query": "货收到了还能反悔吗？", "expectedDocs": ["refund.md"], "expectedPhrases": ["7 天"]}
+{"id": "refund-06", "type": "semantic", "query": "钱大概什么时候退回来？", "expectedDocs": ["refund.md"], "expectedPhrases": ["3 个工作日"]}
+{"id": "refund-07", "type": "semantic", "query": "买错了东西可以退吗？", "expectedDocs": ["refund.md"], "expectedPhrases": ["无理由退款"]}
+{"id": "invoice-05", "type": "semantic", "query": "公司报销需要什么票据？", "expectedDocs": ["invoice.md"], "expectedPhrases": ["增值税普通发票"]}
+{"id": "invoice-06", "type": "semantic", "query": "开票要填哪些公司信息？", "expectedDocs": ["invoice.md"], "expectedPhrases": ["纳税人识别号"]}
+{"id": "invoice-07", "type": "semantic", "query": "发票超过一个月还能重开吗？", "expectedDocs": ["invoice.md"], "expectedPhrases": ["30 天"]}
+{"id": "logistics-05", "type": "semantic", "query": "下单后几天能收到货？", "expectedDocs": ["logistics.md"], "expectedPhrases": ["1 到 2 个工作日"]}
+{"id": "logistics-06", "type": "semantic", "query": "华东和海外分别怎么发货？", "expectedDocs": ["logistics.md"], "expectedPhrases": ["华东", "港澳台及海外地区暂不支持"]}
+{"id": "warranty-04", "type": "semantic", "query": "机器出故障保修多久？", "expectedDocs": ["warranty.md"], "expectedPhrases": ["12 个月", "24 个月"]}
+{"id": "warranty-05", "type": "semantic", "query": "设备坏了找谁修？", "expectedDocs": ["warranty.md"], "expectedPhrases": ["售后工单"]}
+{"id": "pricing-07", "type": "exact", "query": "A102 多少钱？", "expectedDocs": ["pricing.md"], "expectedPhrases": ["199 元"]}
+{"id": "pricing-08", "type": "exact", "query": "B205 有库存吗？", "expectedDocs": ["pricing.md"], "expectedPhrases": ["50"]}
+{"id": "pricing-09", "type": "semantic", "query": "每年付有优惠吗？", "expectedDocs": ["pricing.md"], "expectedPhrases": ["9 折"]}
+{"id": "pricing-10", "type": "multi-hop", "query": "专业版年付多少钱？", "expectedDocs": ["pricing.md"], "expectedPhrases": ["599 元", "9 折"]}
+{"id": "support-04", "type": "semantic", "query": "人工客服怎么联系？", "expectedDocs": ["support.md"], "expectedPhrases": ["工单系统"]}
+{"id": "support-05", "type": "multi-hop", "query": "P1 故障多久响应，超时怎么办？", "expectedDocs": ["support.md"], "expectedPhrases": ["30 分钟", "升级为 P1"]}
+{"id": "onboarding-04", "type": "semantic", "query": "系统上线要准备几天？", "expectedDocs": ["onboarding.md"], "expectedPhrases": ["3 到 5 个工作日"]}
+{"id": "onboarding-05", "type": "semantic", "query": "导入 100MB 的 CSV 可以吗？", "expectedDocs": ["onboarding.md"], "expectedPhrases": ["50 MB"]}
+{"id": "multi-01", "type": "multi-hop", "query": "发票和退款能一起处理吗？", "expectedDocs": ["refund.md", "invoice.md"], "expectedPhrases": ["退款", "发票"]}
+{"id": "multi-02", "type": "multi-hop", "query": "质保、物流和发票分别有什么时间限制？", "expectedDocs": ["warranty.md", "logistics.md", "invoice.md"], "expectedPhrases": ["12 个月", "1 到 2 个工作日", "30 天"]}

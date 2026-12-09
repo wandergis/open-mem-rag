@@ -50,6 +50,10 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
+    "eval": "tsx eval/run.ts",
+    "eval:real": "tsx eval/run.ts --embedder ollama --embed-batch 8 --embed-timeout 240000",
+    "eval:vector": "tsx eval/run.ts --no-hybrid --no-write",
+    "eval:ci": "tsx eval/run.ts --no-write --min-recall 0.9 --min-ndcg 0.9",
     "smoke:magpie": "tsx scripts/magpie-smoke.ts",
     "smoke:full": "tsx scripts/full-e2e.ts",
     "clean": "rm -rf dist coverage"
