@@ -37,7 +37,8 @@ export type QueryRewriteReason =
   | "empty"
   | "timeout"
   | "error"
-  | "aborted";
+  | "aborted"
+  | "inconsistent";
 
 export interface QueryRewriteOptions {
   /** `auto` rewrites likely follow-up questions; `off` disables it. */

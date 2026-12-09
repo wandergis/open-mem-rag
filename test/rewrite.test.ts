@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { silentLogger } from "../src/core/logger.js";
 import {
+  checkRewriteConsistency,
   LlmQueryRewriter,
   resolveQueryRewrite,
   shouldRewriteQuery
@@ -132,6 +133,28 @@ describe("query rewrite", () => {
     expect(result.changed).toBe(false);
     expect(result.reason).toBe("unchanged");
     expect(result.query).toBe("那退款呢？");
+  });
+
+  it("rejects edition or SKU drift", async () => {
+    const model = new ScriptedChatModel("专业版 A-102 的价格是多少？");
+    const rewriter = new LlmQueryRewriter(
+      model,
+      resolveQueryRewrite({ mode: "auto" }),
+      silentLogger
+    );
+
+    const result = await rewriter.rewrite({ query: "专业版呢？", history });
+    expect(result.changed).toBe(false);
+    expect(result.reason).toBe("inconsistent");
+    expect(result.query).toBe("专业版呢？");
+  });
+
+  it("checks editions, SKUs, and numbers", () => {
+    expect(checkRewriteConsistency("专业版呢？", "专业版 A-102 的价格是多少？").ok).toBe(false);
+    expect(checkRewriteConsistency("标准版呢？", "专业版多少钱？").ok).toBe(false);
+    expect(checkRewriteConsistency("超过 30 天呢？", "发票超过 30 天还能红冲吗？").ok).toBe(true);
+    expect(checkRewriteConsistency("超过 30 天呢？", "发票抬头填错还能怎么处理？").ok).toBe(false);
+    expect(checkRewriteConsistency("多少钱？", "A-102 多少钱？").ok).toBe(true);
   });
 
   it("falls back on timeout", async () => {

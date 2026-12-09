@@ -325,6 +325,7 @@ Jieba 只服务 FTS，不参与切片和 embedding。切片继续使用字符、
 - 改写超时默认 3000 ms；超时、模型报错或空输出时使用原问题，不阻塞回答。
 - 对支持 `reasoning_effort` 的 OpenAI 兼容网关，改写请求传 `none`，避免推理 token 挤占输出；Ollama 适配器忽略该字段。
 - 原始问题用于会话存储、界面展示和自动记忆判断；改写结果只用于检索与记忆召回。
+- `checkRewriteConsistency` 拒绝改换产品版本、添加原问题未出现的 SKU、丢失原问题数字的改写，并回退原问题。
 - `sources` 事件在发生改写时附带 `rewrite: { original, query }`，前端在引用面板显示实际检索词。
 - 自定义实现可注入 `queryRewriter`，便于接入别的改写策略或测试。
 

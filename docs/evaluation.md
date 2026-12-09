@@ -99,7 +99,7 @@ HashEmbedder 是词面模型，不能代表真实语义能力。它主要用于 
 
 ## 多轮改写评估
 
-`dataset/rewrite.jsonl` 有 20 条带历史的追问，覆盖退款、发票、物流、质保、价格、实施和技术支持。每条包含：
+`dataset/rewrite.jsonl` 有 40 条带历史的追问，覆盖退款、发票、物流、质保、价格、实施和技术支持。每条包含：
 
 | 字段 | 说明 |
 | --- | --- |
@@ -139,17 +139,17 @@ npm run eval:rewrite:real
 
 ### 当前结果
 
-bge-m3 + Magpie `qwen-token-plan/glm-5.3`，`reasoning_effort=none`，20 条用例：
+bge-m3 + Magpie `qwen-token-plan/glm-5.3`，`reasoning_effort=none`，40 条用例：
 
 | 模式 | Recall@6 | MRR | NDCG | Phrase |
 | --- | --- | --- | --- | --- |
-| baseline 原追问 | 95.0% | 80.4% | 84.1% | 90.0% |
+| baseline 原追问 | 97.5% | 84.6% | 87.9% | 90.0% |
 | reference 人工改写 | 100.0% | 100.0% | 100.0% | 100.0% |
-| live auto | 100.0% | 100.0% | 100.0% | 100.0% |
+| live auto | 100.0% | 98.8% | 99.1% | 100.0% |
 
-`live auto` 触发率 100%，改写延迟平均 1327 ms，p95 2559 ms。离线 HashEmbedder 下 baseline 为 recall 85.0% / ndcg 81.3%，reference 为 100% / 100%，CI 以 reference 作为索引回归门槛。
+`live auto` 触发率 95.0%，改写延迟平均 1116 ms，p95 2083 ms。离线 HashEmbedder 下 baseline 为 recall 90.0% / ndcg 85.1%，reference 为 100% / 100%，CI 以 reference 作为索引回归门槛。
 
-这组结果说明追问改写能把省略式问题的检索拉回人工改写的水平，但不代表改写文本完全正确。人工抽查发现个别输出会混入历史里的其他对象，例如把“专业版呢？”改写成“专业版 A-102 的价格是多少？”，或把“超过 30 天呢？”和历史里的“抬头填错”合并。当前这些偏差没有改变命中文档，后续仍需继续调 prompt 或增加实体一致性校验。
+`checkRewriteConsistency` 会拒绝改换版本、添加未出现的 SKU、丢失原问题数字的改写。例如“专业版呢？”被改写成“专业版 A-102 的价格是多少？”时会回退原问题，避免把标准版的 SKU 带到专业版上。最终一轮抽查没有再出现版本或 SKU 混写；剩余风险是 3 秒超时回退和个别改写偏短，需要继续扩充用例观察。
 
 ## 已知弱点
 
@@ -176,8 +176,8 @@ bge-m3 + Magpie `qwen-token-plan/glm-5.3`，`reasoning_effort=none`，20 条用�
 
 多轮改写评估已补齐。下一步可以：
 
-- 扩充到 40–60 条追问，覆盖更多省略、指代和话题切换。
-- 给 live 输出加实体一致性检查，减少“专业版 A-102”这类混写。
+- 扩充到 60–80 条追问，覆盖更多省略、指代和话题切换。
+- 继续补实体一致性检查，减少“普通工单专业版”这类语义混写。
 - 在两组评估都稳定的前提下，按 [ROADMAP.md](ROADMAP.md) 评估 reranker。
 
 reranker 仍先用 `npm run eval:real` 记录 bge-m3 基线，再比较候选方案。

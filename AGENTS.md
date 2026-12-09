@@ -73,6 +73,7 @@ sidecars/paddleocr-vl/ PaddleOCR-VL sidecar for llama-server
 - Hybrid retrieval uses `jieba-wasm` only for FTS5. Chunking and embeddings stay character/model based.
 - Query rewrite must reuse `ChatModel`; do not add a second model service for it. `auto` mode only runs for likely follow-ups with history.
 - Query rewrite is fail-open: timeout, model error, or empty output must fall back to the original query and log a warning.
+- Keep `checkRewriteConsistency` in the rewrite path: reject changed editions, new SKUs, and dropped numbers.
 - Retrieval and memory recall use the rewritten query; message history, UI, and auto-memory keep the original query. `sources.rewrite` reports a rewrite when it happened.
 - Keep `fts_chunks.rowid` aligned with `doc_chunks.id`; update FTS in the same transaction as chunks and vectors.
 - `HYBRID_SEARCH=false` must degrade to vector-only retrieval.

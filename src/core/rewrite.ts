@@ -34,6 +34,8 @@ const REWRITE_SYSTEM_PROMPT = [
   "4. 只补全上下文，不添加历史中没有的事实。",
   "5. 不要补充当前问题未提到的型号、对象或条件；历史只用于补全指代。",
   "6. 只改写当前问题，不要把历史中的其他问题合并进来。",
+  "7. 当前问题没有询问的属性（价格、库存、时长）不要补充，只补全省略的对象。",
+  "8. 当前问题已经有对象时，不要把历史里的其他对象拼进来。",
   "",
   "示例：",
   "历史：用户问“退款政策包含哪些条件？”助手答“签收后 7 天内可无理由退款。”",
@@ -85,6 +87,59 @@ export function shouldRewriteQuery(query: string, history: ChatMessage[]): boole
   // follow-ups; longer questions need an explicit cue.
   if (query.length <= 10) return true;
   return FOLLOW_UP_CUES.test(query);
+}
+
+const VERSION_PATTERN = /(标准版|专业版|企业版|基础版|旗舰版|免费版)/g;
+const SKU_PATTERN = /\b[A-Za-z]{1,6}-\d{1,8}\b/g;
+const NUMBER_PATTERN = /\d+(?:\.\d+)?/g;
+
+export interface RewriteConsistency {
+  ok: boolean;
+  reason?: string;
+}
+
+/**
+ * Rejects rewrites that move the question to a different product edition,
+ * invent a SKU, or drop a number present in the original question.
+ */
+export function checkRewriteConsistency(
+  original: string,
+  rewritten: string
+): RewriteConsistency {
+  const originalVersions = uniqueMatches(original, VERSION_PATTERN);
+  const rewrittenVersions = uniqueMatches(rewritten, VERSION_PATTERN);
+  if (originalVersions.length > 0) {
+    const added = rewrittenVersions.filter((version) => !originalVersions.includes(version));
+    if (added.length > 0) {
+      return { ok: false, reason: `changed edition to ${added.join(", ")}` };
+    }
+  }
+
+  const originalSkus = uniqueMatches(original, SKU_PATTERN).map((sku) => sku.toUpperCase());
+  const rewrittenSkus = uniqueMatches(rewritten, SKU_PATTERN).map((sku) => sku.toUpperCase());
+  if (originalSkus.length > 0) {
+    const added = rewrittenSkus.filter((sku) => !originalSkus.includes(sku));
+    if (added.length > 0) {
+      return { ok: false, reason: `added SKU ${added.join(", ")}` };
+    }
+  } else if (originalVersions.length > 0 && rewrittenSkus.length > 0) {
+    return { ok: false, reason: `added SKU ${rewrittenSkus.join(", ")} to an edition question` };
+  }
+
+  const originalNumbers = uniqueMatches(original, NUMBER_PATTERN);
+  if (originalNumbers.length > 0) {
+    const rewrittenNumbers = uniqueMatches(rewritten, NUMBER_PATTERN);
+    const missing = originalNumbers.filter((number) => !rewrittenNumbers.includes(number));
+    if (missing.length > 0) {
+      return { ok: false, reason: `dropped number ${missing.join(", ")}` };
+    }
+  }
+
+  return { ok: true };
+}
+
+function uniqueMatches(text: string, pattern: RegExp): string[] {
+  return [...new Set(text.match(pattern) ?? [])];
 }
 
 /**
@@ -150,6 +205,16 @@ export class LlmQueryRewriter implements QueryRewriter {
       }
       if (normalizeQuery(cleaned) === normalizeQuery(query)) {
         return unchanged(query, "unchanged");
+      }
+
+      const consistency = checkRewriteConsistency(query, cleaned);
+      if (!consistency.ok) {
+        this.logger?.warn("query rewrite rejected for entity mismatch", {
+          original: truncate(query, 120),
+          rewritten: truncate(cleaned, 120),
+          reason: consistency.reason
+        });
+        return unchanged(query, "inconsistent");
       }
 
       this.logger?.debug("query rewritten", {
