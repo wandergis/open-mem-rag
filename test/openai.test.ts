@@ -88,10 +88,19 @@ describe("OpenAIChatModel", () => {
         maxTokens: 64,
         timeoutMs: 5_000
       });
-      for await (const _ of model.stream([{ role: "user", content: "hi" }])) {
+      for await (const _ of model.stream(
+        [{ role: "user", content: "hi" }],
+        { reasoningEffort: "none" }
+      )) {
         // consume
       }
-      expect(seen[0]).toMatchObject({ model: "m", temperature: 0.1, max_tokens: 64, stream: true });
+      expect(seen[0]).toMatchObject({
+        model: "m",
+        temperature: 0.1,
+        max_tokens: 64,
+        stream: true,
+        reasoning_effort: "none"
+      });
     } finally {
       await new Promise<void>((resolve) => captureServer.close(() => resolve()));
     }

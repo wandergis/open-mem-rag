@@ -268,12 +268,14 @@ npm run build
 检索评估：
 
 ```bash
-npm run eval        # HashEmbedder + 混合检索
-npm run eval:vector # 纯向量对照
-npm run eval:real   # 真实 bge-m3，需要 Ollama
+npm run eval            # HashEmbedder + 混合检索
+npm run eval:vector     # 纯向量对照
+npm run eval:real       # 真实 bge-m3，需要 Ollama
+npm run eval:rewrite    # 20 条多轮追问，reference 对照，CI 使用
+npm run eval:rewrite:real # bge-m3 + 真实改写模型，需要 Magpie
 ```
 
-当前基线：HashEmbedder 混合检索 `recall 97.2% / ndcg 95.4%`，bge-m3 混合检索 `recall 97.9% / ndcg 97.3%`。指标定义与用例见 [docs/evaluation.md](docs/evaluation.md)。
+当前基线：HashEmbedder 混合检索 `recall 97.2% / ndcg 95.4%`，bge-m3 混合检索 `recall 97.9% / ndcg 97.3%`。多轮追问集 20 条：原追问 `recall 95.0% / mrr 80.4% / ndcg 84.1%`，auto 改写后 `100% / 100% / 100%`，平均改写耗时约 1.3 秒。指标定义、人工抽查结论和用例见 [docs/evaluation.md](docs/evaluation.md)。
 
 真实链路：
 

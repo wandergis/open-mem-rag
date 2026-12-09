@@ -12,6 +12,8 @@ export interface ChatStreamOptions {
   signal?: AbortSignal;
   temperature?: number;
   maxTokens?: number;
+  /** Forwarded to OpenAI-compatible gateways that expose a reasoning budget. */
+  reasoningEffort?: "none" | "minimal" | "low" | "medium" | "high";
 }
 
 /** Embedding provider. Implementations must return `dimensions` floats. */

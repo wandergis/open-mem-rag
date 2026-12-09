@@ -23,6 +23,7 @@ npm run typecheck
 npm run web:typecheck
 npm test
 npm run eval:ci
+npm run eval:rewrite
 npm run web:build
 npm run build
 

@@ -71,7 +71,8 @@ export class OpenAIChatModel implements ChatModel {
         messages,
         stream: true,
         temperature: options?.temperature ?? this.temperature,
-        max_tokens: options?.maxTokens ?? this.maxTokens
+        max_tokens: options?.maxTokens ?? this.maxTokens,
+        ...(options?.reasoningEffort ? { reasoning_effort: options.reasoningEffort } : {})
       }),
       signal
     });

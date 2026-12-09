@@ -47,20 +47,23 @@ npm run build
 | `test/mem0.test.ts` | mem0 适配器的 add/search/list/forget 参数 |
 | `test/mem0-integration.test.ts` | 真实 mem0 OSS + mock embedding，模块接线 |
 | `test/pdf-inspector.test.ts` | 真实 pdf-inspector，平台不可用时跳过 |
-| `eval/run.ts` | 中文检索评估，输出 recall、MRR、NDCG、phrase |
+| `eval/run.ts` | 单轮中文检索评估，输出 recall、MRR、NDCG、phrase |
+| `eval/run-rewrite.ts` | 多轮追问评估，对比原问、人工改写和真实改写 |
 
 测试默认使用 `HashEmbedder` 和 `MockChatModel`，不会访问网络。
 
 ## 检索评估
 
 ```bash
-npm run eval        # HashEmbedder + 混合检索
-npm run eval:vector # 纯向量对照
-npm run eval:real   # 真实 bge-m3
-npm run eval:ci     # CI 阈值，不写结果文件
+npm run eval              # HashEmbedder + 混合检索
+npm run eval:vector       # 纯向量对照
+npm run eval:real         # 真实 bge-m3
+npm run eval:ci           # CI 阈值，不写结果文件
+npm run eval:rewrite      # 多轮追问 reference 对照
+npm run eval:rewrite:real # bge-m3 + 真实改写模型
 ```
 
-评估集和指标定义见 [evaluation.md](evaluation.md)。改检索、分词或 reranker 后，先跑同一套评估，再决定是否保留。
+评估集和指标定义见 [evaluation.md](evaluation.md)。改检索、分词、改写或 reranker 后，先跑同一套评估，再决定是否保留。
 
 ## 真实链路
 

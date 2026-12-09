@@ -25,24 +25,27 @@ const DEFAULT_QUERY_REWRITE: ResolvedQueryRewriteOptions = {
 };
 
 const REWRITE_SYSTEM_PROMPT = [
-  "你是检索查询改写器。根据对话历史，把“当前问题”改写成一条独立、完整、适合中文检索的查询。",
+  "你是检索查询改写器。根据对话历史，把“当前问题”改写成一个独立、完整、适合中文检索的问题。",
   "",
-  "规则：",
-  "1. 只补全指代、省略和上下文，不添加历史中没有的事实。",
-  "2. 保留产品名、型号、数字、时间、专有名词。",
-  "3. 当前问题已经独立完整时，原样输出。",
-  "4. 输出应包含具体对象和意图，避免只输出“物流”“退款”这类泛词。",
-  "5. 只输出查询本身，不要解释、不要引号、不要“检索查询：”之类的前缀。",
+  "要求：",
+  "1. 补全指代和省略，保留产品名、型号、数字、时间、专有名词。",
+  "2. 输出一条完整问题，通常 8 到 30 个汉字，必须包含对象和意图（如时效、价格、条件、流程）。",
+  "3. 不要只输出关键词、单个名词或半个词；不要解释，不要引号。",
+  "4. 只补全上下文，不添加历史中没有的事实。",
+  "5. 不要补充当前问题未提到的型号、对象或条件；历史只用于补全指代。",
+  "6. 只改写当前问题，不要把历史中的其他问题合并进来。",
   "",
   "示例：",
-  "当前问题：那物流呢？",
-  "输出：物流时效怎么计算？"
+  "历史：用户问“退款政策包含哪些条件？”助手答“签收后 7 天内可无理由退款。”",
+  "当前问题：那多久到账？",
+  "输出：退款审核通过后多久到账？",
+  "历史：用户问“P1 工单多久响应？”助手答“30 分钟内。”",
+  "当前问题：P2 呢？",
+  "输出：P2 工单多久响应？"
 ].join("\n");
 
 const FOLLOW_UP_CUES =
   /(那|那么|这个|那个|它|他|她|上面|刚才|之前|还有|然后|所以|具体|继续|再|详细|展开|换成|改成)/;
-const QUESTION_TAIL =
-  /(呢|吗|怎么|多少|多久|为什么|如何|可以吗|是什么|有哪些|怎么办)/;
 
 export function resolveQueryRewrite(
   options?: QueryRewriteOptions
@@ -78,8 +81,10 @@ export function resolveQueryRewrite(
 export function shouldRewriteQuery(query: string, history: ChatMessage[]): boolean {
   if (history.length === 0) return false;
   if (query.length > 40) return false;
-  if (FOLLOW_UP_CUES.test(query)) return true;
-  return query.length <= 10 && QUESTION_TAIL.test(query);
+  // Short questions in an existing conversation are usually elliptical
+  // follow-ups; longer questions need an explicit cue.
+  if (query.length <= 10) return true;
+  return FOLLOW_UP_CUES.test(query);
 }
 
 /**
@@ -124,7 +129,8 @@ export class LlmQueryRewriter implements QueryRewriter {
       for await (const token of this.chatModel.stream(messages, {
         signal: controller.signal,
         temperature: 0,
-        maxTokens: 96
+        maxTokens: 128,
+        reasoningEffort: "none"
       })) {
         if (controller.signal.aborted) break;
         raw += token;
@@ -139,7 +145,7 @@ export class LlmQueryRewriter implements QueryRewriter {
       }
 
       const cleaned = cleanRewrite(raw, this.options.maxQueryChars);
-      if (!cleaned) {
+      if (!cleaned || cleaned.length < 4) {
         return unchanged(query, "empty");
       }
       if (normalizeQuery(cleaned) === normalizeQuery(query)) {

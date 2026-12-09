@@ -30,6 +30,9 @@ jobs:
       - name: Retrieval evaluation
         run: npm run eval:ci
 
+      - name: Rewrite evaluation
+        run: npm run eval:rewrite
+
       - name: Build frontend
         run: npm run web:build
 

@@ -55,6 +55,8 @@
     "eval:real": "tsx eval/run.ts --embedder ollama --embed-batch 8 --embed-timeout 240000",
     "eval:vector": "tsx eval/run.ts --no-hybrid --no-write",
     "eval:ci": "tsx eval/run.ts --no-write --min-recall 0.9 --min-ndcg 0.9",
+    "eval:rewrite": "tsx eval/run-rewrite.ts --no-write --min-reference-recall 0.9 --min-reference-ndcg 0.9",
+    "eval:rewrite:real": "tsx eval/run-rewrite.ts --embedder ollama --live --chat-provider openai --rewrite-timeout 3000",
     "smoke:magpie": "tsx scripts/magpie-smoke.ts",
     "smoke:full": "tsx scripts/full-e2e.ts",
     "clean": "rm -rf dist coverage"

@@ -1,6 +1,6 @@
 # 检索评估集
 
-评估集用于判断混合检索、分词、候选数和未来 reranker 的改动是否真的有效。它只评估检索，不评估回答质量。
+评估集用于判断混合检索、分词、候选数、追问改写和未来 reranker 的改动是否真的有效。它评估检索，不评估回答质量。
 
 ## 数据
 
@@ -8,7 +8,10 @@
 eval/
 ├── corpus/                # 7 份中文 Markdown 资料，28 个切片
 ├── dataset/retrieval.jsonl
+├── dataset/rewrite.jsonl  # 20 条带历史的追问
 ├── run.ts
+├── run-rewrite.ts
+├── lib.ts                 # 共用的索引与指标
 └── results/               # 运行输出，已 gitignore
 ```
 
@@ -94,9 +97,64 @@ HashEmbedder 是词面模型，不能代表真实语义能力。它主要用于 
 
 混合检索对口语化查询的提升主要来自 FTS 关键词兜底。纯向量在“货收到了还能反悔吗”这类没有共享词的问法上会漏召回。
 
+## 多轮改写评估
+
+`dataset/rewrite.jsonl` 有 20 条带历史的追问，覆盖退款、发票、物流、质保、价格、实施和技术支持。每条包含：
+
+| 字段 | 说明 |
+| --- | --- |
+| `history` | 之前的 user / assistant 消息，至少一轮 |
+| `query` | 当前的省略式追问 |
+| `expectedRewrite` | 人工写的独立检索问题，作为上限参考 |
+| `expectedDocs` / `expectedPhrases` | 与单轮评估相同 |
+
+每次运行会对比三组：
+
+- `baseline`：直接用原追问检索。
+- `reference`：用人工改写检索，衡量检索上限。
+- `live`：调用真实 `QueryRewriter`，记录改写词、触发率和延迟。
+
+```bash
+# 离线：HashEmbedder + reference，CI 使用
+npm run eval:rewrite
+
+# 真实：bge-m3 + Magpie 对话模型，跑 baseline/reference/live
+OPENAI_BASE_URL=http://127.0.0.1:3425 \
+OPENAI_API_KEY=magpie \
+OPENAI_MODEL=qwen-token-plan/glm-5.3 \
+npm run eval:rewrite:real
+```
+
+参数：
+
+```text
+--live                     # 调用真实改写模型
+--rewrite-mode auto|always|off
+--rewrite-timeout 3000
+--chat-provider openai|magpie|ollama
+--chat-base-url / --chat-api-key / --chat-model
+--min-reference-recall 0.9
+--min-reference-ndcg 0.9
+```
+
+### 当前结果
+
+bge-m3 + Magpie `qwen-token-plan/glm-5.3`，`reasoning_effort=none`，20 条用例：
+
+| 模式 | Recall@6 | MRR | NDCG | Phrase |
+| --- | --- | --- | --- | --- |
+| baseline 原追问 | 95.0% | 80.4% | 84.1% | 90.0% |
+| reference 人工改写 | 100.0% | 100.0% | 100.0% | 100.0% |
+| live auto | 100.0% | 100.0% | 100.0% | 100.0% |
+
+`live auto` 触发率 100%，改写延迟平均 1327 ms，p95 2559 ms。离线 HashEmbedder 下 baseline 为 recall 85.0% / ndcg 81.3%，reference 为 100% / 100%，CI 以 reference 作为索引回归门槛。
+
+这组结果说明追问改写能把省略式问题的检索拉回人工改写的水平，但不代表改写文本完全正确。人工抽查发现个别输出会混入历史里的其他对象，例如把“专业版呢？”改写成“专业版 A-102 的价格是多少？”，或把“超过 30 天呢？”和历史里的“抬头填错”合并。当前这些偏差没有改变命中文档，后续仍需继续调 prompt 或增加实体一致性校验。
+
 ## 已知弱点
 
-- 口语和同义表达仍需要更强的 embedding 或 query rewrite。
+- 追问改写已覆盖省略式问题；单轮口语和同义表达仍需要更强的 embedding。
+- 改写文本可能混入历史里的其他对象，需要用更多用例和人工抽查继续校准。
 - 多文档 multi-hop 查询容易被单文档高分片段挤掉。
 - 真实 bge-m3 基线里，“下单后几天能收到货？”没有召回物流文档，是当前最明显的语义漏召回。
 - phrase 指标对分块敏感，同一文档的不同章节可能只命中一个。
@@ -108,11 +166,18 @@ HashEmbedder 是词面模型，不能代表真实语义能力。它主要用于 
 1. 往 `eval/corpus/` 加 Markdown 文档。
 2. 在 `eval/dataset/retrieval.jsonl` 追加一行 JSON。
 3. 同时写 `expectedDocs` 和关键 `expectedPhrases`。
-4. 运行 `npm run eval:ci` 和 `npm run eval:real`。
-5. 只有指标提升才保留改动。
+4. 多轮用例追加到 `eval/dataset/rewrite.jsonl`，写清 `history` 和人工 `expectedRewrite`。
+5. 运行 `npm run eval:ci`、`npm run eval:rewrite`、`npm run eval:real`；有模型时再跑 `npm run eval:rewrite:real`。
+6. 只有指标提升才保留改动。
 
 不要针对单条查询调参。优先增加同类问法，再比较整体指标。
 
 ## 下一步
 
-查询改写已实现，但现有 47 条用例都是单轮问题，无法体现改写收益。下一步补一组带历史的追问用例，比较 recall@6、改写触发率和首 token 延迟，再决定 `auto` 的默认值。reranker 仍按 [ROADMAP.md](ROADMAP.md) 单独评估；先用 `npm run eval:real` 记录 bge-m3 基线。
+多轮改写评估已补齐。下一步可以：
+
+- 扩充到 40–60 条追问，覆盖更多省略、指代和话题切换。
+- 给 live 输出加实体一致性检查，减少“专业版 A-102”这类混写。
+- 在两组评估都稳定的前提下，按 [ROADMAP.md](ROADMAP.md) 评估 reranker。
+
+reranker 仍先用 `npm run eval:real` 记录 bge-m3 基线，再比较候选方案。

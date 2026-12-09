@@ -168,6 +168,8 @@ describe("query rewrite", () => {
     expect(shouldRewriteQuery("那退款呢？", history)).toBe(true);
     expect(shouldRewriteQuery("这个怎么算", history)).toBe(true);
     expect(shouldRewriteQuery("多久？", history)).toBe(true);
+    expect(shouldRewriteQuery("需要什么材料？", history)).toBe(true);
+    expect(shouldRewriteQuery("专票要什么资料？", history)).toBe(true);
     expect(shouldRewriteQuery("发票类型和开票要求是什么？", history)).toBe(false);
     expect(shouldRewriteQuery("那退款呢？", [])).toBe(false);
   });
