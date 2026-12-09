@@ -2,7 +2,7 @@
 
 这份文档记录后续可能做的迭代。原则是**先测量，再优化**，不为“看起来更完整”而堆功能。
 
-当前版本 `0.7.1` 已经具备：
+当前版本 `0.8.0` 已经具备：
 
 - 文本 PDF、Office、EPUB、CSV 入库
 - bge-m3 向量 + jieba FTS5 混合检索 + RRF
@@ -18,13 +18,15 @@
 - [x] OCR provider 与路由层：`OcrProvider`、`HttpOcrProvider`、`RoutingOcrProvider`、classic/VL 回退、mock 测试。模型 sidecar 尚未接入。
 - [x] classic OCR sidecar 骨架：PaddleOCR PP-StructureV3、pypdfium2 渲染、HTML 表格转 Markdown、Node 与 sidecar 双层并发队列。真实模型验收待做。
 - [x] classic OCR 真机验收（部分）：2 vCPU/7.8 GB 环境可跑通扫描页和表格页，热请求 44 到 54 秒/页，内存约 3.3 GB；公式识别超过 12 分钟未完成，默认关闭。详见 [ocr-acceptance.md](ocr-acceptance.md)。
+- [x] `ocrAllPages` + PDFium WASM：纯扫描件不依赖 pdf-inspector，通过 PDFium WASM 取页数并全页 OCR；Intel Mac 本地端到端已跑通。
+- [x] PaddleOCR-VL sidecar 骨架：PaddleOCRVL 管线、pypdfium2 渲染、llama-server 远程 VLM、同一 `/ocr` contract。真实模型验收待做。
 
 ## P0：下一轮优先
 
 | 项目 | 为什么 | 验收 |
 | --- | --- | --- |
-| Classic OCR 吞吐与公式 | 表格可用，但 2 vCPU 下延迟高，公式不可用 | 4 vCPU 或 GPU 上测单页耗时；公式走 GPU 或 VL |
-| PaddleOCR-VL sidecar spike | 复杂表格和公式需要更强解析 | 10 到 20 页样张，表格单元格、公式 LaTeX、页面覆盖率和显存达标 |
+| PaddleOCR-VL 真机验收 | 代码路径已有，还没有真实 VLM 质量数据 | 复杂表格、公式、双栏样张；表格完整率、公式 LaTeX、显存和延迟达标 |
+| Classic OCR 吞吐 | 2 vCPU 下延迟高，公式不可用 | 4 vCPU 或 GPU 复测；公式走 GPU 或 VL |
 | Reranker | RRF 只解决召回融合，不能判断最终相关性 | 候选 20 条重排到 6 条，recall@6 与 nDCG@10 提升，超时自动降级 |
 | 查询改写 | 多轮追问里的“那退款呢”缺少上下文 | 用最近对话改写 query，保留原问题，失败时回退原文 |
 | FTS 调优 | 中文 2 字词、型号、专有名词仍可能召回不稳 | jieba 自定义词典、短语查询、字段权重、FTS highlight |

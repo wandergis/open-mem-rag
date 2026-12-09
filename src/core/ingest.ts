@@ -6,6 +6,7 @@ import { mapAnyDocError, OcrRequiredError, RagError } from "./errors.js";
 import { sha256 } from "./hash.js";
 import type { Logger } from "./logger.js";
 import { normalizeMarkdown } from "./normalize.js";
+import { getPdfPageCount } from "./pdfium.js";
 import type { ChineseTokenizer } from "./tokenizer.js";
 import type {
   Chunk,
@@ -28,6 +29,7 @@ export interface IngestDependencies {
   pdfInspector: PdfInspector | null;
   ocrProvider: OcrProvider | null;
   routeComplexPages: boolean;
+  ocrAllPages: boolean;
   logger: Logger;
   onScannedPages: "reject" | "skip" | "ocr";
   maxUploadBytes: number;
@@ -191,12 +193,83 @@ async function extractNonPdf(
   }
 }
 
+async function extractAllPagesWithOcr(
+  deps: IngestDependencies,
+  data: Buffer
+): Promise<ExtractedDocument> {
+  if (!deps.ocrProvider) {
+    throw new RagError(
+      "OCR_REQUIRED",
+      "PDF OCR requested but no OCR provider is configured"
+    );
+  }
+
+  const pageCount = await getPdfPageCount(data);
+  if (pageCount > deps.maxPdfPages) {
+    throw new RagError(
+      "TOO_MANY_PAGES",
+      `PDF has ${pageCount} pages; limit is ${deps.maxPdfPages}`
+    );
+  }
+
+  const pages = Array.from({ length: pageCount }, (_, index) => index + 1);
+  let results;
+  try {
+    results = await deps.ocrProvider.ocrPages({
+      pdf: data,
+      pages,
+      signals: pages.map((pageNo) => ({
+        pageNo,
+        needsOcr: true,
+        textQuality: "low" as const
+      }))
+    });
+  } catch (error) {
+    if (error instanceof RagError) throw error;
+    throw new RagError(
+      "OCR_FAILED",
+      error instanceof Error ? error.message : String(error)
+    );
+  }
+
+  const byPage = new Map(results.map((result) => [result.pageNo, result]));
+  const parts: string[] = [];
+  for (const pageNo of pages) {
+    const result = byPage.get(pageNo);
+    if (!result) {
+      throw new RagError("OCR_FAILED", `OCR returned no content for page ${pageNo}`, {
+        pages: [pageNo]
+      });
+    }
+    const markdown = normalizeMarkdown(result.markdown);
+    if (!markdown) {
+      throw new RagError("OCR_FAILED", `OCR returned empty content for page ${pageNo}`, {
+        pages: [pageNo]
+      });
+    }
+    parts.push(`<!-- page:${pageNo} -->\n${markdown}`);
+  }
+
+  const providers = [...new Set(results.map((result) => result.provider))];
+  deps.logger.info("OCR processed all PDF pages", { pages: pageCount, providers });
+  return {
+    markdown: parts.join("\n\n"),
+    pageCount,
+    skippedPages: [],
+    warnings: [`OCR all pages: ${providers.join(", ") || "unknown"}`]
+  };
+}
+
 async function extractPdf(
   deps: IngestDependencies,
   data: Buffer,
   format: AnyDocFormat
 ): Promise<ExtractedDocument> {
   const { pdfInspector, logger, onScannedPages, maxPdfPages } = deps;
+
+  if (onScannedPages === "ocr" && deps.ocrAllPages) {
+    return extractAllPagesWithOcr(deps, data);
+  }
 
   if (pdfInspector) {
     try {

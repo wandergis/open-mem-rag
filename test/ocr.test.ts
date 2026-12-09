@@ -142,6 +142,44 @@ describe("OCR provider layer", () => {
     }
   });
 
+  it("can force OCR for every page without pdf-inspector", async () => {
+    const ocr = new FakeOcrProvider("classic");
+    const rag = createTestRag({
+      pdfInspector: null,
+      onScannedPages: "ocr",
+      ocrAllPages: true,
+      ocrProvider: ocr
+    });
+    try {
+      const result = await rag.ingest({
+        filename: "scanned.pdf",
+        data: loadFixture("text-zh.pdf")
+      });
+      expect(result.pages).toBe(1);
+      expect(result.warnings.join(" ")).toContain("OCR all pages");
+      expect(ocr.requests[0]?.pages).toEqual([1]);
+      const sources = await rag.search("OCR 识别内容", { topK: 5 });
+      expect(sources.some((source) => source.text.includes("OCR 识别内容"))).toBe(true);
+    } finally {
+      await rag.close();
+    }
+  });
+
+  it("requires a provider when forcing OCR for every page", async () => {
+    const rag = createTestRag({
+      pdfInspector: null,
+      onScannedPages: "ocr",
+      ocrAllPages: true
+    });
+    try {
+      await expect(
+        rag.ingest({ filename: "scanned.pdf", data: loadFixture("text-zh.pdf") })
+      ).rejects.toMatchObject({ code: "OCR_REQUIRED" });
+    } finally {
+      await rag.close();
+    }
+  });
+
   it("fails clearly when OCR is required but not configured", async () => {
     const rag = createTestRag({
       pdfInspector: {

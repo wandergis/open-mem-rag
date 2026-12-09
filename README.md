@@ -60,7 +60,7 @@
 
 ### 环境
 
-- Node.js 20+，推荐 22
+- Node.js 22+
 - [Ollama](https://ollama.com)，用于 `bge-m3` 向量和可选的本地对话模型
 - 可选：OpenAI 兼容网关，例如 Magpie
 
@@ -104,15 +104,30 @@ MEMORY_BACKEND=mem0
 默认不启动 OCR。需要扫描页或复杂版面时：
 
 ```bash
+# 简单扫描件，CPU batch 路径
 docker compose -f sidecars/classic-ocr/docker-compose.yml up --build
 
+# 复杂表格、公式、双栏
+docker compose -f sidecars/paddleocr-vl/docker-compose.yml up --build
+
 ON_SCANNED_PAGES=ocr
-OCR_PROVIDER=classic
+OCR_PROVIDER=auto
 OCR_CLASSIC_URL=http://127.0.0.1:8081/ocr
+OCR_VL_URL=http://127.0.0.1:8082/ocr
 OCR_CLASSIC_CONCURRENCY=1
 ```
 
-`auto` 会把简单扫描页交给 classic OCR，把表格、公式和复杂版面交给 VL。没有部署 sidecar 时保持 `OCR_PROVIDER=none`，扫描页会返回 `OCR_REQUIRED`。classic sidecar 见 [sidecars/classic-ocr/README.md](sidecars/classic-ocr/README.md)。
+`auto` 会把简单扫描页交给 classic OCR，把表格、公式和复杂版面交给 VL。没有部署 sidecar 时保持 `OCR_PROVIDER=none`，扫描页会返回 `OCR_REQUIRED`。classic sidecar 见 [sidecars/classic-ocr/README.md](sidecars/classic-ocr/README.md)，VL sidecar 见 [sidecars/paddleocr-vl/README.md](sidecars/paddleocr-vl/README.md)。
+
+纯扫描 PDF 可以跳过原生 PDF 分类：
+
+```bash
+ON_SCANNED_PAGES=ocr
+OCR_ALL_PAGES=true
+OCR_PROVIDER=classic
+```
+
+页数由 `@hyzyla/pdfium` 的 WASM 版本读取，适合 macOS x64 等没有 `pdf-inspector` 原生包的平台。Node 版本要求 22+。
 
 在 2 vCPU/7.8 GB 的测试环境里，classic OCR 热请求约 44 到 54 秒/页，内存约 3.3 GB；公式识别默认关闭，当前 CPU 配置不适合开启。
 
@@ -257,7 +272,7 @@ src/
   adapters/    # ollama、openai、hono
   server.ts    # 示例 HTTP 服务
 web/           # React + Vite 工作台
-sidecars/      # classic OCR sidecar（PaddleOCR PP-StructureV3）
+sidecars/      # classic OCR 与 PaddleOCR-VL sidecar
 test/          # 离线测试与 fixtures
 eval/          # 中文检索评估集与运行器
 docs/          # 架构、配置、API、开发与实施计划
@@ -294,4 +309,4 @@ scripts/       # Magpie 冒烟与完整 E2E
 
 [MIT](LICENSE)
 
-主要依赖许可证：anydoc MIT、pdf-inspector MIT、jieba-wasm MIT、mem0ai Apache-2.0、sqlite-vec MIT OR Apache-2.0、Hono MIT。模型权重按其各自许可证使用。
+主要依赖许可证：anydoc MIT、pdf-inspector MIT、jieba-wasm MIT、@hyzyla/pdfium MIT（PDFium BSD）、mem0ai Apache-2.0、sqlite-vec MIT OR Apache-2.0、Hono MIT。模型权重按其各自许可证使用。

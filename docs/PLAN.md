@@ -35,7 +35,7 @@
 | 长期记忆 | `mem0ai/oss`（默认），内置 lightweight 表（可选） | Apache-2.0 |
 | 并发控制 | 嵌入按批调用（Embedder 内部批处理） | 无 |
 
-Node.js 20+，推荐 22 LTS。
+Node.js 22+。
 
 ## 4. 目录结构
 

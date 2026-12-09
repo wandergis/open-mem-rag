@@ -37,6 +37,34 @@
 | MSE损失 | ... | 与L1损失相比，在各处均可微分... |
 ```
 
+## Node 全页 OCR
+
+在 Intel Mac 上使用：
+
+```ts
+createRagModule({
+  pdfInspector: null,
+  onScannedPages: "ocr",
+  ocrAllPages: true,
+  ocrProvider: new HttpOcrProvider({
+    url: "http://127.0.0.1:8081/ocr",
+    mode: "classic"
+  })
+});
+```
+
+结果：
+
+- PDFium WASM 读取页数成功。
+- 单页扫描 PDF 入库耗时 91.6 秒，包含 sidecar 冷启动。
+- 产生 7 个切片，页码为 1。
+- 检索“厄立特里亚 孔子学院”命中 top 1，score 1.000。
+- 这条路径不需要 `pdf-inspector` 原生包。
+
+## PaddleOCR-VL
+
+`sidecars/paddleocr-vl/` 已实现 `PaddleOCRVL` 管线和 llama-server 远程 VLM 接口，但还没有真实模型和 GPU 验收。复杂表格、公式和双栏质量待补。
+
 ## 结论
 
 - 这台机器可以启动并跑通 classic OCR sidecar，表格识别有效。

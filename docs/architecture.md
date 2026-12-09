@@ -96,6 +96,17 @@ classic 失败或置信度低
   → OCR_REQUIRED
 ```
 
+`ocrAllPages=true` 时跳过 pdf-inspector 分类：
+
+```text
+PDF
+→ @hyzyla/pdfium WASM 读取页数
+→ OCR provider 处理全部页
+→ 按页合并 Markdown
+```
+
+这条路径面向纯扫描件和 macOS x64 等没有原生 pdf-inspector 的平台。
+
 `OcrProvider` 接收 PDF 和页码，返回页级 Markdown：
 
 ```ts
@@ -167,6 +178,20 @@ PP-StructureV3 pipeline
 ```
 
 `OCR_MAX_QUEUE` 限制 Node 侧等待队列，避免 sidecar 慢时无限堆积。需要更高吞吐时优先启动多个 sidecar 副本。
+
+### PaddleOCR-VL sidecar
+
+`sidecars/paddleocr-vl/` 负责 PDF 渲染和版面检测，VLM 通过 `llama-server` 运行：
+
+```text
+PDF 页
+→ pypdfium2
+→ PaddleOCR-VL layout
+→ llama-server (GGUF + mmproj)
+→ Markdown
+```
+
+Node 侧仍使用 `HttpOcrProvider`，只是 `OCR_VL_URL` 指向 8082。复杂表格、公式和双栏由 `RoutingOcrProvider` 路由到 VL。
 
 ## 切片
 

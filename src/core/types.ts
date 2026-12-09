@@ -258,6 +258,8 @@ export interface RagModuleOptions {
    */
   pdfInspector?: PdfInspector | null;
   onScannedPages?: "reject" | "skip" | "ocr";
+  /** OCR every page and skip native PDF extraction. Requires onScannedPages="ocr". */
+  ocrAllPages?: boolean;
   ocrProvider?: OcrProvider;
   ocr?: OcrConfig;
   /** Jieba tokenizer for FTS5; defaults to the built-in tokenizer. */
@@ -295,7 +297,12 @@ export interface PublicConfig {
   chat: { provider: string; model: string };
   embedding: { provider: string; model: string; dimensions: number };
   memory: { backend: string; enabled: boolean; infer?: boolean };
-  pdf: { inspector: boolean; onScannedPages: string; ocr: string };
+  pdf: {
+    inspector: boolean;
+    onScannedPages: string;
+    ocr: string;
+    ocrAllPages: boolean;
+  };
   limits: { maxUploadBytes: number; maxPdfPages: number };
   retrieval: {
     topK: number;

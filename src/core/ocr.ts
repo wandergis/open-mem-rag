@@ -50,7 +50,7 @@ export class HttpOcrProvider implements OcrProvider {
     this.url = options.url.replace(/\/+$/, "");
     this.mode = options.mode;
     this.timeoutMs = options.timeoutMs ?? 120_000;
-    this.maxPagesPerRequest = Math.max(1, options.maxPagesPerRequest ?? 8);
+    this.maxPagesPerRequest = Math.max(1, options.maxPagesPerRequest ?? 4);
     this.headers = options.headers ?? {};
     this.queue = new PQueue({ concurrency: Math.max(1, options.concurrency ?? 1) });
     this.maxQueueSize = Math.max(1, options.maxQueueSize ?? 64);

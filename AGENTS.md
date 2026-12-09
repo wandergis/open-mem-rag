@@ -52,6 +52,7 @@ src/server.ts          example HTTP server
 web/src/               React workspace
 eval/                  Chinese retrieval evaluation
 sidecars/classic-ocr/  PaddleOCR PP-StructureV3 sidecar
+sidecars/paddleocr-vl/ PaddleOCR-VL sidecar for llama-server
 ```
 
 ## Invariants
@@ -69,11 +70,13 @@ sidecars/classic-ocr/  PaddleOCR PP-StructureV3 sidecar
 - Hybrid retrieval uses `jieba-wasm` only for FTS5. Chunking and embeddings stay character/model based.
 - Keep `fts_chunks.rowid` aligned with `doc_chunks.id`; update FTS in the same transaction as chunks and vectors.
 - `HYBRID_SEARCH=false` must degrade to vector-only retrieval.
-- OCR stays behind `OcrProvider`. Node must not load OCR models or PDFium.
+- OCR stays behind `OcrProvider`. Node must not load OCR models. `@hyzyla/pdfium` WASM is used only for page counting in `ocrAllPages`.
+- `ocrAllPages` requires `onScannedPages="ocr"` and bypasses pdf-inspector classification.
 - Classic vs VL routing is per page: tables, formulas and complex layout go to VL; simple scans go to classic.
 - Missing OCR page results must throw `OCR_FAILED`; never silently drop a page.
 - OCR concurrency is enforced twice: `p-queue` in Node and `asyncio.Semaphore` in the sidecar.
 - Classic OCR sidecar lives in `sidecars/classic-ocr/`; it uses PP-StructureV3 and converts HTML tables to pipe tables.
+- PaddleOCR-VL sidecar lives in `sidecars/paddleocr-vl/`; it calls a remote llama-server and has not been model-verified yet.
 - Do not add AGPL/GPL dependencies. Keep new dependencies MIT, Apache-2.0, BSD, or ISC.
 
 ## UI

@@ -73,6 +73,7 @@ const onScannedPages =
     : process.env.ON_SCANNED_PAGES === "ocr"
       ? "ocr"
       : "reject";
+const ocrAllPages = process.env.OCR_ALL_PAGES === "true";
 const pdfInspector = createPdfInspector();
 const ocrProviderMode = ["auto", "classic", "vl", "none"].includes(
   String(process.env.OCR_PROVIDER ?? "none")
@@ -84,7 +85,7 @@ const ocr = {
   classicUrl: process.env.OCR_CLASSIC_URL || undefined,
   vlUrl: process.env.OCR_VL_URL || undefined,
   timeoutMs: Number(process.env.OCR_TIMEOUT_MS ?? 120_000),
-  maxPagesPerRequest: Number(process.env.OCR_MAX_PAGES_PER_REQUEST ?? 8),
+  maxPagesPerRequest: Number(process.env.OCR_MAX_PAGES_PER_REQUEST ?? 4),
   classicConcurrency: Number(process.env.OCR_CLASSIC_CONCURRENCY ?? 1),
   vlConcurrency: Number(process.env.OCR_VL_CONCURRENCY ?? 1),
   maxQueueSize: Number(process.env.OCR_MAX_QUEUE ?? 64),
@@ -111,6 +112,7 @@ const rag = createRagModule({
   chatModel,
   pdfInspector,
   onScannedPages,
+  ocrAllPages,
   ocr,
   memory: memoryEnabled,
   memoryBackend,
@@ -143,7 +145,7 @@ const rag = createRagModule({
 });
 
 const publicConfig: PublicConfig = {
-  app: { name: "open-mem-rag", version: process.env.APP_VERSION ?? "0.7.1" },
+  app: { name: "open-mem-rag", version: process.env.APP_VERSION ?? "0.8.0" },
   chat: {
     provider: chatProvider,
     model:
@@ -164,7 +166,8 @@ const publicConfig: PublicConfig = {
   pdf: {
     inspector: Boolean(pdfInspector),
     onScannedPages,
-    ocr: ocrProviderMode
+    ocr: ocrProviderMode,
+    ocrAllPages
   },
   limits: { maxUploadBytes, maxPdfPages },
   retrieval: {

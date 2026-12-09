@@ -2,7 +2,7 @@
 
 ## 环境
 
-- Node.js 20+，推荐 22
+- Node.js 22+
 - npm 11+
 - Ollama 可选，用于真实 embedding 和本地对话
 - Chrome 可选，用于浏览器验证

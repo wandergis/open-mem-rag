@@ -172,6 +172,10 @@ export function SettingsView({
                   value={config.pdf.inspector ? "pdf-inspector" : "anydoc fallback"}
                 />
                 <Row label="OCR" value={config.pdf.ocr} />
+                <Row
+                  label="OCR 全部页"
+                  value={config.pdf.ocrAllPages ? "开启" : "关闭"}
+                />
                 <Row label="扫描页策略" value={config.pdf.onScannedPages} />
               </dl>
               <dl className="settings-list">

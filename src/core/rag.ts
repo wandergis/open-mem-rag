@@ -90,6 +90,10 @@ export function createRagModule(options: RagModuleOptions): RagModule {
     options.ocrProvider ??
     (options.ocr ? createOcrProvider(options.ocr) : null);
   const routeComplexPages = options.ocr?.routeComplexPages ?? false;
+  const ocrAllPages = options.ocrAllPages ?? false;
+  if (ocrAllPages && onScannedPages !== "ocr") {
+    throw new Error('ocrAllPages requires onScannedPages to be "ocr"');
+  }
 
   const backfilled = db.backfillFts((text) => tokenizer.tokenize(text).join(" "));
   if (backfilled > 0) {
@@ -106,6 +110,7 @@ export function createRagModule(options: RagModuleOptions): RagModule {
           pdfInspector,
           ocrProvider,
           routeComplexPages,
+          ocrAllPages,
           logger,
           onScannedPages,
           maxUploadBytes,
