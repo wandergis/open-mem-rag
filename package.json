@@ -1,13 +1,22 @@
 {
   "name": "open-mem-rag",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "module",
-  "description": "Embeddable single-instance Chinese text RAG module with SQLite, sqlite-vec, AnyDoc, and pdf-inspector.",
+  "description": "Embeddable local knowledge base and long-term memory for Node.js, with a React workspace.",
   "engines": {
     "node": ">=20"
   },
+  "keywords": [
+    "rag",
+    "sqlite-vec",
+    "mem0",
+    "ollama",
+    "chinese",
+    "pdf",
+    "local-first"
+  ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -22,8 +31,11 @@
   },
   "files": [
     "dist",
+    "docs",
     "README.md",
-    "PLAN.md"
+    "LICENSE",
+    "CONTRIBUTING.md",
+    "AGENTS.md"
   ],
   "scripts": {
     "dev": "tsx watch src/server.ts",

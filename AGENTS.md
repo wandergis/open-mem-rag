@@ -1,0 +1,117 @@
+# AGENTS.md
+
+Instructions for AI coding agents working in this repository.
+
+## Project
+
+Open Mem RAG is an embeddable, single-instance Chinese text RAG module with a React web workspace. It ingests text PDFs and Office/EPUB/CSV files, stores chunks and vectors in SQLite + `sqlite-vec`, and chats with citations plus mem0 long-term memory.
+
+Read these before changing behavior:
+
+- `README.md`
+- `docs/architecture.md`
+- `docs/configuration.md`
+- `docs/api.md`
+- `docs/development.md`
+
+## Commands
+
+```bash
+npm install
+
+npm run typecheck
+npm run web:typecheck
+npm test
+npm run web:build
+npm run build
+
+npm run web:dev
+npm run dev
+```
+
+Run `npm test` before finishing. Run `npm run web:typecheck` after UI changes, and `npm run web:build` if the built bundle matters.
+
+## Architecture map
+
+```text
+src/core/rag.ts        factory and dependency wiring
+src/core/db.ts         SQLite, sqlite-vec, schema, queries
+src/core/ingest.ts     format routing, PDF classification, dedupe
+src/core/pdf.ts        lazy pdf-inspector loading
+src/core/normalize.ts  PDF markdown cleanup
+src/core/chunker.ts    heading breadcrumbs, tables, overlap
+src/core/retriever.ts  query embedding and KNN
+src/core/memory.ts     lightweight memory backend
+src/core/mem0.ts       mem0 OSS adapter
+src/core/chat.ts       dual recall, prompt, SSE, citations
+src/adapters/          ollama, openai, hono
+src/server.ts          example HTTP server
+web/src/               React workspace
+```
+
+## Invariants
+
+- Core modules do not read `process.env`, request headers, or tenant ids. The logger may read `LOG_LEVEL`. Configuration is passed by the caller or the example server.
+- `createRagModule()` requires explicit `embedder` and `chatModel`.
+- `sqlite-vec` `vec0` primary keys must be written as `BigInt`.
+- Use `distance_metric=cosine` and return `score = 1 - distance`.
+- `better-sqlite3` transactions are synchronous. Never `await` inside `db.transaction()`.
+- PDF OCR pages are 1-indexed in public errors. `classifyPdf` returns 0-indexed pages internally.
+- Do not call pdf-inspector OCR functions. This project only classifies and extracts native text.
+- `mem0ai/oss` has no public `close()`. Keep one mem0 instance per module and bounded module count.
+- `MEM0_TELEMETRY` is forced off.
+- `memoryBackend: "lightweight"` exists for offline tests and deployments without mem0.
+- Do not add AGPL/GPL dependencies. Keep new dependencies MIT, Apache-2.0, BSD, or ISC.
+
+## UI
+
+The workspace uses a warm paper editorial direction: dark ink sidebar, vermilion accent, serif display headings, Chinese sans body, thin rules instead of generic card grids.
+
+Rules:
+
+- Verify changed UI in a browser at desktop and 375px width.
+- Exercise behavior, not only a screenshot.
+- Keep the four pages working: chat, library, memory, settings.
+- Maintain light and dark themes.
+- Do not add a component library or router without a concrete reason.
+- Avoid decorative gradients, glassmorphism, and template-like card grids.
+
+## Tests
+
+- `test/*.test.ts` uses Vitest.
+- Offline tests use `HashEmbedder` and `MockChatModel`.
+- `test/pdf-inspector.test.ts` skips on platforms without a native binding.
+- `test/mem0-integration.test.ts` uses a local mock embedding server.
+- `npm run smoke:full` requires Ollama `bge-m3` and a Magpie key.
+
+## Data and secrets
+
+- `data/`, `*.db`, `.env`, `dist/`, and `web/dist/` are ignored.
+- Never commit API keys, `.env`, database files, or logs.
+- Demo screenshots live in `docs/assets/`; keep them free of secrets.
+
+## Docs
+
+Update the matching doc when behavior changes:
+
+- Architecture and data model: `docs/architecture.md`
+- Env vars and providers: `docs/configuration.md`
+- HTTP endpoints and SSE: `docs/api.md`
+- Dev workflow and UI verification: `docs/development.md`
+- Plan and milestones: `docs/PLAN.md`
+
+Keep README user-facing and concise. Put deep details in `docs/`.
+
+## Commit style
+
+Use short imperative commits:
+
+```text
+feat(core): ...
+fix(web): ...
+docs: ...
+test: ...
+chore: ...
+```
+
+Do not rewrite unrelated files. Prefer focused changes over broad refactors.

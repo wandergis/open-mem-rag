@@ -1,4 +1,4 @@
-# open-mem-rag — 轻量文本 RAG 模块实施计划
+# open-mem-rag 轻量文本 RAG 模块实施计划
 
 ## 1. 目标
 
@@ -29,10 +29,10 @@
 | HTTP（仅示例适配器） | `hono` + `@hono/node-server` | MIT |
 | 存储 | `better-sqlite3` + `sqlite-vec` | MIT / MIT OR Apache-2.0 |
 | 本地模型 | Ollama（`bge-m3`, `qwen2.5:7b`） | MIT / 模型各自许可证 |
-| 对话网关 | OpenAI 兼容 `OpenAIChatModel`（Magpie/vLLM/LM Studio） | — |
+| 对话网关 | OpenAI 兼容 `OpenAIChatModel`（Magpie/vLLM/LM Studio） | 无 |
 | Web 界面 | React 19 + Vite | MIT |
 | 长期记忆 | `mem0ai/oss`（默认），内置 lightweight 表（可选） | Apache-2.0 |
-| 并发控制 | 嵌入按批调用（Embedder 内部批处理） | — |
+| 并发控制 | 嵌入按批调用（Embedder 内部批处理） | 无 |
 
 Node.js 20+，推荐 22 LTS。
 
@@ -40,13 +40,21 @@ Node.js 20+，推荐 22 LTS。
 
 ```text
 open-mem-rag/
-├── PLAN.md
 ├── README.md
+├── LICENSE
+├── AGENTS.md
+├── CONTRIBUTING.md
 ├── package.json
 ├── tsconfig.json
 ├── tsconfig.build.json
 ├── .env.example
 ├── .gitignore
+├── docs/
+│   ├── PLAN.md
+│   ├── architecture.md
+│   ├── configuration.md
+│   ├── api.md
+│   └── development.md
 ├── src/
 │   ├── index.ts                 # 公共导出
 │   ├── server.ts                # 示例 HTTP 服务入口

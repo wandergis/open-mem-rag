@@ -1,0 +1,174 @@
+# 开发、测试与调试
+
+## 环境
+
+- Node.js 20+，推荐 22
+- npm 11+
+- Ollama 可选，用于真实 embedding 和本地对话
+- Chrome 可选，用于浏览器验证
+
+```bash
+npm install
+npm run typecheck
+npm run web:typecheck
+npm test
+npm run web:build
+npm run build
+```
+
+## 脚本
+
+| 命令 | 作用 |
+| --- | --- |
+| `npm run dev` | `tsx watch src/server.ts`，API 与静态文件 |
+| `npm run web:dev` | Vite 开发服务器，端口 5173，代理 `/api` |
+| `npm run web:build` | 构建 `web/dist` |
+| `npm run web:typecheck` | 前端 TypeScript 检查 |
+| `npm run typecheck` | 后端与脚本 TypeScript 检查 |
+| `npm test` | Vitest 离线测试 |
+| `npm run build` | 编译 `src` 到 `dist` |
+| `npm start` | 运行 `dist/server.js` |
+| `npm run smoke:magpie` | Magpie LLM 冒烟，HashEmbedder |
+| `npm run smoke:full` | bge-m3 + Magpie + mem0 完整 E2E |
+
+## 测试结构
+
+| 文件 | 覆盖 |
+| --- | --- |
+| `test/chunker.test.ts` | 标题、表格、重叠、代码围栏、normalize |
+| `test/ingest.test.ts` | 文本 PDF、CSV、去重、扫描页 reject/skip、隔离、删除 |
+| `test/chat.test.ts` | 事件顺序、历史、记忆开关、自动记忆、引用校验、错误 |
+| `test/api.test.ts` | 上传任务、SSE、413、配置与记忆接口 |
+| `test/ollama.test.ts` | `/api/embed` 批处理、`/api/chat` NDJSON |
+| `test/openai.test.ts` | SSE content 解析、reasoning 忽略、参数 |
+| `test/mem0.test.ts` | mem0 适配器的 add/search/list/forget 参数 |
+| `test/mem0-integration.test.ts` | 真实 mem0 OSS + mock embedding，模块接线 |
+| `test/pdf-inspector.test.ts` | 真实 pdf-inspector，平台不可用时跳过 |
+
+测试默认使用 `HashEmbedder` 和 `MockChatModel`，不会访问网络。
+
+## 真实链路
+
+### Magpie + 真实 LLM
+
+```bash
+export MAGPIE_BASE_URL=http://127.0.0.1:3425
+export MAGPIE_API_KEY=...
+npm run smoke:magpie
+```
+
+### bge-m3 + Magpie + mem0
+
+```bash
+ollama pull bge-m3
+
+export MAGPIE_BASE_URL=http://127.0.0.1:3425
+export MAGPIE_API_KEY=...
+npm run smoke:full
+```
+
+完整 E2E 会验证：
+
+- 中文文本 PDF 入库和语义检索
+- 带引用编号的流式回答
+- 第一轮偏好写入 mem0
+- 新 session 仅靠 mem0 记忆回答偏好
+
+### Linux 原生依赖
+
+`pdf-inspector` 在 macOS x64 没有预编译包。需要验证真实路径时，用 Linux 容器：
+
+```bash
+docker run --rm --platform linux/amd64 \
+  -v "$PWD":/app -w /app node:22-bookworm-slim \
+  sh -lc "npm ci && npm test"
+```
+
+## Web 界面
+
+前端在 `web/`，React 19 + Vite 7。设计方向：
+
+- 暖纸色背景、墨色侧栏、朱砂强调
+- 宋体标题配中文无衬线正文
+- 卡片克制，更多使用细分隔线、编号和留白
+- 引用面板作为回答的证据区，不做装饰性卡片网格
+- 移动端底部导航，引用面板变成可开合浮层
+
+关键文件：
+
+- `web/src/App.tsx`：页面切换、本地偏好、文档刷新
+- `web/src/api.ts`：HTTP 与 SSE 解析
+- `web/src/views/ChatView.tsx`：流式对话、引用、记忆标签
+- `web/src/views/LibraryView.tsx`：上传、任务轮询、文档管理
+- `web/src/views/MemoryView.tsx`：mem0 记忆管理
+- `web/src/views/SettingsView.tsx`：只读服务端配置和本地偏好
+- `web/src/styles.css`：设计 Token、响应式、暗色主题
+
+### 浏览器验证清单
+
+1. 上传一份中文文本 PDF，确认任务状态从 processing 到 completed。
+2. 提问，确认先出现 `sources`，再逐字出现 `token`，最后 `done`。
+3. 点击引用编号，确认右侧资料卡高亮。
+4. 说一句偏好，确认记忆标签出现，刷新后仍在。
+5. 关闭记忆，再提问，确认不召回 mem0。
+6. 检查 375px 宽度：底部导航、引用浮层、设置页无横向溢出。
+7. 切换暗色主题，刷新后保持。
+8. 检查控制台无报错。
+
+## 调试
+
+### 服务端
+
+```bash
+tail -f data/server.log
+curl -sS http://localhost:3000/health
+curl -sS http://localhost:3000/api/config
+```
+
+### Ollama
+
+```bash
+ollama list
+curl -sS http://localhost:11434/api/embed \
+  -H 'content-type: application/json' \
+  -d '{"model":"bge-m3","input":["测试"]}'
+```
+
+### 数据库
+
+```bash
+sqlite3 data/demo.db '.tables'
+sqlite3 data/demo.db 'select id, name, chunk_count from docs;'
+```
+
+### 常见问题
+
+| 现象 | 排查 |
+| --- | --- |
+| `Cannot find native binding` | `pdf-inspector` 没有当前平台预编译包，Linux 运行或使用 anydoc 回退 |
+| `Only integers are allows for primary key` | `vec0` 主键必须传 `BigInt` |
+| 回答没有引用 | 检查 `sources` 是否为空、`maxDistance` 是否过严 |
+| 记忆页为空 | 检查 `userId`、`MEMORY_BACKEND`、mem0 的 embed/LLM 网关 |
+| 上传一直 processing | 看 `data/server.log`，确认 Ollama embedding 可用 |
+| Intel Mac 扫描页检测不可用 | `pdf-inspector` 无 darwin-x64 预编译包 |
+
+## 代码约定
+
+- 核心模块不读取 `process.env`，不依赖 Hono。
+- 外部模型通过 `Embedder` / `ChatModel` 注入。
+- 错误使用 `RagError` 和 `OcrRequiredError`。
+- 公共 API 变更同步更新 `src/core/types.ts`、README 和 docs。
+- 新增适配器放在 `src/adapters/`，并补 mock HTTP 测试。
+- 不在核心路径引入 AGPL/GPL 依赖。
+
+## 发布
+
+```bash
+npm version patch
+npm run typecheck
+npm run web:typecheck
+npm test
+npm run web:build
+npm run build
+git push --follow-tags
+```

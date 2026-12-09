@@ -1,0 +1,300 @@
+# HTTP API
+
+示例服务由 `src/adapters/hono.ts` 和 `src/server.ts` 提供。它不包含认证、租户路由或配额，集成方需要在外层完成。
+
+## 健康检查
+
+```http
+GET /health
+```
+
+```json
+{
+  "ok": true,
+  "documents": 1,
+  "uptimeSeconds": 762
+}
+```
+
+## 公开配置
+
+```http
+GET /api/config
+```
+
+返回模型、记忆后端、解析能力、限制和检索参数，不包含密钥。
+
+## 上传文档
+
+```http
+POST /api/documents/ingest
+Content-Type: multipart/form-data
+```
+
+字段：
+
+- `file`：必填，单个文件
+
+响应：
+
+```json
+{
+  "taskId": "6c280f1b-d39a-48a0-a596-49ddd814c6a1",
+  "status": "processing"
+}
+```
+
+状态码 `202`。任务在后台处理，需轮询任务接口。
+
+```bash
+curl -F "file=@test/fixtures/text-zh.pdf;type=application/pdf" \
+  http://localhost:3000/api/documents/ingest
+```
+
+## 查询任务
+
+```http
+GET /api/tasks/:id
+```
+
+处理中：
+
+```json
+{
+  "id": "task-id",
+  "status": "processing",
+  "createdAt": "2026-12-09T01:18:06.375Z",
+  "updatedAt": "2026-12-09T01:18:15.000Z"
+}
+```
+
+完成：
+
+```json
+{
+  "id": "task-id",
+  "status": "completed",
+  "result": {
+    "docId": "8fb880a...",
+    "name": "text-zh.pdf",
+    "pages": null,
+    "chunks": 4,
+    "warnings": ["pdf-inspector unavailable on this platform; used anydoc PDF fallback"],
+    "skippedPages": [],
+    "deduped": false
+  }
+}
+```
+
+失败：
+
+```json
+{
+  "id": "task-id",
+  "status": "failed",
+  "error": {
+    "code": "OCR_REQUIRED",
+    "message": "PDF contains scanned or image-only pages that need OCR: 2, 3",
+    "pages": [2, 3]
+  }
+}
+```
+
+## 文档列表
+
+```http
+GET /api/documents
+```
+
+```json
+{
+  "documents": [
+    {
+      "id": "8fb880a...",
+      "name": "text-zh.pdf",
+      "mime": "application/pdf",
+      "size": 119923,
+      "pageCount": null,
+      "status": "ready",
+      "chunkCount": 4,
+      "createdAt": "2026-12-09T01:18:21.383Z"
+    }
+  ]
+}
+```
+
+## 删除文档
+
+```http
+DELETE /api/documents/:id
+```
+
+返回 `{ "deleted": true }`，同时删除切片和向量。
+
+## 对话
+
+```http
+POST /api/chat
+Content-Type: application/json
+```
+
+```json
+{
+  "query": "退款政策是什么？",
+  "sessionId": "session-1",
+  "userId": "demo-user",
+  "topK": 6,
+  "useMemory": true
+}
+```
+
+字段：
+
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `query` | 是 | 1 到 8000 字符 |
+| `sessionId` | 否 | 不传则生成新会话 |
+| `userId` | 否 | 记忆作用域；不传则不召回/写入记忆 |
+| `topK` | 否 | 1 到 50，默认取服务端配置 |
+| `useMemory` | 否 | `false` 时跳过本轮记忆召回和自动写入 |
+
+响应为 `text/event-stream`。
+
+### SSE 事件
+
+每个事件都有 `event:` 和 JSON `data:`。
+
+`sources`：
+
+```json
+{
+  "type": "sources",
+  "sources": [
+    {
+      "index": 1,
+      "chunkId": 1,
+      "docId": "8fb880a...",
+      "docName": "text-zh.pdf",
+      "pageNo": null,
+      "headingPath": "员工手册",
+      "score": 0.75,
+      "distance": 0.25,
+      "text": "一、退款政策 ...",
+      "snippet": "一、退款政策 ..."
+    }
+  ],
+  "memories": [
+    {
+      "id": "97093245-...",
+      "text": "用户喜欢简洁的回答，并希望先给出结论。",
+      "score": 0.8,
+      "distance": 0.2,
+      "createdAt": "2026-12-09T01:18:31.249Z"
+    }
+  ],
+  "sessionId": "session-1"
+}
+```
+
+`token`：
+
+```json
+{ "type": "token", "token": "退款" }
+```
+
+`done`：
+
+```json
+{
+  "type": "done",
+  "sessionId": "session-1",
+  "messageId": 12,
+  "citations": { "valid": [1], "invalid": [] }
+}
+```
+
+`error`：
+
+```json
+{ "type": "error", "code": "CHAT_MODEL_FAILED", "message": "..." }
+```
+
+示例：
+
+```bash
+curl -N -X POST http://localhost:3000/api/chat \
+  -H 'content-type: application/json' \
+  -d '{"query":"退款政策是什么？","sessionId":"s1","userId":"demo-user"}'
+```
+
+## 记忆
+
+### 列表
+
+```http
+GET /api/memories?userId=demo-user&topK=100
+```
+
+```json
+{
+  "memories": [
+    {
+      "id": "97093245-6a51-48c0-b0cb-a7790a4429ab",
+      "text": "用户喜欢简洁的回答，并希望先给出结论。",
+      "score": 0,
+      "distance": 0,
+      "createdAt": "2026-12-09T01:18:31.249Z"
+    }
+  ]
+}
+```
+
+### 新增
+
+```http
+POST /api/memories
+Content-Type: application/json
+```
+
+```json
+{ "userId": "demo-user", "text": "回答保持简洁，先给结论" }
+```
+
+返回 `201` 和新建的记忆。mem0 开启 `infer` 时可能改写为抽取后的文本。
+
+### 删除
+
+```http
+DELETE /api/memories/:id?userId=demo-user
+```
+
+返回 `{ "deleted": true }`。不存在时返回 404。
+
+## 错误码
+
+| 错误码 | HTTP | 说明 |
+| --- | --- | --- |
+| `INVALID_INPUT` | 400 | 参数不合法 |
+| `NOT_FOUND` | 404 | 文档或记忆不存在 |
+| `DOCUMENT_TOO_LARGE` | 413 | 超过上传限制 |
+| `UNSUPPORTED_FORMAT` | 415 | 不支持的文件格式 |
+| `OCR_REQUIRED` | 422 | 含扫描页，`pages` 为 1-indexed |
+| `TOO_MANY_PAGES` | 422 | 超过页数限制 |
+| `ENCRYPTED_DOCUMENT` | 422 | 加密文档 |
+| `MALFORMED_DOCUMENT` | 422 | 结构损坏 |
+| `RESOURCE_LIMIT` | 422 | 解析资源超限 |
+| `EMPTY_DOCUMENT` | 422 | 没有可入库文本 |
+| `EMBEDDING_FAILED` | 502 | 嵌入服务失败 |
+| `CHAT_MODEL_FAILED` | 502 | 对话模型失败 |
+
+错误响应：
+
+```json
+{
+  "error": "PDF contains scanned or image-only pages that need OCR: 2, 3",
+  "code": "OCR_REQUIRED",
+  "pages": [2, 3]
+}
+```
+
+未知的 `/api/*` 路径返回 JSON 404，不会落到前端 `index.html`。

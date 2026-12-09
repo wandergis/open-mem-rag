@@ -1,0 +1,173 @@
+# 配置
+
+配置分为三类：
+
+1. 服务端环境变量：模型、存储、限制、静态服务。
+2. 模块调用参数：`createRagModule()` 的 `dbPath`、`embedder`、`chatModel`、`mem0` 等。
+3. 浏览器本地偏好：`userId`、记忆开关、Top K、主题，保存在 `localStorage`。
+
+## 环境变量
+
+复制 `.env.example` 为 `.env`。示例服务启动时会尝试读取它。
+
+### 服务
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `PORT` | `3000` | HTTP 端口 |
+| `DB_PATH` | `./data/knowledge.db` | 知识库 SQLite 文件 |
+| `APP_VERSION` | `0.4.0` | `/api/config` 里展示的版本 |
+| `LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error` |
+| `ON_SCANNED_PAGES` | `reject` | `reject` 或 `skip` |
+
+### 向量
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama 地址 |
+| `EMBED_MODEL` | `bge-m3` | 嵌入模型 |
+| `EMBED_DIM` | `1024` | 向量维度，必须与模型一致 |
+
+当前示例服务固定使用 `OllamaEmbedder`。需要其他 embedding 服务时，在模块调用层注入自定义 `Embedder`。
+
+### 对话
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `CHAT_PROVIDER` | `ollama` | `ollama` / `openai` / `magpie` |
+| `CHAT_MODEL` | `qwen2.5:7b` | `CHAT_PROVIDER=ollama` 时使用 |
+| `NUM_CTX` | `8192` | Ollama 上下文长度 |
+| `TEMPERATURE` | `0.2` | 采样温度 |
+| `MAX_OUTPUT_TOKENS` | `1024` | Ollama 输出上限 |
+| `CHAT_TIMEOUT_MS` | `240000` | OpenAI 兼容流总超时 |
+| `OPENAI_BASE_URL` | `http://127.0.0.1:3425` | OpenAI 兼容网关 |
+| `OPENAI_API_KEY` | 空 | 网关密钥 |
+| `OPENAI_MODEL` | `qwen-token-plan/glm-5.3` | 网关模型名 |
+
+`CHAT_PROVIDER=openai` 或 `magpie` 时，`OPENAI_*` 生效。`OPENAI_API_KEY` 可以复用 `MAGPIE_API_KEY` 或 `ANTHROPIC_AUTH_TOKEN`。
+
+### 记忆
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `MEMORY_ENABLED` | `true` | 是否在对话中启用记忆 |
+| `MEMORY_BACKEND` | `mem0` | `mem0` 或 `lightweight` |
+| `MEM0_DB_PATH` | `${DB_PATH}.mem0.db` | mem0 独立 SQLite |
+| `MEM0_EMBED_BASE_URL` | `OLLAMA_BASE_URL` | mem0 embedding 网关 |
+| `MEM0_EMBED_API_KEY` | `ollama` | mem0 embedding 密钥 |
+| `MEM0_LLM_BASE_URL` | 对话网关或 Ollama | mem0 LLM 网关 |
+| `MEM0_LLM_API_KEY` | 对话网关密钥 | mem0 LLM 密钥 |
+| `MEM0_INFER` | `true` | 让 mem0 用 LLM 抽取/合并记忆 |
+| `MEM0_HISTORY` | `true` | 保存 mem0 历史 |
+| `MEM0_THRESHOLD` | `0.1` | mem0 检索阈值 |
+| `AUTO_REMEMBER` | `true` | 偏好句自动写入记忆 |
+
+`MEM0_TELEMETRY` 由模块强制设为 `false`。
+
+### 入库与切片
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `MAX_UPLOAD_MB` | `50` | 单文件上限 |
+| `MAX_PDF_PAGES` | `300` | PDF 页数上限 |
+| `TOP_K` | `6` | 默认召回片段数 |
+| `MAX_DISTANCE` | `0.8` | cosine 距离上限 |
+| `CHUNK_MAX_CHARS` | `500` | 普通切片长度 |
+| `CHUNK_OVERLAP_CHARS` | `80` | 切片重叠 |
+| `CHUNK_MAX_TABLE_CHARS` | `1200` | 表格保护上限 |
+
+## 配置示例
+
+### 全部本地 Ollama
+
+```bash
+CHAT_PROVIDER=ollama
+CHAT_MODEL=qwen2.5:7b
+NUM_CTX=8192
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+EMBED_MODEL=bge-m3
+EMBED_DIM=1024
+MEMORY_BACKEND=mem0
+MEM0_INFER=true
+```
+
+### Magpie 对话 + 本地 bge-m3
+
+```bash
+CHAT_PROVIDER=openai
+OPENAI_BASE_URL=http://127.0.0.1:3425
+OPENAI_API_KEY=...
+OPENAI_MODEL=qwen-token-plan/glm-5.3
+
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+EMBED_MODEL=bge-m3
+EMBED_DIM=1024
+
+MEMORY_BACKEND=mem0
+MEM0_EMBED_BASE_URL=http://127.0.0.1:11434
+MEM0_EMBED_API_KEY=ollama
+MEM0_LLM_BASE_URL=http://127.0.0.1:3425
+MEM0_LLM_API_KEY=...
+MEM0_INFER=true
+```
+
+### 完全离线测试
+
+`npm test` 使用 `HashEmbedder` 和 `MockChatModel`，不会访问 Ollama 或 Magpie。
+
+需要在运行时完全避开 mem0：
+
+```ts
+const rag = createRagModule({
+  dbPath: ":memory:",
+  embedder: new HashEmbedder(1024),
+  chatModel: new MockChatModel(),
+  memoryBackend: "lightweight",
+  pdfInspector: null
+});
+```
+
+## 模块参数
+
+```ts
+createRagModule({
+  dbPath: "./data/tenant_a.db",
+  embedder,             // 必填
+  chatModel,            // 必填
+  pdfInspector: null,   // null 禁用；undefined 自动加载
+  onScannedPages: "reject",
+  memoryBackend: "mem0",
+  mem0: { /* 见 src/core/types.ts */ },
+  memoryStore,          // 注入自定义 MemoryBackend
+  chunking: { maxChars: 500, overlapChars: 80, maxTableChars: 1200 },
+  retrieval: { topK: 6, maxDistance: 0.8 },
+  chat: {
+    maxHistoryMessages: 12,
+    maxHistoryChars: 6000,
+    maxContextChars: 12000,
+    maxSources: 6,
+    maxMemories: 5,
+    temperature: 0.2,
+    maxTokens: 1024,
+    strictGrounding: true
+  },
+  maxUploadBytes: 50 * 1024 * 1024,
+  maxPdfPages: 300
+});
+```
+
+## 公开配置接口
+
+`GET /api/config` 返回不含密钥的当前配置，供 Web 设置页展示：
+
+```json
+{
+  "chat": { "provider": "openai", "model": "qwen-token-plan/glm-5.3" },
+  "embedding": { "provider": "ollama", "model": "bge-m3", "dimensions": 1024 },
+  "memory": { "backend": "mem0", "enabled": true, "infer": true },
+  "pdf": { "inspector": false, "onScannedPages": "reject" },
+  "limits": { "maxUploadBytes": 52428800, "maxPdfPages": 300 }
+}
+```
+
+修改环境变量后需要重启服务。
