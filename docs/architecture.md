@@ -10,25 +10,33 @@ flowchart TB
     A[Buffer + filename] --> B{格式}
     B -->|PDF| C[pdf-inspector 页级分类]
     B -->|其他| D[anydoc]
-    C --> E[normalizeMarkdown]
+    C -->|文本页| E[normalizeMarkdown]
+    C -->|扫描页| O[OcrProvider 按页路由]
+    A -. OCR_ALL_PAGES .-> P[@hyzyla/pdfium WASM 页数] --> O
+    O -->|classic| OC[Classic OCR sidecar]
+    O -->|表格 / 公式 / 复杂版面| OV[PaddleOCR-VL sidecar]
+    OC --> E
+    OV --> E
     D --> E
     E --> F[chunkMarkdown]
     F --> G[Embedder.embedBatch]
     G --> H[(docs / doc_chunks / vec_chunks)]
+    F --> T[(fts_chunks + jieba)]
   end
 
   subgraph Chat[对话]
     Q[query] --> R1[Retriever.search]
     Q --> R2[MemoryBackend.recall]
     R1 --> H
-    R1 --> F[(FTS5 + jieba)]
+    R1 --> T
     R2 --> M[(mem0 或 memories / vec_memories)]
     H --> RRF[RRF 融合]
-    F --> RRF
-    RRF --> P[System Prompt]
-    R2 --> P
-    P --> L[ChatModel.stream]
+    T --> RRF
+    RRF --> PR[System Prompt + 引用校验]
+    R2 --> PR
+    PR --> L[ChatModel.stream]
     L --> S[SSE: sources / token / done / error]
+    S -.偏好写入.-> M
   end
 ```
 
@@ -38,9 +46,11 @@ flowchart TB
 | --- | --- |
 | `core/rag.ts` | 工厂、配置校验、依赖装配、生命周期 |
 | `core/db.ts` | SQLite WAL、`sqlite-vec`、表结构与查询 |
-| `core/ingest.ts` | 格式路由、PDF 扫描页策略、去重、入库 |
+| `core/ingest.ts` | 格式路由、PDF 扫描页策略、全页 OCR 合并、去重、入库 |
 | `core/pdf.ts` | 懒加载 `pdf-inspector`，平台不可用时返回 `null` |
-| `core/ocr.ts` | OCR provider、HTTP sidecar 客户端、classic/VL 路由与回退 |
+| `core/pdfium.ts` | `@hyzyla/pdfium` WASM 页数读取，供 `OCR_ALL_PAGES` 使用 |
+| `core/ocr.ts` | OCR provider、HTTP sidecar 客户端、classic/VL 路由、并发队列与回退 |
+| `core/errors.ts` | `RagError` 错误码与默认消息 |
 | `core/normalize.ts` | 去除 `<u>`、合并拆分标题、清理空白 |
 | `core/chunker.ts` | 标题面包屑、表格保护、递归切分、重叠 |
 | `core/retriever.ts` | query embedding + vector KNN + FTS + RRF |
@@ -63,17 +73,20 @@ Buffer
        │    ├─ 无扫描页 → extractPagesMarkdown → normalize → chunk
        │    └─ 有扫描页
        │         ├─ onScannedPages = "reject" → OcrRequiredError(pages)
-       │         └─ onScannedPages = "skip"   → 文本页 + warnings
+       │         ├─ onScannedPages = "skip"   → 文本页 + warnings
+       │         └─ onScannedPages = "ocr"    → OcrProvider → 按页合并 Markdown
        └─ pdf-inspector 不可用
-            └─ anydoc PDF 兜底；needsOcr 映射为 OcrRequiredError
+            ├─ onScannedPages="ocr" 且 OCR_ALL_PAGES=true
+            │    → PDFium WASM 页数 → OCR provider 处理全页
+            └─ 其他情况 → anydoc PDF 兜底；needsOcr 映射为 OcrRequiredError
 ```
 
 注意：
 
 - `classify().pagesNeedingOcr` 是 0-indexed；对外统一成 1-indexed。
 - `extractPagesMarkdownAsync` 在 libuv 线程池执行，不使用同步版本。
-- 只调用 native 分类/提取，不调用 `processPdfWithOcr`，避免引入 PDFium、ONNX 或 OCR 模型。
-- `@firecrawl/pdf-inspector` 当前没有 macOS x64 预编译包，Intel Mac 会回退到 anydoc。
+- 只调用 pdf-inspector 的原生分类/提取，不调用 `processPdfWithOcr`。全页 OCR 路径只用 `@hyzyla/pdfium` WASM 读页数，不引入 native PDFium、ONNX 或 OCR 模型。
+- `@firecrawl/pdf-inspector` 当前没有 macOS x64 预编译包，Intel Mac 会回退到 anydoc，扫描件可改走 `OCR_ALL_PAGES`。
 
 ## OCR 路由
 
@@ -316,7 +329,8 @@ System prompt 要求：
 - `close()` 关闭模块自己的 SQLite；mem0 没有公开 `close()`。
 - 不在模块内读取 `process.env` 或租户 header；配置由调用方传入。
 - 对话请求支持 `AbortSignal`，HTTP 层在客户端断开时取消上游流。
-- OCR 队列不做；扫描页由集成方路由到自己的 OCR 服务。
+- OCR 模型不进核心进程：`HttpOcrProvider` 用 `p-queue` 限制出站并发和等待队列，sidecar 内再用 `asyncio.Semaphore` 限制推理并发。
+- `OCR_ALL_PAGES` 用 PDFium WASM 读取页数，再把整本 PDF 交给 OCR provider；文本 PDF 默认仍走原生解析。
 
 ## 关键取舍
 
@@ -325,5 +339,5 @@ System prompt 要求：
 | SQLite 而非 Postgres | 单机私有化、零外部依赖、数据文件可直接备份 |
 | `sqlite-vec` 而非内存索引 | 与原文、消息、记忆共享一个事务边界 |
 | mem0 OSS 默认 | 提供抽取、更新和删除语义；lightweight 供离线测试 |
-| 不做 OCR | 中文扫描件 OCR 需要 GPU 和独立模型，先明确返回 `OCR_REQUIRED` |
+| OCR 走可选 sidecar | 中文扫描件 OCR 需要独立模型和较高资源；核心进程保持轻量，按需部署 classic 或 PaddleOCR-VL |
 | Hono 作为示例 | 核心不依赖 HTTP 框架，方便嵌入 Fastify、Express 或 serverless |

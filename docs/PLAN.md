@@ -1,5 +1,7 @@
 # open-mem-rag 轻量文本 RAG 模块实施计划
 
+> 状态：主体已实现。本文保留最初的实施计划和验收项；当前行为、目录和已知限制以 [README](../README.md) 与 [architecture.md](architecture.md) 为准。
+
 ## 1. 目标
 
 构建一个可嵌入 Node.js 服务的单实例 RAG 模块，面向中文文本类文档：
@@ -14,10 +16,10 @@
 
 ## 2. 明确不做
 
-- 核心进程不加载 PaddleOCR-VL、llama-server、PDFium、Poppler、MuPDF、Ghostscript。
+- 核心进程不加载 PaddleOCR-VL、llama-server、native PDFium、Poppler、MuPDF、Ghostscript；`OCR_ALL_PAGES` 只用 PDFium WASM 读取页数。
 - OCR 通过 sidecar 提供；没有 provider 时只负责识别并返回扫描页页码。
 - 不实现多租户连接池、LRU、`tenant_{id}.db`、`x-tenant-id` 中间件。
-- 不做 Web 管理后台、计费、RBAC、审计。
+- 不做多租户管理后台、计费、RBAC、审计；仓库内的 Web 工作台是单实例示例。
 - 不保证多副本部署；SQLite 单实例是当前边界。
 
 ## 3. 技术栈
@@ -55,7 +57,10 @@ open-mem-rag/
 │   ├── architecture.md
 │   ├── configuration.md
 │   ├── api.md
-│   └── development.md
+│   ├── development.md
+│   ├── evaluation.md
+│   ├── ROADMAP.md
+│   └── ocr-acceptance.md
 ├── src/
 │   ├── index.ts                 # 公共导出
 │   ├── server.ts                # 示例 HTTP 服务入口
@@ -68,7 +73,8 @@ open-mem-rag/
 │   │   ├── embedder.ts          # Embedder 接口 + HashEmbedder
 │   │   ├── chat-model.ts        # ChatModel 接口 + MockChatModel
 │   │   ├── pdf.ts               # pdf-inspector 适配 + 能力检测
-│   │   ├── ocr.ts               # OCR provider、HTTP sidecar、classic/VL 路由
+│   │   ├── pdfium.ts            # PDFium WASM 页数读取（OCR_ALL_PAGES）
+│   │   ├── ocr.ts               # OCR provider、HTTP sidecar、classic/VL 路由与队列
 │   │   ├── ingest.ts            # 格式路由、PDF 分类、入库
 │   │   ├── retriever.ts         # 向量 + FTS5 + RRF 混合检索
 │   │   ├── tokenizer.ts         # jieba-wasm 中文分词
@@ -84,6 +90,10 @@ open-mem-rag/
 │   ├── src/
 │   ├── index.html
 │   └── vite.config.ts
+├── sidecars/
+│   ├── classic-ocr/             # PaddleOCR PP-StructureV3
+│   └── paddleocr-vl/            # PaddleOCR-VL + llama-server
+├── eval/                        # 中文检索评估集与运行器
 └── test/
     ├── fixtures/
     └── *.test.ts
@@ -132,20 +142,23 @@ Buffer
   ├─ anydoc.formatFromBytes / formatFromExtension
   ├─ 非 PDF → anydoc.toMarkdownBytes → chunk
   └─ PDF
+       ├─ OCR_ALL_PAGES=true 且 onScannedPages="ocr"
+       │    └─ PDFium WASM 页数 → OcrProvider 全页 OCR → normalize → chunk
        ├─ pdf-inspector.classifyPdfAsync
        │    ├─ 无扫描页 → extractPagesMarkdownAsync → normalize → chunk
        │    └─ 有扫描页
        │         ├─ onScannedPages = "reject" → OcrRequiredError(pages)
-       │         └─ onScannedPages = "skip"   → 提取文本页 + warnings
+       │         ├─ onScannedPages = "skip"   → 提取文本页 + warnings
+       │         └─ onScannedPages = "ocr"    → OcrProvider 按页替换 → normalize → chunk
        └─ pdf-inspector 不可用（如 macOS x64）
-            └─ anydoc.toMarkdownBytes 兜底；needsOcr 映射为 OcrRequiredError
+            └─ anydoc.toMarkdownBytes 兜底；需要 OCR 时用 OCR_ALL_PAGES
 ```
 
 注意：
 
 - `classifyPdf().pagesNeedingOcr` 是 0-indexed；`extractPagesMarkdown().pagesNeedingOcr` 是 1-indexed；模块对外统一 1-indexed。
 - `extractPagesMarkdownAsync` 走 libuv 线程池，不使用同步版本。
-- 只调用 native 分类/提取，不调用 `processPdfWithOcr`，避免引入 PDFium/ONNX/OCR 模型。
+- 只调用 pdf-inspector 的 native 分类/提取，不调用 `processPdfWithOcr`；全页 OCR 只用 PDFium WASM 读页数，不加载 native PDFium 或 OCR 模型。
 - `@firecrawl/pdf-inspector` 当前预编译包覆盖 Linux x64/arm64（glibc/musl）、macOS arm64、Windows x64；macOS x64 需要 Docker/Linux 或源码构建。
 
 ## 7. 数据模型
@@ -297,20 +310,20 @@ CREATE VIRTUAL TABLE vec_memories USING vec0(
 
 - `web/` React + Vite 前端，由 Hono 静态托管。
 - 对话页：SSE 流、引用编号、资料/记忆侧栏、停止与重试。
-- 资料库：拖拽上传、任务进度、文档列表、删除确认。
+- 资料库：拖拽上传、任务进度、文档列表、乐观删除与撤销。
 - 记忆页：按 `userId` 查看、新增、删除 mem0 记忆。
-- 设置页：服务端只读配置、用户 ID、记忆开关、Top K、亮色/暗色主题。
-- 移动端底部导航与可开合引用面板。
+- 设置页：服务端只读配置、用户 ID、记忆开关、Top K、纸白/墨黑/青瓷/炭火主题。
+- 移动端底部导航与可开合引用面板；`⌘K` 命令面板。
 
 验收：
 
 - 桌面和 375px 宽度都能完成上传、问答、查看引用、管理记忆。
 - 关闭记忆后对话不再召回 mem0；重新开启后恢复。
-- 暗色主题下文字对比度与布局正常。
+- 四套主题下文字对比度与布局正常。
 
 ## 12. 已知限制
 
-- 扫描件不做 OCR；需要集成方提供 `OcrProvider` 或在网关层路由到 OCR 服务。
+- 扫描件 OCR 需要单独部署 classic 或 PaddleOCR-VL sidecar；未部署时返回 `OCR_REQUIRED`。
 - `pdf-inspector` 的 Markdown 可能带 `<u>` 标签或拆分标题，normalizer 只覆盖常见情况；需要用真实文档回归。
 - macOS x64 无法直接加载 `pdf-inspector` 预编译包；本地用 anydoc 兜底，Linux CI 测 pdf-inspector。
 - SQLite 单实例；多副本、跨节点共享需要集成方自行分片或替换存储。

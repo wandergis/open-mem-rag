@@ -39,7 +39,7 @@ npm run build
 | `test/ingest.test.ts` | 文本 PDF、CSV、去重、扫描页 reject/skip、隔离、删除 |
 | `test/chat.test.ts` | 事件顺序、历史、记忆开关、自动记忆、引用校验、错误 |
 | `test/hybrid.test.ts` | 混合检索、FTS 元数据、关闭混合、老库回填 |
-| `test/ocr.test.ts` | OCR 路由、classic/VL 回退、HTTP provider、入库合并 |
+| `test/ocr.test.ts` | OCR 路由、classic/VL 回退、HTTP provider 并发、全页 OCR、入库合并 |
 | `test/api.test.ts` | 上传任务、SSE、413、配置与记忆接口 |
 | `test/ollama.test.ts` | `/api/embed` 批处理、`/api/chat` NDJSON |
 | `test/openai.test.ts` | SSE content 解析、reasoning 忽略、参数 |

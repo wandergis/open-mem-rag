@@ -161,6 +161,7 @@ createRagModule({
   chatModel,            // 必填
   pdfInspector: null,   // null 禁用；undefined 自动加载
   onScannedPages: "reject",
+  ocrAllPages: false,   // true 时跳过 pdf-inspector，整本 PDF 走 OCR
   ocr: {
     provider: "auto",
     classicUrl: "http://127.0.0.1:8081/ocr",
@@ -197,12 +198,19 @@ createRagModule({
 
 ```json
 {
+  "app": { "name": "open-mem-rag", "version": "0.9.0" },
   "chat": { "provider": "openai", "model": "qwen-token-plan/glm-5.3" },
   "embedding": { "provider": "ollama", "model": "bge-m3", "dimensions": 1024 },
   "memory": { "backend": "mem0", "enabled": true, "infer": true },
-  "pdf": { "inspector": false, "onScannedPages": "reject" },
+  "pdf": {
+    "inspector": false,
+    "onScannedPages": "reject",
+    "ocr": "none",
+    "ocrAllPages": false
+  },
   "limits": { "maxUploadBytes": 52428800, "maxPdfPages": 300 },
-  "retrieval": { "topK": 6, "maxDistance": 0.8, "hybrid": true }
+  "retrieval": { "topK": 6, "maxDistance": 0.8, "hybrid": true },
+  "chunking": { "maxChars": 500, "overlapChars": 80, "maxTableChars": 1200 }
 }
 ```
 

@@ -16,8 +16,8 @@
 ## 已完成
 
 - [x] 检索评估集：7 份中文资料、28 个切片、47 条查询，覆盖 semantic / exact / table / multi-hop。见 [evaluation.md](evaluation.md)。
-- [x] OCR provider 与路由层：`OcrProvider`、`HttpOcrProvider`、`RoutingOcrProvider`、classic/VL 回退、mock 测试。模型 sidecar 尚未接入。
-- [x] classic OCR sidecar 骨架：PaddleOCR PP-StructureV3、pypdfium2 渲染、HTML 表格转 Markdown、Node 与 sidecar 双层并发队列。真实模型验收待做。
+- [x] OCR provider 与路由层：`OcrProvider`、`HttpOcrProvider`、`RoutingOcrProvider`、classic/VL 回退、mock 测试；classic 与 VL sidecar 均已接入。
+- [x] classic OCR sidecar：PaddleOCR PP-StructureV3、pypdfium2 渲染、HTML 表格转 Markdown、Node 与 sidecar 双层并发队列。
 - [x] classic OCR 真机验收（部分）：2 vCPU/7.8 GB 环境可跑通扫描页和表格页，热请求 44 到 54 秒/页，内存约 3.3 GB；公式识别超过 12 分钟未完成，默认关闭。详见 [ocr-acceptance.md](ocr-acceptance.md)。
 - [x] `ocrAllPages` + PDFium WASM：纯扫描件不依赖 pdf-inspector，通过 PDFium WASM 取页数并全页 OCR；Intel Mac 本地端到端已跑通。
 - [x] PaddleOCR-VL sidecar 骨架：PaddleOCRVL 管线、pypdfium2 渲染、llama-server 远程 VLM、同一 `/ocr` contract。真实模型验收待做。

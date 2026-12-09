@@ -5,7 +5,7 @@
 文本 PDF、Office、EPUB、CSV 会转成 Markdown，切片后写入 SQLite + `sqlite-vec`。问答先并行召回资料和 mem0 记忆，再交给本地 Ollama 或 OpenAI 兼容网关生成带引用的流式回答。
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-2f6f4e)](LICENSE)
-![Node](https://img.shields.io/badge/node-%3E%3D20-1f1d1a)
+![Node](https://img.shields.io/badge/node-%3E%3D22-1f1d1a)
 ![UI](https://img.shields.io/badge/UI-React%2019%20%2B%20Vite-b8332b)
 
 <img src="docs/assets/ui-chat-light.png" alt="Open Mem RAG 对话工作台" width="100%" />
@@ -24,7 +24,8 @@
 - 非 PDF：`@firecrawl/anydoc` 转 GitHub Flavored Markdown。
 - PDF：`@firecrawl/pdf-inspector` 页级分类、表格/分栏 Markdown、扫描页检测。
 - 中文切片：标题面包屑、表格保护、递归切分、80 字重叠、页码标记。
-- OCR 路由：`OcrProvider` 接口，支持 classic OCR 与 PaddleOCR-VL 双后端，按页路由并在失败时回退。
+- OCR 路由：`OcrProvider` 接口，支持 classic OCR 与 PaddleOCR-VL 双后端，按页路由并在失败时回退；`OCR_ALL_PAGES` 可用 PDFium WASM 绕过分类处理纯扫描件。
+- OCR 并发：Node 侧 `p-queue` 与 sidecar 内信号量双层限流，队列上限可配置。
 - 检索：`better-sqlite3` + `sqlite-vec`，默认混合检索：bge-m3 向量 + jieba-wasm FTS5 + RRF 融合。适合语义问题和型号/编号这类精确词。
 - 对话：SSE 流式输出、引用编号、资料片段与召回分数、停止与重试。
 - 记忆：`mem0ai/oss` 默认，支持独立 embedding/LLM 网关、按 `userId` 隔离。
@@ -193,25 +194,33 @@ await rag.close();
 ```mermaid
 flowchart LR
   Upload[上传文件] --> Router{格式路由}
-  Router -->|PDF| Inspector[pdf-inspector]
-  Router -->|其他| AnyDoc[anydoc]
-  Inspector --> Normalize[Markdown 清洗]
+  Router -->|PDF| Inspector[pdf-inspector 页级分类]
+  Router -->|Office / EPUB / CSV| AnyDoc[anydoc 转 Markdown]
+  Inspector -->|文本页| Normalize[Markdown 清洗]
+  Inspector -->|扫描页| OCR[OcrProvider 按页路由]
+  Scanned[纯扫描 PDF] -. OCR_ALL_PAGES .-> PDFium[PDFium WASM 页数] --> OCR
+  OCR -->|简单版面| Classic[Classic OCR sidecar]
+  OCR -->|表格 / 公式 / 复杂版面| VL[PaddleOCR-VL + llama-server]
+  Classic --> Normalize
+  VL --> Normalize
   AnyDoc --> Normalize
   Normalize --> Chunker[中文切片]
   Chunker --> Embed[bge-m3]
   Embed --> DB[(SQLite + sqlite-vec)]
+  Chunker --> FTS[(FTS5 + jieba)]
 
   Query[用户问题] --> Recall[并行召回]
   DB --> Recall
-  FTS[(FTS5 + jieba)] --> Recall
+  FTS --> Recall
   mem0[(mem0 OSS)] --> Recall
   Recall --> RRF[RRF 融合]
-  RRF --> Prompt[System Prompt]
+  RRF --> Prompt[System Prompt + 引用校验]
   Prompt --> LLM[Ollama / OpenAI 兼容]
   LLM --> SSE[SSE 回答 + 引用]
+  SSE -.偏好写入.-> mem0
 ```
 
-更细的模块边界、PDF 路由、数据模型和记忆链路见 [docs/architecture.md](docs/architecture.md)。
+更细的模块边界、PDF 路由、OCR 分流、数据模型和记忆链路见 [docs/architecture.md](docs/architecture.md)。
 
 ## HTTP API
 
@@ -268,7 +277,7 @@ MAGPIE_API_KEY=... npm run smoke:full
 
 ```text
 src/
-  core/        # db、tokenizer、chunker、normalize、ingest、ocr、retriever、memory、mem0、chat
+  core/        # db、tokenizer、chunker、normalize、ingest、pdf、pdfium、ocr、retriever、memory、mem0、chat
   adapters/    # ollama、openai、hono
   server.ts    # 示例 HTTP 服务
 web/           # React + Vite 工作台
@@ -294,7 +303,7 @@ scripts/       # Magpie 冒烟与完整 E2E
 
 ## 限制
 
-- 不做扫描件 OCR；提供 `OcrProvider` 和 classic/VL 路由层，模型 sidecar 需集成方部署。
+- 扫描件 OCR 需要单独部署 sidecar；未部署或 `OCR_PROVIDER=none` 时返回 `OCR_REQUIRED` 和页码。仓库提供 classic、PaddleOCR-VL 和 `OCR_ALL_PAGES` 路径。
 - 不做多租户连接池、认证、计费、审计；这些属于集成方。
 - SQLite 单实例；多副本需要按租户分片或替换共享存储。
 - 示例上传会读入内存，任务状态存在进程内；生产需要持久队列和流式上传。

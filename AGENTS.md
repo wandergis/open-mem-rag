@@ -37,8 +37,9 @@ Run `npm test` before finishing. Run `npm run web:typecheck` after UI changes, a
 ```text
 src/core/rag.ts        factory and dependency wiring
 src/core/db.ts         SQLite, sqlite-vec, schema, queries
-src/core/ingest.ts     format routing, PDF classification, dedupe
+src/core/ingest.ts     format routing, PDF classification, OCR merge, dedupe
 src/core/pdf.ts        lazy pdf-inspector loading
+src/core/pdfium.ts     PDFium WASM page counting for OCR_ALL_PAGES
 src/core/normalize.ts  PDF markdown cleanup
 src/core/chunker.ts    heading breadcrumbs, tables, overlap
 src/core/retriever.ts  query embedding, vector KNN, FTS, RRF
