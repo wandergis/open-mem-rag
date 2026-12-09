@@ -1,0 +1,35 @@
+services:
+  llama-server:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./models:/models:ro
+    command:
+      - "-m"
+      - "/models/PaddleOCR-VL-1.5-Q4_K_M.gguf"
+      - "--mmproj"
+      - "/models/PaddleOCR-VL-1.5-mmproj.gguf"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8080"
+      - "--temp"
+      - "0"
+      - "--parallel"
+      - "1"
+      - "-c"
+      - "16384"
+      - "-ngl"
+      - "99"
+      - "--jinja"
+      - "--chat-template-file"
+      - "/models/chat_template.jinja"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    restart: unless-stopped

@@ -18,7 +18,24 @@ PDF pages
 
 ## llama-server
 
-Start PaddleOCR-VL in llama.cpp with the model and vision projector:
+Put the Q4_K_M weights, mmproj and chat template in `models/`:
+
+```text
+models/
+├── PaddleOCR-VL-1.5-Q4_K_M.gguf
+├── PaddleOCR-VL-1.5-mmproj.gguf
+└── chat_template.jinja
+```
+
+`docker-compose.q4.yml` starts llama-server with Q4_K_M and GPU offload:
+
+```bash
+docker compose -f docker-compose.q4.yml up
+```
+
+Model source and quantization notes are in [models/README.md](models/README.md).
+
+Or run llama-server directly:
 
 ```bash
 llama-server \
@@ -28,7 +45,10 @@ llama-server \
   --port 8080 \
   --temp 0 \
   --parallel 1 \
-  -c 16384
+  -c 16384 \
+  -ngl 99 \
+  --jinja \
+  --chat-template-file /models/chat_template.jinja
 ```
 
 Some llama.cpp builds require `--jinja` and the model's chat template. Use the template shipped with the GGUF. Verify with a simple image before wiring the sidecar.
@@ -76,8 +96,9 @@ Same `/ocr` contract as the classic sidecar.
 ## 状态
 
 - 代码路径已按 PaddleOCR 3.8 的 `PaddleOCRVL` 接口实现。
-- 还没有在真实 PaddleOCR-VL GGUF + llama-server 上跑过验收。
-- 需要先完成 10 到 20 页复杂表格、公式、双栏样张的对比，再决定默认路由阈值。
+- 接口已用 mock llama-server 跑通：单页扫描件 HTTP 200，sidecar 调用 `/v1/chat/completions` 10 次，耗时 18.7 秒。
+- Q4_K_M 的 compose 配置和模型目录已就绪，但当前网络无法拉取模型和 llama.cpp 镜像，真实 Q4 推理待补。
+- 需要先在 GPU 机器上跑 10 到 20 页复杂表格、公式、双栏样张，再决定默认路由阈值。
 - Sidecar 没有认证，部署时限制在内网。
 
 ## 许可证

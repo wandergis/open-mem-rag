@@ -63,7 +63,16 @@ createRagModule({
 
 ## PaddleOCR-VL
 
-`sidecars/paddleocr-vl/` 已实现 `PaddleOCRVL` 管线和 llama-server 远程 VLM 接口，但还没有真实模型和 GPU 验收。复杂表格、公式和双栏质量待补。
+`sidecars/paddleocr-vl/` 已实现 `PaddleOCRVL` 管线和 llama-server 远程 VLM 接口，并新增 `docker-compose.q4.yml` 与 `models/README.md`，按 Q4_K_M + F16 mmproj 配置。
+
+接口实测：
+
+- 使用 mock llama-server 返回固定 Markdown。
+- 单页扫描件 sidecar 直接调用：HTTP 200，18.7 秒，触发 10 次 `/v1/chat/completions`。
+- Node `ocrAllPages` 接 VL sidecar：HTTP 200，3.66 秒，115 个切片，检索命中。
+- 115 个切片是 mock 重复返回相同内容导致，不代表真实模型输出。
+
+真实 Q4_K_M 模型还没有下载和推理。当前网络无法连接 Hugging Face、ModelScope 的部分模型文件和 Docker 镜像仓库，且这台机器没有可用 GPU。Q4 配置和接口层已经就绪，等 GPU 机器和模型文件到位后再做质量验收。
 
 ## 结论
 
