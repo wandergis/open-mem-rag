@@ -17,6 +17,7 @@
 | `PORT` | `3000` | HTTP 端口 |
 | `DB_PATH` | `./data/knowledge.db` | 知识库 SQLite 文件 |
 | `APP_VERSION` | `0.10.0` | `/api/config` 里展示的版本 |
+| `FILES_DIR` | `./data/files` | 原始 PDF 存储目录，供引用查看器使用 |
 | `LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error` |
 | `ON_SCANNED_PAGES` | `reject` | `reject`、`skip` 或 `ocr` |
 | `OCR_ALL_PAGES` | `false` | 全页 OCR，跳过原生 PDF 分类；页数用 PDFium WASM 读取 |

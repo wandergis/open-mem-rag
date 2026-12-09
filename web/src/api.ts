@@ -23,6 +23,7 @@ export interface DocumentInfo {
   status: string;
   chunkCount: number;
   createdAt: string;
+  fileAvailable?: boolean;
 }
 
 export interface Source {

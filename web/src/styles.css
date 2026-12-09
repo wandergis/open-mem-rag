@@ -2091,6 +2091,137 @@ kbd {
   font-size: 9px;
 }
 
+.source-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.source-open:hover {
+  border-color: var(--seal);
+  color: var(--seal);
+}
+
+.source-open:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.pdf-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  background: color-mix(in oklch, var(--ink) 58%, transparent);
+  backdrop-filter: blur(3px);
+}
+
+.pdf-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(1100px, 100%);
+  height: min(88vh, 900px);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  box-shadow: 0 24px 80px color-mix(in oklch, var(--ink) 30%, transparent);
+  --epdf-accent: var(--seal);
+}
+
+.pdf-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.pdf-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+.pdf-modal-title > span:first-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdf-modal-meta {
+  flex: none;
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.pdf-modal-body {
+  flex: 1;
+  min-height: 0;
+  padding: 12px;
+  background: var(--paper);
+}
+
+.pdf-stage {
+  height: 100%;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.pdf-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: 100%;
+  min-height: 180px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.pdf-fallback {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  overflow: auto;
+  padding: 22px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.pdf-fallback strong {
+  color: var(--ink-2);
+}
+
+.pdf-fallback pre {
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+  color: var(--ink-2);
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
 .theme-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2253,6 +2384,24 @@ kbd {
   .app textarea,
   .app select {
     font-size: 16px;
+  }
+
+  .pdf-modal-backdrop {
+    padding: 0;
+  }
+
+  .pdf-modal {
+    width: 100%;
+    height: 100dvh;
+    border: 0;
+  }
+
+  .pdf-modal-body {
+    padding: 0;
+  }
+
+  .pdf-stage {
+    border: 0;
   }
 
   .sidebar {

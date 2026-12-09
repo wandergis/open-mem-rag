@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createHonoApp } from "../src/adapters/hono.js";
 import { silentLogger } from "../src/core/logger.js";
@@ -57,6 +60,43 @@ describe("Hono adapter", () => {
       expect(listed.documents).toHaveLength(1);
     } finally {
       await rag.close();
+    }
+  });
+
+  it("stores and serves the original PDF", async () => {
+    const filesDir = mkdtempSync(join(tmpdir(), "open-mem-rag-files-"));
+    const rag = createTestRag();
+    const app = createHonoApp(rag, { logger: silentLogger, filesDir });
+    const pdf = loadFixture("text-zh.pdf");
+    try {
+      const form = new FormData();
+      form.append(
+        "file",
+        new File([pdf], "text-zh.pdf", { type: "application/pdf" })
+      );
+      const upload = await app.request("/api/documents/ingest", {
+        method: "POST",
+        body: form
+      });
+      const { taskId } = (await upload.json()) as { taskId: string };
+      const task = await waitForTask(app, taskId);
+      const result = task.result as { docId: string };
+
+      const file = await app.request(`/api/documents/${result.docId}/file`);
+      expect(file.status).toBe(200);
+      expect(file.headers.get("content-type")).toContain("application/pdf");
+      expect((await file.arrayBuffer()).byteLength).toBe(pdf.length);
+
+      const listed = (await (await app.request("/api/documents")).json()) as {
+        documents: Array<{ fileAvailable: boolean }>;
+      };
+      expect(listed.documents[0]?.fileAvailable).toBe(true);
+
+      const missing = await app.request("/api/documents/not-a-doc/file");
+      expect(missing.status).toBe(404);
+    } finally {
+      await rag.close();
+      rmSync(filesDir, { recursive: true, force: true });
     }
   });
 

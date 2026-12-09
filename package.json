@@ -62,6 +62,8 @@
     "clean": "rm -rf dist coverage"
   },
   "dependencies": {
+    "@embedpdf/engine": "^3.6.0",
+    "@embedpdf/react": "^3.6.0",
     "@firecrawl/anydoc": "0.2.5",
     "@firecrawl/pdf-inspector": "1.27.2",
     "@hono/node-server": "^1.19.19",

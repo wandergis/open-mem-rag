@@ -30,6 +30,7 @@
 - 检索：`better-sqlite3` + `sqlite-vec`，默认混合检索：bge-m3 向量 + jieba-wasm FTS5 + RRF 融合。适合语义问题和型号/编号这类精确词。
 - 查询改写：`auto` 模式只在有历史且像追问时调用对话模型，改写结果仅用于检索；原始问题保留在会话里，失败时回退原文。
 - 对话：SSE 流式输出、引用编号、资料片段与召回分数、停止与重试。
+- 引用定位：PDF 原始文件按 `FILES_DIR` 保存，引用面板可懒加载 EmbedPDF 查看器，按页码跳转并搜索高亮命中片段。
 - 记忆：`mem0ai/oss` 默认，支持独立 embedding/LLM 网关、按 `userId` 隔离。
 - 适配器：Ollama Embedder、Ollama Chat、OpenAI 兼容 Chat（Magpie、vLLM、LM Studio）。
 - 可选：`memoryBackend: "lightweight"` 使用内置表，便于离线测试。
@@ -242,7 +243,8 @@ flowchart LR
 | `POST` | `/api/documents/ingest` | 上传文件，返回任务 ID |
 | `GET` | `/api/tasks/:id` | 查询入库任务 |
 | `POST` | `/api/chat` | SSE 流式问答 |
-| `GET` | `/api/documents` | 文档列表 |
+| `GET` | `/api/documents` | 文档列表，含 `fileAvailable` |
+| `GET` | `/api/documents/:id/file` | 原始 PDF，供引用查看器使用 |
 | `DELETE` | `/api/documents/:id` | 删除文档与向量 |
 | `GET` | `/api/memories?userId=` | 记忆列表 |
 | `POST` | `/api/memories` | 新增记忆 |
@@ -320,6 +322,7 @@ scripts/       # Magpie 冒烟与完整 E2E
 - 不做多租户连接池、认证、计费、审计；这些属于集成方。
 - SQLite 单实例；多副本需要按租户分片或替换共享存储。
 - 示例上传会读入内存，任务状态存在进程内；生产需要持久队列和流式上传。
+- 示例服务的原文文件端点没有认证；接入产品时需要在外层加鉴权和文档级权限。文件按整文件读入内存，生产建议改为流式或 Range 响应。
 - 当前默认是混合检索；设置 `HYBRID_SEARCH=false` 可退回纯向量召回。
 - mem0 没有公开 `close()`；一个进程内的模块实例数量需要有界。
 
@@ -331,4 +334,4 @@ scripts/       # Magpie 冒烟与完整 E2E
 
 [MIT](LICENSE)
 
-主要依赖许可证：anydoc MIT、pdf-inspector MIT、jieba-wasm MIT、@hyzyla/pdfium MIT（PDFium BSD）、mem0ai Apache-2.0、sqlite-vec MIT OR Apache-2.0、Hono MIT。模型权重按其各自许可证使用。
+主要依赖许可证：anydoc MIT、pdf-inspector MIT、jieba-wasm MIT、@hyzyla/pdfium MIT（PDFium BSD）、mem0ai Apache-2.0、sqlite-vec MIT OR Apache-2.0、Hono MIT、EmbedPDF Apache-2.0（PDFium BSD）。模型权重按其各自许可证使用。

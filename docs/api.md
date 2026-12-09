@@ -117,11 +117,24 @@ GET /api/documents
       "pageCount": null,
       "status": "ready",
       "chunkCount": 4,
-      "createdAt": "2026-12-09T01:18:21.383Z"
+      "createdAt": "2026-12-09T01:18:21.383Z",
+      "fileAvailable": true
     }
   ]
 }
 ```
+
+`fileAvailable` 表示 `FILES_DIR` 中是否存在该文档的原始 PDF。
+
+## 原始 PDF
+
+```http
+GET /api/documents/:id/file
+```
+
+返回 `application/pdf`，用于引用查看器。文件不存在或 `FILES_DIR` 未配置时返回 404。
+
+示例服务不包含认证；生产接入时必须在外层保护这个端点，避免未授权下载原文。
 
 ## 删除文档
 

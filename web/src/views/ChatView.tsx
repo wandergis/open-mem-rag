@@ -5,6 +5,7 @@ import {
   Check,
   Copy,
   CornerDownRight,
+  FileText,
   Loader2,
   Plus,
   PanelRight,
@@ -15,7 +16,8 @@ import {
   Upload,
   X
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   addMemory,
   deleteMemory,
@@ -27,6 +29,8 @@ import {
 } from "../api";
 import { Markdown } from "../components/Markdown";
 import { cleanSnippet, cx, extractCitations, formatDate, makeId, scoreLabel } from "../util";
+
+const PdfCitationViewer = lazy(() => import("../components/PdfCitationViewer"));
 
 interface ChatMessage {
   id: string;
@@ -79,6 +83,7 @@ export function ChatView({
   const [memories, setMemories] = useState<MemoryItem[]>([]);
   const [rewrite, setRewrite] = useState<{ original: string; query: string } | null>(null);
   const [selectedSource, setSelectedSource] = useState<number | null>(null);
+  const [viewerSource, setViewerSource] = useState<Source | null>(null);
   const [inspectorTab, setInspectorTab] = useState<"sources" | "memories">("sources");
   const [draft, setDraft] = useState("");
   const [sessionId, setSessionId] = useState(() => makeId());
@@ -226,6 +231,7 @@ export function ChatView({
     setMemories([]);
     setRewrite(null);
     setSelectedSource(null);
+    setViewerSource(null);
     setError(null);
     setSessionId(makeId());
     setShowInspector(false);
@@ -614,6 +620,14 @@ export function ChatView({
                   <details className="source-full">
                     <summary>查看第 {activeSource.index} 条完整片段</summary>
                     <pre>{activeSource.text}</pre>
+                    <button
+                      type="button"
+                      className="source-open"
+                      onClick={() => setViewerSource(activeSource)}
+                    >
+                      <FileText size={13} />
+                      查看原文并定位
+                    </button>
                     <div className="source-debug">
                       <span>向量排名 {activeSource.retrieval?.vectorRank ?? "—"}</span>
                       <span>关键词排名 {activeSource.retrieval?.ftsRank ?? "—"}</span>
@@ -652,6 +666,28 @@ export function ChatView({
           </div>
         </aside>
       </div>
+
+      {viewerSource ? (
+        <Suspense
+          fallback={createPortal(
+            <div className="pdf-modal-backdrop">
+              <div className="pdf-modal">
+                <div className="pdf-loading">
+                  <Loader2 size={18} className="spin" />
+                  <span>正在加载原文查看器…</span>
+                </div>
+              </div>
+            </div>,
+            document.body
+          )}
+        >
+          <PdfCitationViewer
+            key={`${viewerSource.docId}:${viewerSource.chunkId}`}
+            source={viewerSource}
+            onClose={() => setViewerSource(null)}
+          />
+        </Suspense>
+      ) : null}
     </section>
   );
 }

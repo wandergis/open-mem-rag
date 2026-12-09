@@ -192,7 +192,8 @@ const publicConfig: PublicConfig = {
   chunking
 };
 
-const app = createHonoApp(rag, { maxUploadBytes, config: publicConfig });
+const filesDir = process.env.FILES_DIR ?? "./data/files";
+const app = createHonoApp(rag, { maxUploadBytes, config: publicConfig, filesDir });
 app.all("/api/*", (c) => c.json({ error: "not found" }, 404));
 app.use("/assets/*", serveStatic({ root: "./web/dist" }));
 app.get("*", serveStatic({ path: "./web/dist/index.html" }));

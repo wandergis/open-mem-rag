@@ -1,4 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
@@ -14,6 +17,8 @@ export interface HonoAdapterOptions {
   logger?: Logger;
   maxUploadBytes?: number;
   config?: PublicConfig;
+  /** Directory for original PDFs; null disables file storage and serving. */
+  filesDir?: string | null;
 }
 
 interface TaskRecord {
@@ -57,6 +62,8 @@ export function createHonoApp(
   const logger = options.logger ?? consoleLogger;
   const maxUploadBytes = options.maxUploadBytes ?? 50 * 1024 * 1024;
   const publicConfig = options.config ?? defaultConfig;
+  const filesDir = options.filesDir ?? null;
+  if (filesDir) mkdirSync(filesDir, { recursive: true });
   const tasks = new Map<string, TaskRecord>();
   const startedAt = Date.now();
   const app = new Hono();
@@ -112,7 +119,17 @@ export function createHonoApp(
       const data = Buffer.from(await file.arrayBuffer());
       void rag
         .ingest({ data, filename: file.name, mime: file.type || undefined })
-        .then((result) => {
+        .then(async (result) => {
+          if (filesDir && isPdfUpload(file.name, file.type) && isSafeDocId(result.docId)) {
+            try {
+              await writeFile(join(filesDir, `${result.docId}.pdf`), data);
+            } catch (error) {
+              logger.warn("failed to store original PDF", {
+                docId: result.docId,
+                error: error instanceof Error ? error.message : String(error)
+              });
+            }
+          }
           tasks.set(taskId, {
             id: taskId,
             status: "completed",
@@ -195,7 +212,33 @@ export function createHonoApp(
   });
 
   app.get("/api/documents", async (c) => {
-    return c.json({ documents: await rag.listDocuments() });
+    const documents = await rag.listDocuments();
+    return c.json({
+      documents: documents.map((document) => ({
+        ...document,
+        fileAvailable: Boolean(
+          filesDir && existsSync(join(filesDir, `${document.id}.pdf`))
+        )
+      }))
+    });
+  });
+
+  app.get("/api/documents/:id/file", async (c) => {
+    if (!filesDir) return c.json({ error: "file not found" }, 404);
+    const id = c.req.param("id");
+    if (!isSafeDocId(id)) return c.json({ error: "file not found" }, 404);
+
+    try {
+      const data = await readFile(join(filesDir, `${id}.pdf`));
+      return c.body(new Uint8Array(data), 200, {
+        "content-type": "application/pdf",
+        "content-length": String(data.length),
+        "content-disposition": `inline; filename="${id}.pdf"`,
+        "cache-control": "private, max-age=3600"
+      });
+    } catch {
+      return c.json({ error: "file not found" }, 404);
+    }
   });
 
   app.get("/api/memories", async (c) => {
@@ -291,6 +334,14 @@ function statusFor(code: string): 400 | 404 | 413 | 415 | 422 | 502 | 500 {
     default:
       return 500;
   }
+}
+
+function isPdfUpload(name: string, mime: string): boolean {
+  return mime === "application/pdf" || name.toLowerCase().endsWith(".pdf");
+}
+
+function isSafeDocId(id: string): boolean {
+  return /^[a-f0-9]{64}$/.test(id);
 }
 
 function pruneTasks(tasks: Map<string, TaskRecord>): void {

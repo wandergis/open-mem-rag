@@ -62,7 +62,7 @@ flowchart TB
 | `core/chat.ts` | 双轨召回、Prompt 拼装、SSE 事件、引用校验 |
 | `adapters/ollama.ts` | Ollama embedder 与 `/api/chat` |
 | `adapters/openai.ts` | OpenAI 兼容 `/v1/chat/completions`，接 Magpie/vLLM/LM Studio |
-| `adapters/hono.ts` | 示例 HTTP 路由、任务状态、记忆管理 |
+| `adapters/hono.ts` | 示例 HTTP 路由、任务状态、记忆管理、原始 PDF 存储与下载 |
 
 ## PDF 路由
 
@@ -266,6 +266,27 @@ mem0 使用独立的 `${dbPath}.mem0.db`，包含它自己的向量表和可选�
 - `vec0` 没有外键，删除文档或记忆时手动删除向量行。
 - `better-sqlite3` 的 `transaction()` 是同步回调，嵌入请求在事务外完成。
 - 数据库维度写入 `meta` 表；用不同维度的 embedding 打开旧库会报错。
+
+## 原文存储与引用定位
+
+核心模块只处理文本、切片和向量，不保存原始文件。示例 Hono 层在 PDF 入库成功后，把原始字节写到 `FILES_DIR/<docId>.pdf`，并通过 `GET /api/documents/:id/file` 提供给前端。核心模块仍保持存储无关。
+
+引用查看器的链路：
+
+```text
+引用 [n] → 资料卡“查看原文”
+→ GET /api/documents/:id/file
+→ 懒加载 EmbedPDF（PDFium WASM，Web Worker）
+→ 有页码时跳页；无页码时搜索命中片段并滚动高亮
+```
+
+约定：
+
+- EmbedPDF 只在用户打开原文时动态加载，首屏不包含 PDF 引擎和 WASM。
+- 原文读取失败时保留资料卡里的完整片段，作为降级展示。
+- 示例服务没有认证；文件端点在生产环境必须由集成方加权限控制。
+- 当前文件端点按整文件读入内存，适合 PoC；生产建议改流式响应或 Range 下载。
+- 当前只保存 PDF；Office、EPUB、CSV 继续使用文本片段。
 
 ## 双轨召回
 
