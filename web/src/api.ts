@@ -3,7 +3,7 @@ export interface PublicConfig {
   chat: { provider: string; model: string };
   embedding: { provider: string; model: string; dimensions: number };
   memory: { backend: string; enabled: boolean; infer?: boolean };
-  pdf: { inspector: boolean; onScannedPages: string };
+  pdf: { inspector: boolean; onScannedPages: string; ocr: string };
   limits: { maxUploadBytes: number; maxPdfPages: number };
   retrieval: {
     topK: number;

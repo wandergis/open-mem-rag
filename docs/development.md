@@ -39,6 +39,7 @@ npm run build
 | `test/ingest.test.ts` | 文本 PDF、CSV、去重、扫描页 reject/skip、隔离、删除 |
 | `test/chat.test.ts` | 事件顺序、历史、记忆开关、自动记忆、引用校验、错误 |
 | `test/hybrid.test.ts` | 混合检索、FTS 元数据、关闭混合、老库回填 |
+| `test/ocr.test.ts` | OCR 路由、classic/VL 回退、HTTP provider、入库合并 |
 | `test/api.test.ts` | 上传任务、SSE、413、配置与记忆接口 |
 | `test/ollama.test.ts` | `/api/embed` 批处理、`/api/chat` NDJSON |
 | `test/openai.test.ts` | SSE content 解析、reasoning 忽略、参数 |
@@ -114,6 +115,19 @@ HYBRID_SEARCH=false
 ```
 
 老数据库打开时会自动补齐缺失的 `fts_chunks` 行。新增或删除文档时，`doc_chunks`、`vec_chunks`、`fts_chunks` 在同一个事务里更新。
+
+## OCR provider
+
+OCR sidecar 不在 Node 进程内运行。`RoutingOcrProvider` 按页选择 classic 或 VL，`HttpOcrProvider` 只负责 HTTP 和结果校验。
+
+```bash
+ON_SCANNED_PAGES=ocr
+OCR_PROVIDER=auto
+OCR_CLASSIC_URL=http://127.0.0.1:8081/ocr
+OCR_VL_URL=http://127.0.0.1:8082/ocr
+```
+
+测试不需要模型，`test/ocr.test.ts` 使用 fake provider 和 mock HTTP 服务。
 
 ## Web 界面
 

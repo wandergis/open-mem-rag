@@ -43,7 +43,7 @@ const defaultConfig: PublicConfig = {
   chat: { provider: "unknown", model: "unknown" },
   embedding: { provider: "unknown", model: "unknown", dimensions: 0 },
   memory: { backend: "unknown", enabled: true },
-  pdf: { inspector: false, onScannedPages: "reject" },
+  pdf: { inspector: false, onScannedPages: "reject", ocr: "none" },
   limits: { maxUploadBytes: 50 * 1024 * 1024, maxPdfPages: 300 },
   retrieval: { topK: 6, maxDistance: 0.8, hybrid: true },
   chunking: { maxChars: 500, overlapChars: 80, maxTableChars: 1200 }
@@ -133,7 +133,9 @@ export function createHonoApp(
             error: {
               code: ragError.code,
               message: ragError.message,
-              ...(ragError instanceof OcrRequiredError ? { pages: ragError.pages } : {})
+              ...(ragError instanceof OcrRequiredError
+                ? { pages: ragError.pages }
+                : pagesFromDetails(ragError.details))
             }
           });
           logger.warn("ingest task failed", { taskId, code: ragError.code });
@@ -246,7 +248,14 @@ export function createHonoApp(
       return c.json({ error: error.message, code: error.code, pages: error.pages }, 422);
     }
     if (error instanceof RagError) {
-      return c.json({ error: error.message, code: error.code }, statusFor(error.code));
+      return c.json(
+        {
+          error: error.message,
+          code: error.code,
+          ...pagesFromDetails(error.details)
+        },
+        statusFor(error.code)
+      );
     }
     const message = error instanceof Error ? error.message : String(error);
     logger.error("unhandled http error", { error: message });
@@ -273,6 +282,8 @@ function statusFor(code: string): 400 | 404 | 413 | 415 | 422 | 502 | 500 {
     case "RESOURCE_LIMIT":
     case "EMPTY_DOCUMENT":
       return 422;
+    case "OCR_FAILED":
+      return 502;
     case "EMBEDDING_FAILED":
     case "CHAT_MODEL_FAILED":
       return 502;
@@ -286,4 +297,11 @@ function pruneTasks(tasks: Map<string, TaskRecord>): void {
   for (const [id, task] of tasks) {
     if (new Date(task.updatedAt).getTime() < cutoff) tasks.delete(id);
   }
+}
+
+function pagesFromDetails(details: unknown): { pages?: number[] } {
+  const pages = (details as { pages?: unknown } | undefined)?.pages;
+  return Array.isArray(pages)
+    ? { pages: pages.filter((page): page is number => typeof page === "number") }
+    : {};
 }

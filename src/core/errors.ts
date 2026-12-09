@@ -1,5 +1,6 @@
 export type RagErrorCode =
   | "OCR_REQUIRED"
+  | "OCR_FAILED"
   | "UNSUPPORTED_FORMAT"
   | "ENCRYPTED_DOCUMENT"
   | "MALFORMED_DOCUMENT"

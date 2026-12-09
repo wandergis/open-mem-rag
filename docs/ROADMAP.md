@@ -2,7 +2,7 @@
 
 这份文档记录后续可能做的迭代。原则是**先测量，再优化**，不为“看起来更完整”而堆功能。
 
-当前版本 `0.5.0` 已经具备：
+当前版本 `0.6.0` 已经具备：
 
 - 文本 PDF、Office、EPUB、CSV 入库
 - bge-m3 向量 + jieba FTS5 混合检索 + RRF
@@ -15,11 +15,14 @@
 ## 已完成
 
 - [x] 检索评估集：7 份中文资料、28 个切片、47 条查询，覆盖 semantic / exact / table / multi-hop。见 [evaluation.md](evaluation.md)。
+- [x] OCR provider 与路由层：`OcrProvider`、`HttpOcrProvider`、`RoutingOcrProvider`、classic/VL 回退、mock 测试。模型 sidecar 尚未接入。
 
 ## P0：下一轮优先
 
 | 项目 | 为什么 | 验收 |
 | --- | --- | --- |
+| Classic OCR sidecar | 给简单扫描件提供低成本路径 | PP-OCR/PP-Structure 输出 Markdown，CPU 可跑，表格结构可验 |
+| PaddleOCR-VL sidecar spike | 复杂表格和公式需要更强解析 | 10 到 20 页样张，表格单元格、公式 LaTeX、页面覆盖率和显存达标 |
 | Reranker | RRF 只解决召回融合，不能判断最终相关性 | 候选 20 条重排到 6 条，recall@6 与 nDCG@10 提升，超时自动降级 |
 | 查询改写 | 多轮追问里的“那退款呢”缺少上下文 | 用最近对话改写 query，保留原问题，失败时回退原文 |
 | FTS 调优 | 中文 2 字词、型号、专有名词仍可能召回不稳 | jieba 自定义词典、短语查询、字段权重、FTS highlight |
@@ -69,7 +72,7 @@ RRF 之后重排，失败时保留原顺序。
 
 | 项目 | 说明 |
 | --- | --- |
-| OCR Provider | 保留 `OCR_REQUIRED` 语义，新增可注入的扫描页处理接口；候选为 PaddleOCR-VL sidecar，不在核心进程内加载模型 |
+| OCR 质量控制 | classic/VL 的 CER、表格完整率、公式匹配、路由升级率和页面级缓存 |
 | 认证与租户 | API key/JWT、租户注册、配额、按租户 `dbPath`、文档级 ACL |
 | 持久任务队列 | 入库和记忆写入可恢复，支持取消、重试、进度和失败原因 |
 | 流式上传 | 不把整个文件读进内存；限制大小、页数、MIME 和压缩炸弹 |

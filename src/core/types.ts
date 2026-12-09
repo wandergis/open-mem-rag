@@ -200,6 +200,50 @@ export interface PdfInspector {
   extractPagesMarkdown(buffer: Buffer): Promise<PdfExtraction>;
 }
 
+export type OcrRoute = "classic" | "vl";
+
+export interface OcrPageSignal {
+  pageNo: number;
+  needsOcr: boolean;
+  hasTable?: boolean;
+  isComplex?: boolean;
+  hasFormula?: boolean;
+  textQuality?: "good" | "low";
+}
+
+export interface OcrPageResult {
+  pageNo: number;
+  markdown: string;
+  provider: OcrRoute;
+  confidence?: number;
+  warnings?: string[];
+}
+
+export interface OcrRequest {
+  pdf: Buffer;
+  pages: number[];
+  signals?: OcrPageSignal[];
+}
+
+export interface OcrProvider {
+  ocrPages(request: OcrRequest): Promise<OcrPageResult[]>;
+}
+
+export type OcrRouter = (signal: OcrPageSignal) => OcrRoute;
+
+export interface OcrConfig {
+  /** auto routes per page; classic/vl force one backend. */
+  provider?: "auto" | "classic" | "vl" | "none";
+  classicUrl?: string;
+  vlUrl?: string;
+  timeoutMs?: number;
+  maxPagesPerRequest?: number;
+  fallbackToVl?: boolean;
+  /** Send pages with tables/complex layout to OCR even when a text layer exists. */
+  routeComplexPages?: boolean;
+  headers?: Record<string, string>;
+}
+
 export interface RagModuleOptions {
   /** SQLite database file. Use `:memory:` for tests. */
   dbPath: string;
@@ -210,7 +254,9 @@ export interface RagModuleOptions {
    * `null` disables it and falls back to anydoc for PDFs.
    */
   pdfInspector?: PdfInspector | null;
-  onScannedPages?: "reject" | "skip";
+  onScannedPages?: "reject" | "skip" | "ocr";
+  ocrProvider?: OcrProvider;
+  ocr?: OcrConfig;
   /** Jieba tokenizer for FTS5; defaults to the built-in tokenizer. */
   tokenizer?: ChineseTokenizer;
   memory?: boolean;
@@ -246,7 +292,7 @@ export interface PublicConfig {
   chat: { provider: string; model: string };
   embedding: { provider: string; model: string; dimensions: number };
   memory: { backend: string; enabled: boolean; infer?: boolean };
-  pdf: { inspector: boolean; onScannedPages: string };
+  pdf: { inspector: boolean; onScannedPages: string; ocr: string };
   limits: { maxUploadBytes: number; maxPdfPages: number };
   retrieval: {
     topK: number;

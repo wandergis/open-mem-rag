@@ -40,6 +40,7 @@ flowchart TB
 | `core/db.ts` | SQLite WAL、`sqlite-vec`、表结构与查询 |
 | `core/ingest.ts` | 格式路由、PDF 扫描页策略、去重、入库 |
 | `core/pdf.ts` | 懒加载 `pdf-inspector`，平台不可用时返回 `null` |
+| `core/ocr.ts` | OCR provider、HTTP sidecar 客户端、classic/VL 路由与回退 |
 | `core/normalize.ts` | 去除 `<u>`、合并拆分标题、清理空白 |
 | `core/chunker.ts` | 标题面包屑、表格保护、递归切分、重叠 |
 | `core/retriever.ts` | query embedding + vector KNN + FTS + RRF |
@@ -73,6 +74,75 @@ Buffer
 - `extractPagesMarkdownAsync` 在 libuv 线程池执行，不使用同步版本。
 - 只调用 native 分类/提取，不调用 `processPdfWithOcr`，避免引入 PDFium、ONNX 或 OCR 模型。
 - `@firecrawl/pdf-inspector` 当前没有 macOS x64 预编译包，Intel Mac 会回退到 anydoc。
+
+## OCR 路由
+
+OCR 是可选层，核心进程不加载 OCR 模型。
+
+```text
+原生文本质量好
+  → pdf-inspector / anydoc
+
+扫描页，版面简单
+  → classic OCR
+
+扫描页，含表格、公式、双栏
+  → PaddleOCR-VL
+
+classic 失败或置信度低
+  → VL 回退（可配置）
+
+没有 OCR provider
+  → OCR_REQUIRED
+```
+
+`OcrProvider` 接收 PDF 和页码，返回页级 Markdown：
+
+```ts
+interface OcrProvider {
+  ocrPages(request: {
+    pdf: Buffer;
+    pages: number[];
+    signals?: OcrPageSignal[];
+  }): Promise<OcrPageResult[]>;
+}
+```
+
+`RoutingOcrProvider` 默认规则：
+
+- `hasTable`、`hasFormula`、`isComplex` 为真时走 VL。
+- 其他扫描页走 classic。
+- classic 失败且配置了 `fallbackToVl` 时用 VL 重试。
+- 缺少某一页结果时抛出 `OCR_FAILED`，不静默丢页。
+
+`HttpOcrProvider` 约定 sidecar：
+
+```http
+POST /ocr
+Content-Type: application/json
+
+{
+  "pdf": "<base64>",
+  "pages": [2, 3],
+  "mode": "classic",
+  "signals": [{ "pageNo": 2, "needsOcr": true }]
+}
+```
+
+```json
+{
+  "pages": [
+    {
+      "pageNo": 2,
+      "markdown": "# 扫描页内容",
+      "provider": "classic",
+      "confidence": 0.92
+    }
+  ]
+}
+```
+
+`routeComplexPages=true` 时，即使页面有文本层，只要含表格也会送 OCR。默认关闭，避免普通文本 PDF 被额外 OCR。
 
 ## 切片
 

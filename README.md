@@ -13,7 +13,7 @@
 ## 为什么做这个
 
 - **本地优先**：文档、向量、会话和记忆都在本机 SQLite 与 Ollama 中，适合私有部署。
-- **为文本 PDF 设计**：用 `pdf-inspector` 做页级分类和 Markdown 提取，扫描页会明确返回 `OCR_REQUIRED` 和页码。
+- **PDF 分层处理**：`pdf-inspector` 先做页级分类和 Markdown 提取；扫描页和复杂版面可路由到 classic OCR 或 PaddleOCR-VL，未配置 OCR 时明确返回 `OCR_REQUIRED` 和页码。
 - **双轨召回**：资料检索和长期记忆并行执行，引用与记忆分开展示，避免把偏好当成事实。
 - **混合检索**：bge-m3 语义召回负责同义表达，jieba FTS5 负责型号、编号和专有词，RRF 融合两路结果。
 - **可嵌入模块**：核心是 `createRagModule()`，Hono 只是示例适配器；认证、租户、配额由集成方负责。
@@ -24,6 +24,7 @@
 - 非 PDF：`@firecrawl/anydoc` 转 GitHub Flavored Markdown。
 - PDF：`@firecrawl/pdf-inspector` 页级分类、表格/分栏 Markdown、扫描页检测。
 - 中文切片：标题面包屑、表格保护、递归切分、80 字重叠、页码标记。
+- OCR 路由：`OcrProvider` 接口，支持 classic OCR 与 PaddleOCR-VL 双后端，按页路由并在失败时回退。
 - 检索：`better-sqlite3` + `sqlite-vec`，默认混合检索：bge-m3 向量 + jieba-wasm FTS5 + RRF 融合。适合语义问题和型号/编号这类精确词。
 - 对话：SSE 流式输出、引用编号、资料片段与召回分数、停止与重试。
 - 记忆：`mem0ai/oss` 默认，支持独立 embedding/LLM 网关、按 `userId` 隔离。
@@ -97,6 +98,19 @@ MEMORY_BACKEND=mem0
 ```
 
 完整环境变量见 [docs/configuration.md](docs/configuration.md)。
+
+### OCR provider
+
+默认不启动 OCR。需要扫描页或复杂版面时：
+
+```bash
+ON_SCANNED_PAGES=ocr
+OCR_PROVIDER=auto
+OCR_CLASSIC_URL=http://127.0.0.1:8081/ocr
+OCR_VL_URL=http://127.0.0.1:8082/ocr
+```
+
+`auto` 会把简单扫描页交给 classic OCR，把表格、公式和复杂版面交给 VL。没有部署 sidecar 时保持 `OCR_PROVIDER=none`，扫描页会返回 `OCR_REQUIRED`。
 
 ### 前端开发
 
@@ -235,7 +249,7 @@ MAGPIE_API_KEY=... npm run smoke:full
 
 ```text
 src/
-  core/        # db、tokenizer、chunker、normalize、ingest、retriever、memory、mem0、chat
+  core/        # db、tokenizer、chunker、normalize、ingest、ocr、retriever、memory、mem0、chat
   adapters/    # ollama、openai、hono
   server.ts    # 示例 HTTP 服务
 web/           # React + Vite 工作台
@@ -259,7 +273,7 @@ scripts/       # Magpie 冒烟与完整 E2E
 
 ## 限制
 
-- 不做扫描件 OCR；扫描页返回 `OCR_REQUIRED` 和页码。
+- 不做扫描件 OCR；提供 `OcrProvider` 和 classic/VL 路由层，模型 sidecar 需集成方部署。
 - 不做多租户连接池、认证、计费、审计；这些属于集成方。
 - SQLite 单实例；多副本需要按租户分片或替换共享存储。
 - 示例上传会读入内存，任务状态存在进程内；生产需要持久队列和流式上传。

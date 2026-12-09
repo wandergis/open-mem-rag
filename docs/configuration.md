@@ -16,9 +16,23 @@
 | --- | --- | --- |
 | `PORT` | `3000` | HTTP 端口 |
 | `DB_PATH` | `./data/knowledge.db` | 知识库 SQLite 文件 |
-| `APP_VERSION` | `0.5.0` | `/api/config` 里展示的版本 |
+| `APP_VERSION` | `0.6.0` | `/api/config` 里展示的版本 |
 | `LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error` |
-| `ON_SCANNED_PAGES` | `reject` | `reject` 或 `skip` |
+| `ON_SCANNED_PAGES` | `reject` | `reject`、`skip` 或 `ocr` |
+
+### OCR
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `OCR_PROVIDER` | `none` | `none`、`auto`、`classic` 或 `vl` |
+| `OCR_CLASSIC_URL` | 空 | classic OCR sidecar 的 `/ocr` 地址 |
+| `OCR_VL_URL` | 空 | PaddleOCR-VL sidecar 的 `/ocr` 地址 |
+| `OCR_TIMEOUT_MS` | `120000` | 单次 OCR 请求超时 |
+| `OCR_MAX_PAGES_PER_REQUEST` | `8` | 每次请求最多页数 |
+| `OCR_FALLBACK_TO_VL` | `true` | classic 失败时回退 VL |
+| `OCR_ROUTE_COMPLEX_PAGES` | `false` | 文本页含表格时也送 OCR |
+
+`auto` 会按页路由：简单扫描页走 classic，表格、公式和复杂版面走 VL。没有 sidecar 时保持 `none`。
 
 ### 向量
 
@@ -139,6 +153,13 @@ createRagModule({
   chatModel,            // 必填
   pdfInspector: null,   // null 禁用；undefined 自动加载
   onScannedPages: "reject",
+  ocr: {
+    provider: "auto",
+    classicUrl: "http://127.0.0.1:8081/ocr",
+    vlUrl: "http://127.0.0.1:8082/ocr",
+    fallbackToVl: true,
+    routeComplexPages: false
+  },
   memoryBackend: "mem0",
   mem0: { /* 见 src/core/types.ts */ },
   memoryStore,          // 注入自定义 MemoryBackend

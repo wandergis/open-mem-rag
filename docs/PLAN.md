@@ -68,6 +68,7 @@ open-mem-rag/
 │   │   ├── embedder.ts          # Embedder 接口 + HashEmbedder
 │   │   ├── chat-model.ts        # ChatModel 接口 + MockChatModel
 │   │   ├── pdf.ts               # pdf-inspector 适配 + 能力检测
+│   │   ├── ocr.ts               # OCR provider、HTTP sidecar、classic/VL 路由
 │   │   ├── ingest.ts            # 格式路由、PDF 分类、入库
 │   │   ├── retriever.ts         # 向量 + FTS5 + RRF 混合检索
 │   │   ├── tokenizer.ts         # jieba-wasm 中文分词

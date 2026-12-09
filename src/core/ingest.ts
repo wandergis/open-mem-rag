@@ -13,6 +13,9 @@ import type {
   Embedder,
   IngestInput,
   IngestResult,
+  OcrPageResult,
+  OcrPageSignal,
+  OcrProvider,
   PdfInspector
 } from "./types.js";
 
@@ -23,8 +26,10 @@ export interface IngestDependencies {
   embedder: Embedder;
   tokenizer: ChineseTokenizer;
   pdfInspector: PdfInspector | null;
+  ocrProvider: OcrProvider | null;
+  routeComplexPages: boolean;
   logger: Logger;
-  onScannedPages: "reject" | "skip";
+  onScannedPages: "reject" | "skip" | "ocr";
   maxUploadBytes: number;
   maxPdfPages: number;
   chunking: Partial<ChunkOptions>;
@@ -215,11 +220,76 @@ async function extractPdf(
         throw new OcrRequiredError(skippedPages);
       }
 
+      const ocrPages = new Set<number>();
+      if (onScannedPages === "ocr") {
+        for (const pageNo of skippedPages) ocrPages.add(pageNo);
+        if (deps.routeComplexPages) {
+          for (const pageNo of extraction.pagesWithTables) ocrPages.add(pageNo);
+        }
+        if (ocrPages.size > 0 && !deps.ocrProvider) {
+          throw new RagError(
+            "OCR_REQUIRED",
+            "PDF needs OCR but no OCR provider is configured",
+            { pages: [...ocrPages].sort((a, b) => a - b) }
+          );
+        }
+      }
+
+      const ocrResults = new Map<number, OcrPageResult>();
+      const warnings: string[] = [];
+      if (ocrPages.size > 0 && deps.ocrProvider) {
+        const signals: OcrPageSignal[] = [...ocrPages]
+          .sort((a, b) => a - b)
+          .map((pageNo) => {
+            const page = extraction.pages.find((item) => item.pageNo === pageNo);
+            return {
+              pageNo,
+              needsOcr: page?.needsOcr ?? true,
+              hasTable: extraction.pagesWithTables.includes(pageNo),
+              isComplex: Boolean(extraction.isComplex && (page?.needsOcr ?? true)),
+              textQuality: page?.needsOcr === false ? "good" : "low"
+            };
+          });
+
+        const results = await deps.ocrProvider.ocrPages({
+          pdf: data,
+          pages: [...ocrPages].sort((a, b) => a - b),
+          signals
+        });
+        for (const result of results) {
+          ocrResults.set(result.pageNo, result);
+        }
+        for (const pageNo of ocrPages) {
+          if (!ocrResults.has(pageNo)) {
+            throw new RagError("OCR_FAILED", `OCR returned no content for page ${pageNo}`, {
+              pages: [pageNo]
+            });
+          }
+        }
+        const providers = [...new Set(results.map((result) => result.provider))];
+        if (providers.length > 0) {
+          warnings.push(`OCR: ${providers.join(", ")}`);
+        }
+      }
+
       const parts: string[] = [];
       for (const page of extraction.pages) {
-        if (page.needsOcr) continue;
-        const pageMarkdown = normalizeMarkdown(page.markdown);
-        if (!pageMarkdown) continue;
+        if (page.needsOcr && !ocrPages.has(page.pageNo)) continue;
+        const ocr = ocrResults.get(page.pageNo);
+        if (ocrPages.has(page.pageNo) && !ocr) {
+          throw new RagError("OCR_FAILED", `OCR returned no content for page ${page.pageNo}`, {
+            pages: [page.pageNo]
+          });
+        }
+        const pageMarkdown = normalizeMarkdown(ocr?.markdown ?? page.markdown);
+        if (!pageMarkdown) {
+          if (ocrPages.has(page.pageNo)) {
+            throw new RagError("OCR_FAILED", `OCR returned empty content for page ${page.pageNo}`, {
+              pages: [page.pageNo]
+            });
+          }
+          continue;
+        }
         parts.push(`<!-- page:${page.pageNo} -->\n${pageMarkdown}`);
       }
 
@@ -230,11 +300,13 @@ async function extractPdf(
       return {
         markdown: parts.join("\n\n"),
         pageCount: classification.pageCount,
-        skippedPages,
+        skippedPages: onScannedPages === "ocr" ? [] : skippedPages,
         warnings:
-          skippedPages.length > 0
-            ? [`skipped scanned pages: ${skippedPages.join(", ")}`]
-            : []
+          onScannedPages === "ocr"
+            ? warnings
+            : skippedPages.length > 0
+              ? [`skipped scanned pages: ${skippedPages.join(", ")}`]
+              : []
       };
     } catch (error) {
       if (error instanceof RagError) throw error;

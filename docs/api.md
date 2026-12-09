@@ -284,7 +284,8 @@ DELETE /api/memories/:id?userId=demo-user
 | `NOT_FOUND` | 404 | 文档或记忆不存在 |
 | `DOCUMENT_TOO_LARGE` | 413 | 超过上传限制 |
 | `UNSUPPORTED_FORMAT` | 415 | 不支持的文件格式 |
-| `OCR_REQUIRED` | 422 | 含扫描页，`pages` 为 1-indexed |
+| `OCR_REQUIRED` | 422 | 含扫描页且没有可用 OCR provider，`pages` 为 1-indexed |
+| `OCR_FAILED` | 502 | OCR sidecar 失败或缺少页结果，`pages` 为相关页码 |
 | `TOO_MANY_PAGES` | 422 | 超过页数限制 |
 | `ENCRYPTED_DOCUMENT` | 422 | 加密文档 |
 | `MALFORMED_DOCUMENT` | 422 | 结构损坏 |

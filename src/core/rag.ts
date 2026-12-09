@@ -6,6 +6,7 @@ import { ingestDocument } from "./ingest.js";
 import { consoleLogger, type Logger } from "./logger.js";
 import { createMem0MemoryStore } from "./mem0.js";
 import { MemoryStore } from "./memory.js";
+import { createOcrProvider } from "./ocr.js";
 import { createPdfInspector } from "./pdf.js";
 import { Retriever } from "./retriever.js";
 import { JiebaTokenizer, type ChineseTokenizer } from "./tokenizer.js";
@@ -61,8 +62,8 @@ export function createRagModule(options: RagModuleOptions): RagModule {
   const chatOptions = resolveChat(options.chat);
   const chunking = resolveChunkOptions(options.chunking);
   const onScannedPages = options.onScannedPages ?? "reject";
-  if (onScannedPages !== "reject" && onScannedPages !== "skip") {
-    throw new Error('onScannedPages must be "reject" or "skip"');
+  if (onScannedPages !== "reject" && onScannedPages !== "skip" && onScannedPages !== "ocr") {
+    throw new Error('onScannedPages must be "reject", "skip", or "ocr"');
   }
 
   const pdfInspector =
@@ -85,6 +86,10 @@ export function createRagModule(options: RagModuleOptions): RagModule {
   const memory = resolveMemoryBackend(options, db, embedder, retrieval, logger);
   const memoryEnabled = options.memory ?? true;
   const autoRemember = options.autoRemember ?? true;
+  const ocrProvider =
+    options.ocrProvider ??
+    (options.ocr ? createOcrProvider(options.ocr) : null);
+  const routeComplexPages = options.ocr?.routeComplexPages ?? false;
 
   const backfilled = db.backfillFts((text) => tokenizer.tokenize(text).join(" "));
   if (backfilled > 0) {
@@ -99,6 +104,8 @@ export function createRagModule(options: RagModuleOptions): RagModule {
           embedder,
           tokenizer,
           pdfInspector,
+          ocrProvider,
+          routeComplexPages,
           logger,
           onScannedPages,
           maxUploadBytes,
