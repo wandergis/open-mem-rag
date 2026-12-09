@@ -112,6 +112,9 @@ export function ChatView({
 
   useEffect(() => {
     if (!visible) return;
+    // Auto-focus is handy with a mouse and keyboard, but on touch screens it
+    // opens the keyboard and can trigger browser zoom when switching tabs.
+    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
     textareaRef.current?.focus();
   }, [visible]);
 

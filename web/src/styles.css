@@ -2224,6 +2224,13 @@ kbd {
     grid-template-rows: minmax(0, 1fr) 64px;
   }
 
+  /* iOS zooms the page when a focused field is smaller than 16px. */
+  .app input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  .app textarea,
+  .app select {
+    font-size: 16px;
+  }
+
   .sidebar {
     position: fixed;
     right: 0;
