@@ -14,7 +14,7 @@ from typing import Any
 
 import pypdfium2 as pdfium
 
-from markdown import html_tables_to_markdown
+from markdown import clean_markdown, html_tables_to_markdown
 
 
 @dataclass
@@ -102,7 +102,8 @@ class ClassicOcrEngine:
                     except FileNotFoundError:
                         pass
 
-                markdown = html_tables_to_markdown(markdown).strip()
+                markdown = html_tables_to_markdown(markdown)
+                markdown = clean_markdown(markdown)
                 if not markdown:
                     raise RuntimeError(f"PP-StructureV3 returned empty Markdown for page {page_no}")
 

@@ -92,6 +92,36 @@ OCR_MAX_QUEUE=64
 - 复杂双栏、跨页表格和公式建议走 PaddleOCR-VL sidecar。
 - 页面没有识别出文本时直接报错，不静默返回空页。
 
+## 实测
+
+完整记录见 [../../docs/ocr-acceptance.md](../../docs/ocr-acceptance.md)。
+
+测试环境：
+
+- Intel i7-9750H
+- Docker linux/amd64，2 vCPU，7.8 GB 内存
+- PaddleOCR 3.8.0，PaddlePaddle 3.2.2
+- PP-StructureV3，CPU，页面 scale 2
+
+结果：
+
+| 页面 | 耗时 | 内存 | 输出 |
+| --- | --- | --- | --- |
+| 中文报纸扫描页，冷启动后首请求 | 65.4 秒 | 3.3 GB | 2581 字，图片占位符已清理 |
+| 同一页热请求 | 44.1 秒 | 3.3 GB | 正常 Markdown |
+| 中文教材表格页 | 53.8 秒 | 约 3.3 GB | HTML 表格已转 pipe table |
+| 低质扫描公式页，`USE_FORMULA_RECOGNITION=true` | 超过 12 分钟未完成 | 4.3 GB | 已停止，公式识别在当前 CPU 环境不可用 |
+
+结论：
+
+- 这台机器可以启动并跑通 classic OCR，但不适合要求低延迟的公式识别。
+- 公式识别默认关闭。需要公式时建议使用 GPU，或交给 PaddleOCR-VL。
+- 两页以上批量入库应按页排队，当前冷启动和单页耗时都在几十秒级。
+
+## 已知问题
+
+`paddlepaddle` 3.3.x 在 CPU + oneDNN 下会触发 `ConvertPirAttribute2RuntimeAttribute` 回归。`requirements.txt` 固定为 `paddlepaddle==3.2.2`。如果必须使用 3.3.x，可在引擎构造时设置 `enable_mkldnn=False`，但 CPU 推理会明显变慢。
+
 ## 测试
 
 ```bash

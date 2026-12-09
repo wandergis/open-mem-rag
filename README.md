@@ -114,6 +114,8 @@ OCR_CLASSIC_CONCURRENCY=1
 
 `auto` 会把简单扫描页交给 classic OCR，把表格、公式和复杂版面交给 VL。没有部署 sidecar 时保持 `OCR_PROVIDER=none`，扫描页会返回 `OCR_REQUIRED`。classic sidecar 见 [sidecars/classic-ocr/README.md](sidecars/classic-ocr/README.md)。
 
+在 2 vCPU/7.8 GB 的测试环境里，classic OCR 热请求约 44 到 54 秒/页，内存约 3.3 GB；公式识别默认关闭，当前 CPU 配置不适合开启。
+
 ### 前端开发
 
 ```bash
@@ -269,6 +271,7 @@ scripts/       # Magpie 冒烟与完整 E2E
 - [HTTP API 与 SSE](docs/api.md)
 - [开发、测试与调试](docs/development.md)
 - [检索评估集](docs/evaluation.md)
+- [Classic OCR 实测](docs/ocr-acceptance.md)
 - [路线图与优化项](docs/ROADMAP.md)
 - [实施计划](docs/PLAN.md)
 - [AGENTS.md](AGENTS.md)：给 AI 编码代理的仓库说明

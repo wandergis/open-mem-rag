@@ -9,6 +9,12 @@ _TABLE_RE = re.compile(r"<table\b[^>]*>(.*?)</table>", re.IGNORECASE | re.DOTALL
 _ROW_RE = re.compile(r"<tr\b[^>]*>(.*?)</tr>", re.IGNORECASE | re.DOTALL)
 _CELL_RE = re.compile(r"<t[hd]\b[^>]*>(.*?)</t[hd]>", re.IGNORECASE | re.DOTALL)
 _TAG_RE = re.compile(r"<[^>]+>")
+_IMG_RE = re.compile(r"<img\b[^>]*>", re.IGNORECASE)
+_BR_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
+_BLOCK_TAG_RE = re.compile(
+    r"</?(?:html|body|head|div|span|p|section|article|figure|figcaption|center|table|thead|tbody|tr|td|th)\b[^>]*>",
+    re.IGNORECASE,
+)
 
 
 def _clean_cell(value: str) -> str:
@@ -51,3 +57,17 @@ def html_tables_to_markdown(text: str) -> str:
         return _table_to_markdown(match.group(1))
 
     return _TABLE_RE.sub(replace, text)
+
+
+def clean_markdown(text: str) -> str:
+    """Remove layout wrappers and image placeholders from PP-StructureV3 output.
+
+    The pipeline emits centered divs, image tags and captions. The Node
+    pipeline has no page images to resolve, so drop image tags while keeping
+    caption text.
+    """
+    text = _IMG_RE.sub("", text)
+    text = _BR_RE.sub("\n", text)
+    text = _BLOCK_TAG_RE.sub("", text)
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    return text.strip()
