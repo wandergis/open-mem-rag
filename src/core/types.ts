@@ -1,4 +1,5 @@
 import type { Logger } from "./logger.js";
+import type { ChineseTokenizer } from "./tokenizer.js";
 
 export type ChatRole = "system" | "user" | "assistant";
 
@@ -36,6 +37,12 @@ export interface Source {
   distance: number;
   text: string;
   snippet: string;
+  retrieval?: {
+    vectorRank?: number;
+    ftsRank?: number;
+    vectorScore?: number;
+    rrfScore: number;
+  };
 }
 
 export interface MemoryItem {
@@ -148,6 +155,9 @@ export interface Chunk {
 export interface RetrievalOptions {
   topK: number;
   maxDistance: number;
+  hybrid: boolean;
+  candidateMultiplier: number;
+  rrfK: number;
 }
 
 export interface ChatBehaviorOptions {
@@ -201,6 +211,8 @@ export interface RagModuleOptions {
    */
   pdfInspector?: PdfInspector | null;
   onScannedPages?: "reject" | "skip";
+  /** Jieba tokenizer for FTS5; defaults to the built-in tokenizer. */
+  tokenizer?: ChineseTokenizer;
   memory?: boolean;
   /** "mem0" (default) or the built-in lightweight memory table. */
   memoryBackend?: "mem0" | "lightweight";
@@ -236,6 +248,10 @@ export interface PublicConfig {
   memory: { backend: string; enabled: boolean; infer?: boolean };
   pdf: { inspector: boolean; onScannedPages: string };
   limits: { maxUploadBytes: number; maxPdfPages: number };
-  retrieval: { topK: number; maxDistance: number };
+  retrieval: {
+    topK: number;
+    maxDistance: number;
+    hybrid: boolean;
+  };
   chunking: { maxChars: number; overlapChars: number; maxTableChars: number };
 }

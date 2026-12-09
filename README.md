@@ -15,6 +15,7 @@
 - **本地优先**：文档、向量、会话和记忆都在本机 SQLite 与 Ollama 中，适合私有部署。
 - **为文本 PDF 设计**：用 `pdf-inspector` 做页级分类和 Markdown 提取，扫描页会明确返回 `OCR_REQUIRED` 和页码。
 - **双轨召回**：资料检索和长期记忆并行执行，引用与记忆分开展示，避免把偏好当成事实。
+- **混合检索**：bge-m3 语义召回负责同义表达，jieba FTS5 负责型号、编号和专有词，RRF 融合两路结果。
 - **可嵌入模块**：核心是 `createRagModule()`，Hono 只是示例适配器；认证、租户、配额由集成方负责。
 - **自带工作台**：对话、资料库、记忆、设置四个页面，支持亮色/暗色和移动端。
 
@@ -23,7 +24,7 @@
 - 非 PDF：`@firecrawl/anydoc` 转 GitHub Flavored Markdown。
 - PDF：`@firecrawl/pdf-inspector` 页级分类、表格/分栏 Markdown、扫描页检测。
 - 中文切片：标题面包屑、表格保护、递归切分、80 字重叠、页码标记。
-- 检索：`better-sqlite3` + `sqlite-vec`，cosine 距离，WAL 模式。
+- 检索：`better-sqlite3` + `sqlite-vec`，默认混合检索：bge-m3 向量 + jieba-wasm FTS5 + RRF 融合。适合语义问题和型号/编号这类精确词。
 - 对话：SSE 流式输出、引用编号、资料片段与召回分数、停止与重试。
 - 记忆：`mem0ai/oss` 默认，支持独立 embedding/LLM 网关、按 `userId` 隔离。
 - 适配器：Ollama Embedder、Ollama Chat、OpenAI 兼容 Chat（Magpie、vLLM、LM Studio）。
@@ -169,8 +170,10 @@ flowchart LR
 
   Query[用户问题] --> Recall[并行召回]
   DB --> Recall
+  FTS[(FTS5 + jieba)] --> Recall
   mem0[(mem0 OSS)] --> Recall
-  Recall --> Prompt[System Prompt]
+  Recall --> RRF[RRF 融合]
+  RRF --> Prompt[System Prompt]
   Prompt --> LLM[Ollama / OpenAI 兼容]
   LLM --> SSE[SSE 回答 + 引用]
 ```
@@ -221,7 +224,7 @@ MAGPIE_API_KEY=... npm run smoke:full
 
 ```text
 src/
-  core/        # db、chunker、normalize、ingest、retriever、memory、mem0、chat
+  core/        # db、tokenizer、chunker、normalize、ingest、retriever、memory、mem0、chat
   adapters/    # ollama、openai、hono
   server.ts    # 示例 HTTP 服务
 web/           # React + Vite 工作台
@@ -246,7 +249,7 @@ scripts/       # Magpie 冒烟与完整 E2E
 - 不做多租户连接池、认证、计费、审计；这些属于集成方。
 - SQLite 单实例；多副本需要按租户分片或替换共享存储。
 - 示例上传会读入内存，任务状态存在进程内；生产需要持久队列和流式上传。
-- 当前是纯向量召回，尚未内置 FTS5、RRF 或 reranker。
+- 当前默认是混合检索；设置 `HYBRID_SEARCH=false` 可退回纯向量召回。
 - mem0 没有公开 `close()`；一个进程内的模块实例数量需要有界。
 
 ## 贡献
@@ -256,3 +259,5 @@ scripts/       # Magpie 冒烟与完整 E2E
 ## License
 
 [MIT](LICENSE)
+
+主要依赖许可证：anydoc MIT、pdf-inspector MIT、jieba-wasm MIT、mem0ai Apache-2.0、sqlite-vec MIT OR Apache-2.0、Hono MIT。模型权重按其各自许可证使用。

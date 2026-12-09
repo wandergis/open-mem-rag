@@ -5,7 +5,11 @@ export interface PublicConfig {
   memory: { backend: string; enabled: boolean; infer?: boolean };
   pdf: { inspector: boolean; onScannedPages: string };
   limits: { maxUploadBytes: number; maxPdfPages: number };
-  retrieval: { topK: number; maxDistance: number };
+  retrieval: {
+    topK: number;
+    maxDistance: number;
+    hybrid: boolean;
+  };
   chunking: { maxChars: number; overlapChars: number; maxTableChars: number };
 }
 
@@ -31,6 +35,12 @@ export interface Source {
   distance: number;
   text: string;
   snippet: string;
+  retrieval?: {
+    vectorRank?: number;
+    ftsRank?: number;
+    vectorScore?: number;
+    rrfScore: number;
+  };
 }
 
 export interface MemoryItem {

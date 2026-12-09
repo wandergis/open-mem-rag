@@ -6,6 +6,7 @@ import { mapAnyDocError, OcrRequiredError, RagError } from "./errors.js";
 import { sha256 } from "./hash.js";
 import type { Logger } from "./logger.js";
 import { normalizeMarkdown } from "./normalize.js";
+import type { ChineseTokenizer } from "./tokenizer.js";
 import type {
   Chunk,
   ChunkOptions,
@@ -20,6 +21,7 @@ type AnyDocFormat = NonNullable<ReturnType<typeof formatFromBytes>>;
 export interface IngestDependencies {
   db: BrainDatabase;
   embedder: Embedder;
+  tokenizer: ChineseTokenizer;
   pdfInspector: PdfInspector | null;
   logger: Logger;
   onScannedPages: "reject" | "skip";
@@ -122,6 +124,12 @@ export async function ingestDocument(
     tokenCount: Math.ceil(chunk.text.length / 1.5)
   }));
 
+  const ftsTexts = chunks.map((chunk) =>
+    deps.tokenizer
+      .tokenize([chunk.headingPath ?? "", chunk.text].filter(Boolean).join("\n"))
+      .join(" ")
+  );
+
   db.insertDocument(
     {
       id: docId,
@@ -132,7 +140,8 @@ export async function ingestDocument(
       pageCount: extracted.pageCount
     },
     chunkInserts,
-    vectors
+    vectors,
+    ftsTexts
   );
 
   logger.info("document ingested", {

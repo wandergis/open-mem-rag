@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | `PORT` | `3000` | HTTP 端口 |
 | `DB_PATH` | `./data/knowledge.db` | 知识库 SQLite 文件 |
-| `APP_VERSION` | `0.4.0` | `/api/config` 里展示的版本 |
+| `APP_VERSION` | `0.5.0` | `/api/config` 里展示的版本 |
 | `LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error` |
 | `ON_SCANNED_PAGES` | `reject` | `reject` 或 `skip` |
 
@@ -72,6 +72,9 @@
 | `MAX_PDF_PAGES` | `300` | PDF 页数上限 |
 | `TOP_K` | `6` | 默认召回片段数 |
 | `MAX_DISTANCE` | `0.8` | cosine 距离上限 |
+| `HYBRID_SEARCH` | `true` | 向量 + FTS5 混合检索 |
+| `HYBRID_CANDIDATES` | `4` | 每路候选数倍数 |
+| `RRF_K` | `60` | RRF 融合常数 |
 | `CHUNK_MAX_CHARS` | `500` | 普通切片长度 |
 | `CHUNK_OVERLAP_CHARS` | `80` | 切片重叠 |
 | `CHUNK_MAX_TABLE_CHARS` | `1200` | 表格保护上限 |
@@ -140,7 +143,7 @@ createRagModule({
   mem0: { /* 见 src/core/types.ts */ },
   memoryStore,          // 注入自定义 MemoryBackend
   chunking: { maxChars: 500, overlapChars: 80, maxTableChars: 1200 },
-  retrieval: { topK: 6, maxDistance: 0.8 },
+  retrieval: { topK: 6, maxDistance: 0.8, hybrid: true, candidateMultiplier: 4, rrfK: 60 },
   chat: {
     maxHistoryMessages: 12,
     maxHistoryChars: 6000,
@@ -166,7 +169,8 @@ createRagModule({
   "embedding": { "provider": "ollama", "model": "bge-m3", "dimensions": 1024 },
   "memory": { "backend": "mem0", "enabled": true, "infer": true },
   "pdf": { "inspector": false, "onScannedPages": "reject" },
-  "limits": { "maxUploadBytes": 52428800, "maxPdfPages": 300 }
+  "limits": { "maxUploadBytes": 52428800, "maxPdfPages": 300 },
+  "retrieval": { "topK": 6, "maxDistance": 0.8, "hybrid": true }
 }
 ```
 

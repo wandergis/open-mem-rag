@@ -72,7 +72,10 @@ const pdfInspector = createPdfInspector();
 
 const retrieval = {
   topK: Number(process.env.TOP_K ?? 6),
-  maxDistance: Number(process.env.MAX_DISTANCE ?? 0.8)
+  maxDistance: Number(process.env.MAX_DISTANCE ?? 0.8),
+  hybrid: process.env.HYBRID_SEARCH !== "false",
+  candidateMultiplier: Number(process.env.HYBRID_CANDIDATES ?? 4),
+  rrfK: Number(process.env.RRF_K ?? 60)
 };
 const chunking = {
   maxChars: Number(process.env.CHUNK_MAX_CHARS ?? 500),
@@ -117,7 +120,7 @@ const rag = createRagModule({
 });
 
 const publicConfig: PublicConfig = {
-  app: { name: "open-mem-rag", version: process.env.APP_VERSION ?? "0.4.0" },
+  app: { name: "open-mem-rag", version: process.env.APP_VERSION ?? "0.5.0" },
   chat: {
     provider: chatProvider,
     model:
@@ -137,7 +140,11 @@ const publicConfig: PublicConfig = {
   },
   pdf: { inspector: Boolean(pdfInspector), onScannedPages },
   limits: { maxUploadBytes, maxPdfPages },
-  retrieval,
+  retrieval: {
+    topK: retrieval.topK,
+    maxDistance: retrieval.maxDistance,
+    hybrid: retrieval.hybrid
+  },
   chunking
 };
 

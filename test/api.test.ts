@@ -11,7 +11,7 @@ const publicConfig: PublicConfig = {
   memory: { backend: "lightweight", enabled: true, infer: false },
   pdf: { inspector: false, onScannedPages: "reject" },
   limits: { maxUploadBytes: 1024 * 1024, maxPdfPages: 20 },
-  retrieval: { topK: 6, maxDistance: 0.9 },
+  retrieval: { topK: 6, maxDistance: 0.9, hybrid: true },
   chunking: { maxChars: 500, overlapChars: 80, maxTableChars: 1200 }
 };
 

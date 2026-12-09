@@ -175,6 +175,10 @@ export function SettingsView({
               </dl>
               <dl className="settings-list">
                 <h3>检索与切片</h3>
+                <Row
+                  label="混合检索"
+                  value={config.retrieval.hybrid ? "向量 + 关键词" : "纯向量"}
+                />
                 <Row label="默认 Top K" value={config.retrieval.topK} />
                 <Row label="最大距离" value={config.retrieval.maxDistance} />
                 <Row label="切片长度" value={`${config.chunking.maxChars} 字`} />

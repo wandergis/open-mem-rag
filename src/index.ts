@@ -5,6 +5,7 @@ export { chunkMarkdown, splitLongText } from "./core/chunker.js";
 export { normalizeMarkdown } from "./core/normalize.js";
 export { MemoryStore } from "./core/memory.js";
 export { Mem0MemoryStore, createMem0MemoryStore } from "./core/mem0.js";
+export { JiebaTokenizer } from "./core/tokenizer.js";
 export { RagError, OcrRequiredError } from "./core/errors.js";
 export { OllamaChatModel, OllamaEmbedder } from "./adapters/ollama.js";
 export { OpenAIChatModel } from "./adapters/openai.js";

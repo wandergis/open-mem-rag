@@ -40,7 +40,8 @@ src/core/ingest.ts     format routing, PDF classification, dedupe
 src/core/pdf.ts        lazy pdf-inspector loading
 src/core/normalize.ts  PDF markdown cleanup
 src/core/chunker.ts    heading breadcrumbs, tables, overlap
-src/core/retriever.ts  query embedding and KNN
+src/core/retriever.ts  query embedding, vector KNN, FTS, RRF
+src/core/tokenizer.ts  jieba-wasm tokenizer for FTS5
 src/core/memory.ts     lightweight memory backend
 src/core/mem0.ts       mem0 OSS adapter
 src/core/chat.ts       dual recall, prompt, SSE, citations
@@ -61,6 +62,9 @@ web/src/               React workspace
 - `mem0ai/oss` has no public `close()`. Keep one mem0 instance per module and bounded module count.
 - `MEM0_TELEMETRY` is forced off.
 - `memoryBackend: "lightweight"` exists for offline tests and deployments without mem0.
+- Hybrid retrieval uses `jieba-wasm` only for FTS5. Chunking and embeddings stay character/model based.
+- Keep `fts_chunks.rowid` aligned with `doc_chunks.id`; update FTS in the same transaction as chunks and vectors.
+- `HYBRID_SEARCH=false` must degrade to vector-only retrieval.
 - Do not add AGPL/GPL dependencies. Keep new dependencies MIT, Apache-2.0, BSD, or ISC.
 
 ## UI

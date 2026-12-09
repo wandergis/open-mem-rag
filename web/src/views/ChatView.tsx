@@ -515,6 +515,9 @@ export function ChatView({
                         {source.pageNo ? `第 ${source.pageNo} 页` : "未标页码"}
                         <span>·</span>
                         {source.headingPath ?? "正文"}
+                        {source.retrieval?.ftsRank ? (
+                          <span className="source-kind">混合</span>
+                        ) : null}
                       </div>
                       <p>{cleanSnippet(source.snippet)}</p>
                       <div className="score-bar" aria-hidden="true">

@@ -21,8 +21,11 @@ flowchart TB
     Q[query] --> R1[Retriever.search]
     Q --> R2[MemoryBackend.recall]
     R1 --> H
+    R1 --> F[(FTS5 + jieba)]
     R2 --> M[(mem0 或 memories / vec_memories)]
-    R1 --> P[System Prompt]
+    H --> RRF[RRF 融合]
+    F --> RRF
+    RRF --> P[System Prompt]
     R2 --> P
     P --> L[ChatModel.stream]
     L --> S[SSE: sources / token / done / error]
@@ -39,7 +42,8 @@ flowchart TB
 | `core/pdf.ts` | 懒加载 `pdf-inspector`，平台不可用时返回 `null` |
 | `core/normalize.ts` | 去除 `<u>`、合并拆分标题、清理空白 |
 | `core/chunker.ts` | 标题面包屑、表格保护、递归切分、重叠 |
-| `core/retriever.ts` | query embedding + KNN |
+| `core/retriever.ts` | query embedding + vector KNN + FTS + RRF |
+| `core/tokenizer.ts` | jieba-wasm 中文分词，供 FTS5 使用 |
 | `core/memory.ts` | 内置 lightweight 记忆后端 |
 | `core/mem0.ts` | mem0 OSS 适配器，embedding/LLM 可分离 |
 | `core/chat.ts` | 双轨召回、Prompt 拼装、SSE 事件、引用校验 |
@@ -99,6 +103,11 @@ CREATE VIRTUAL TABLE vec_chunks USING vec0(
   embedding FLOAT[1024] distance_metric=cosine
 );
 
+CREATE VIRTUAL TABLE fts_chunks USING fts5(
+  search_text,
+  tokenize = 'unicode61'
+);
+
 messages(
   id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, user_id TEXT,
   role TEXT, content TEXT, created_at TEXT
@@ -138,6 +147,31 @@ const [sourcesResult, memoriesResult] = await Promise.allSettled([
 ```
 
 任意一路失败不会阻断回答，失败会写入日志，另一路仍可使用。
+
+## 混合检索
+
+`Retriever.search` 默认启用混合检索：
+
+1. 用 `bge-m3` 生成 query vector，取 `topK * candidateMultiplier` 个向量候选。
+2. 用 `jieba-wasm` 的搜索模式分词，拼成 FTS5 的 `OR` 查询，取同样数量的关键词候选。
+3. 用 RRF 融合：
+
+```text
+rrf(chunk) = 1 / (rrfK + vectorRank) + 1 / (rrfK + ftsRank)
+```
+
+4. 按 RRF 分数排序，截断到 `topK`。
+
+实现细节：
+
+- FTS5 用 `unicode61` tokenizer。中文先由 jieba 切成空格分隔的词，再写入 `fts_chunks.search_text`。
+- `rowid` 与 `doc_chunks.id` 对齐，删除文档时同步删除 FTS 行。
+- 老数据库启动时自动补齐缺失的 FTS 行。
+- `Source.retrieval` 记录 `vectorRank`、`ftsRank`、`vectorScore` 和 `rrfScore`。
+- embedding 服务失败时，如果混合检索开启，仍可用 FTS 返回关键词结果；两路都为空时抛出 `EMBEDDING_FAILED`。
+- `HYBRID_SEARCH=false` 退回纯向量检索。
+
+Jieba 只服务 FTS，不参与切片和 embedding。切片继续使用字符、标题和中文标点；bge-m3 直接处理原文。
 
 ## Prompt 隔离
 

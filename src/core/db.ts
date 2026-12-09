@@ -35,6 +35,16 @@ export interface ChunkInsert {
   tokenCount: number | null;
 }
 
+export interface FtsHit {
+  chunkId: number;
+  docId: string;
+  pageNo: number | null;
+  headingPath: string | null;
+  text: string;
+  docName: string;
+  rank: number;
+}
+
 function assertDimensions(dimensions: number): void {
   if (!Number.isInteger(dimensions) || dimensions < 1 || dimensions > 8192) {
     throw new Error("embedding dimensions must be an integer between 1 and 8192");
@@ -103,6 +113,11 @@ function schemaSql(dimensions: number): string {
       memory_id INTEGER PRIMARY KEY,
       user_id TEXT,
       embedding FLOAT[${dimensions}] distance_metric=cosine
+    );
+
+    CREATE VIRTUAL TABLE IF NOT EXISTS fts_chunks USING fts5(
+      search_text,
+      tokenize = 'unicode61'
     );
   `;
 }
@@ -192,6 +207,27 @@ export class BrainDatabase {
       insertChunkVector: this.db.prepare(
         "INSERT INTO vec_chunks(chunk_id, embedding) VALUES (?, ?)"
       ),
+      insertFts: this.db.prepare(
+        "INSERT OR REPLACE INTO fts_chunks(rowid, search_text) VALUES (?, ?)"
+      ),
+      deleteFts: this.db.prepare("DELETE FROM fts_chunks WHERE rowid = ?"),
+      searchFts: this.db.prepare(
+        `SELECT c.id AS chunk_id, c.doc_id, c.page_no, c.heading_path, c.text,
+                d.name AS doc_name, bm25(fts_chunks) AS rank
+         FROM fts_chunks f
+         JOIN doc_chunks c ON c.id = f.rowid
+         JOIN docs d ON d.id = c.doc_id
+         WHERE fts_chunks MATCH ?
+         ORDER BY rank
+         LIMIT ?`
+      ),
+      chunksWithoutFts: this.db.prepare(
+        `SELECT c.id, c.doc_id, c.heading_path, c.text
+         FROM doc_chunks c
+         WHERE NOT EXISTS (SELECT 1 FROM fts_chunks f WHERE f.rowid = c.id)
+         ORDER BY c.id
+         LIMIT ?`
+      ),
       getDocByHash: this.db.prepare("SELECT * FROM docs WHERE hash = ?"),
       getDocById: this.db.prepare("SELECT * FROM docs WHERE id = ?"),
       countChunksByDoc: this.db.prepare("SELECT COUNT(*) AS count FROM doc_chunks WHERE doc_id = ?"),
@@ -256,10 +292,13 @@ export class BrainDatabase {
     size: number;
     hash: string;
     pageCount: number | null;
-  }, chunks: ChunkInsert[], vectors: Float32Array[]): number[] {
+  }, chunks: ChunkInsert[], vectors: Float32Array[], ftsTexts: string[]): number[] {
     this.ensureOpen();
     if (chunks.length !== vectors.length) {
       throw new Error("chunks and vectors must have the same length");
+    }
+    if (chunks.length !== ftsTexts.length) {
+      throw new Error("chunks and FTS texts must have the same length");
     }
 
     const transaction = this.db.transaction(() => {
@@ -292,6 +331,7 @@ export class BrainDatabase {
         );
         const chunkId = Number(result.lastInsertRowid);
         this.q.insertChunkVector!.run(BigInt(chunkId), vectorBuffer(vector));
+        this.q.insertFts!.run(chunkId, ftsTexts[index] ?? "");
         ids.push(chunkId);
       }
       return ids;
@@ -338,6 +378,7 @@ export class BrainDatabase {
     const transaction = this.db.transaction(() => {
       const chunkRows = this.q.chunkIdsByDoc!.all(docId) as Array<{ id: number }>;
       for (const row of chunkRows) {
+        this.q.deleteFts!.run(row.id);
         this.q.deleteChunkVector!.run(BigInt(row.id));
       }
       this.q.deleteChunksByDoc!.run(docId);
@@ -377,6 +418,57 @@ export class BrainDatabase {
       });
     }
     return sources;
+  }
+
+  searchFts(query: string, limit: number): FtsHit[] {
+    this.ensureOpen();
+    const rows = this.q.searchFts!.all(query, limit) as Array<{
+      chunk_id: number;
+      doc_id: string;
+      page_no: number | null;
+      heading_path: string | null;
+      text: string;
+      doc_name: string;
+      rank: number;
+    }>;
+
+    return rows.map((row) => ({
+      chunkId: Number(row.chunk_id),
+      docId: row.doc_id,
+      pageNo: row.page_no === null ? null : Number(row.page_no),
+      headingPath: row.heading_path,
+      text: row.text,
+      docName: row.doc_name,
+      rank: Number(row.rank)
+    }));
+  }
+
+  /** Index chunks that existed before FTS was added, or whose FTS row is missing. */
+  backfillFts(tokenize: (text: string) => string): number {
+    this.ensureOpen();
+    let total = 0;
+
+    while (true) {
+      const rows = this.q.chunksWithoutFts!.all(500) as Array<{
+        id: number;
+        doc_id: string;
+        heading_path: string | null;
+        text: string;
+      }>;
+      if (rows.length === 0) break;
+
+      const transaction = this.db.transaction(() => {
+        for (const row of rows) {
+          const source = [row.heading_path ?? "", row.text].filter(Boolean).join("\n");
+          this.q.insertFts!.run(Number(row.id), tokenize(source));
+        }
+      });
+      transaction();
+      total += rows.length;
+      if (rows.length < 500) break;
+    }
+
+    return total;
   }
 
   insertMessage(input: {

@@ -38,6 +38,7 @@ npm run build
 | `test/chunker.test.ts` | 标题、表格、重叠、代码围栏、normalize |
 | `test/ingest.test.ts` | 文本 PDF、CSV、去重、扫描页 reject/skip、隔离、删除 |
 | `test/chat.test.ts` | 事件顺序、历史、记忆开关、自动记忆、引用校验、错误 |
+| `test/hybrid.test.ts` | 混合检索、FTS 元数据、关闭混合、老库回填 |
 | `test/api.test.ts` | 上传任务、SSE、413、配置与记忆接口 |
 | `test/ollama.test.ts` | `/api/embed` 批处理、`/api/chat` NDJSON |
 | `test/openai.test.ts` | SSE content 解析、reasoning 忽略、参数 |
@@ -83,6 +84,24 @@ docker run --rm --platform linux/amd64 \
   -v "$PWD":/app -w /app node:22-bookworm-slim \
   sh -lc "npm ci && npm test"
 ```
+
+## 混合检索
+
+中文检索默认使用 `jieba-wasm` 生成 FTS5 词项，再用 RRF 与 bge-m3 向量结果融合。Jieba 只用于 FTS，不参与切片和 embedding。
+
+```bash
+HYBRID_SEARCH=true
+HYBRID_CANDIDATES=4
+RRF_K=60
+```
+
+关闭混合检索：
+
+```bash
+HYBRID_SEARCH=false
+```
+
+老数据库打开时会自动补齐缺失的 `fts_chunks` 行。新增或删除文档时，`doc_chunks`、`vec_chunks`、`fts_chunks` 在同一个事务里更新。
 
 ## Web 界面
 

@@ -936,10 +936,21 @@ pre {
 
 .source-meta {
   display: flex;
+  flex-wrap: wrap;
   gap: 5px;
   margin-top: 4px;
   color: var(--faint);
   font-size: 10.5px;
+}
+
+.source-kind {
+  padding: 0 5px;
+  border: 1px solid color-mix(in oklch, var(--jade) 40%, var(--line));
+  border-radius: 999px;
+  color: var(--jade);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  line-height: 1.5;
 }
 
 .source-card p {

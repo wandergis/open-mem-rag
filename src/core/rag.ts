@@ -8,6 +8,7 @@ import { createMem0MemoryStore } from "./mem0.js";
 import { MemoryStore } from "./memory.js";
 import { createPdfInspector } from "./pdf.js";
 import { Retriever } from "./retriever.js";
+import { JiebaTokenizer, type ChineseTokenizer } from "./tokenizer.js";
 import type {
   ChatBehaviorOptions,
   ChatInput,
@@ -25,7 +26,10 @@ import type {
 
 const DEFAULT_RETRIEVAL: RetrievalOptions = {
   topK: 6,
-  maxDistance: 0.8
+  maxDistance: 0.8,
+  hybrid: true,
+  candidateMultiplier: 4,
+  rrfK: 60
 };
 
 const DEFAULT_CHAT: ChatBehaviorOptions = {
@@ -76,10 +80,16 @@ export function createRagModule(options: RagModuleOptions): RagModule {
   }
 
   const db = new BrainDatabase(options.dbPath, embedder.dimensions);
-  const retriever = new Retriever(db, embedder, retrieval);
+  const tokenizer: ChineseTokenizer = options.tokenizer ?? new JiebaTokenizer();
+  const retriever = new Retriever(db, embedder, tokenizer, retrieval);
   const memory = resolveMemoryBackend(options, db, embedder, retrieval, logger);
   const memoryEnabled = options.memory ?? true;
   const autoRemember = options.autoRemember ?? true;
+
+  const backfilled = db.backfillFts((text) => tokenizer.tokenize(text).join(" "));
+  if (backfilled > 0) {
+    logger.info("backfilled FTS index", { chunks: backfilled });
+  }
 
   return {
     async ingest(input: IngestInput): Promise<IngestResult> {
@@ -87,6 +97,7 @@ export function createRagModule(options: RagModuleOptions): RagModule {
         {
           db,
           embedder,
+          tokenizer,
           pdfInspector,
           logger,
           onScannedPages,
@@ -202,6 +213,12 @@ function resolveRetrieval(options?: Partial<RetrievalOptions>): RetrievalOptions
     resolved.maxDistance > 2
   ) {
     throw new Error("retrieval.maxDistance must be between 0 and 2");
+  }
+  if (!Number.isInteger(resolved.candidateMultiplier) || resolved.candidateMultiplier < 1) {
+    throw new Error("retrieval.candidateMultiplier must be a positive integer");
+  }
+  if (!Number.isInteger(resolved.rrfK) || resolved.rrfK < 1) {
+    throw new Error("retrieval.rrfK must be a positive integer");
   }
   return resolved;
 }

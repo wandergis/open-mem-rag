@@ -1,6 +1,6 @@
 {
   "name": "open-mem-rag",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -10,6 +10,9 @@
   },
   "keywords": [
     "rag",
+    "hybrid-search",
+    "fts5",
+    "jieba",
     "sqlite-vec",
     "mem0",
     "ollama",
@@ -57,6 +60,7 @@
     "@hono/node-server": "^1.19.19",
     "better-sqlite3": "^12.11.1",
     "hono": "^4.13.24",
+    "jieba-wasm": "^2.4.0",
     "lucide-react": "^1.89.0",
     "mem0ai": "^3.3.1",
     "react": "^19.3.1",

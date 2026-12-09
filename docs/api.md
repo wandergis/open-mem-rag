@@ -180,7 +180,13 @@ Content-Type: application/json
       "score": 0.75,
       "distance": 0.25,
       "text": "一、退款政策 ...",
-      "snippet": "一、退款政策 ..."
+      "snippet": "一、退款政策 ...",
+      "retrieval": {
+        "vectorRank": 1,
+        "ftsRank": 2,
+        "vectorScore": 0.75,
+        "rrfScore": 0.032
+      }
     }
   ],
   "memories": [

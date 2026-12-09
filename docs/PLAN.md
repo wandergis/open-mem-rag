@@ -7,7 +7,7 @@
 - 非 PDF 文档（docx/xlsx/pptx/odt/rtf/epub/csv 等）使用 `@firecrawl/anydoc` 转 Markdown。
 - PDF 使用 `@firecrawl/pdf-inspector` 做页级分类和 Markdown 提取。
 - 文本页直接入库；扫描页/图片页默认返回 `OCR_REQUIRED`，不实现 OCR。
-- SQLite + `sqlite-vec` 做本地向量检索。
+- SQLite + `sqlite-vec` 做本地向量检索，FTS5 + jieba 做关键词混合检索。
 - 提供可注入的 Embedder / ChatModel 接口，默认适配 Ollama。
 - 提供会话历史、引用溯源、长期记忆；记忆默认使用 mem0 OSS，可切换为内置 lightweight 表。
 - 租户、认证、配额、审计由集成方负责。模块自身不读取租户请求头，不拼接租户路径。
@@ -28,6 +28,7 @@
 | 非 PDF 转 Markdown | `@firecrawl/anydoc` | MIT |
 | HTTP（仅示例适配器） | `hono` + `@hono/node-server` | MIT |
 | 存储 | `better-sqlite3` + `sqlite-vec` | MIT / MIT OR Apache-2.0 |
+| 中文分词 | `jieba-wasm` + SQLite FTS5 | MIT |
 | 本地模型 | Ollama（`bge-m3`, `qwen2.5:7b`） | MIT / 模型各自许可证 |
 | 对话网关 | OpenAI 兼容 `OpenAIChatModel`（Magpie/vLLM/LM Studio） | 无 |
 | Web 界面 | React 19 + Vite | MIT |
@@ -68,7 +69,8 @@ open-mem-rag/
 │   │   ├── chat-model.ts        # ChatModel 接口 + MockChatModel
 │   │   ├── pdf.ts               # pdf-inspector 适配 + 能力检测
 │   │   ├── ingest.ts            # 格式路由、PDF 分类、入库
-│   │   ├── retriever.ts         # 向量检索
+│   │   ├── retriever.ts         # 向量 + FTS5 + RRF 混合检索
+│   │   ├── tokenizer.ts         # jieba-wasm 中文分词
 │   │   ├── memory.ts            # lightweight 记忆（可选）
 │   │   ├── mem0.ts              # mem0 OSS 记忆适配器（默认）
 │   │   ├── chat.ts              # 召回、Prompt、流式生成、引用
@@ -256,7 +258,7 @@ CREATE VIRTUAL TABLE vec_memories USING vec0(
 
 - 工程骨架、`createRagModule`、SQLite/sqlite-vec、anydoc + pdf-inspector、normalizer、chunker。
 - HashEmbedder / MockChatModel，保证离线测试。
-- 文本 PDF、CSV 入库；检索；流式回答；引用。
+- 文本 PDF、CSV 入库；混合检索；流式回答；引用。
 - 扫描 PDF 返回 `OCR_REQUIRED`；混合 PDF 支持 reject/skip。
 
 验收：
