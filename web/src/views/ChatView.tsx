@@ -4,6 +4,7 @@ import {
   Brain,
   Check,
   Copy,
+  CornerDownRight,
   Loader2,
   Plus,
   PanelRight,
@@ -76,6 +77,7 @@ export function ChatView({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sources, setSources] = useState<Source[]>([]);
   const [memories, setMemories] = useState<MemoryItem[]>([]);
+  const [rewrite, setRewrite] = useState<{ original: string; query: string } | null>(null);
   const [selectedSource, setSelectedSource] = useState<number | null>(null);
   const [inspectorTab, setInspectorTab] = useState<"sources" | "memories">("sources");
   const [draft, setDraft] = useState("");
@@ -136,6 +138,7 @@ export function ChatView({
     setBusy(true);
     setSources([]);
     setMemories([]);
+    setRewrite(null);
     setSelectedSource(null);
     setInspectorTab("sources");
 
@@ -163,6 +166,7 @@ export function ChatView({
         if (event.type === "sources") {
           setSources(event.sources);
           setMemories(event.memories);
+          setRewrite(event.rewrite ?? null);
           setInspectorTab(event.sources.length > 0 ? "sources" : "memories");
           if (event.sources.length > 0) setSelectedSource(event.sources[0]?.index ?? null);
         } else if (event.type === "token") {
@@ -220,6 +224,7 @@ export function ChatView({
     setMessages([]);
     setSources([]);
     setMemories([]);
+    setRewrite(null);
     setSelectedSource(null);
     setError(null);
     setSessionId(makeId());
@@ -555,6 +560,14 @@ export function ChatView({
           </div>
 
           <div className="inspector-scroll">
+            {inspectorTab === "sources" && rewrite ? (
+              <div className="rewrite-note" title={`原始问题：${rewrite.original}`}>
+                <CornerDownRight size={13} />
+                <span>
+                  检索词：<strong>{rewrite.query}</strong>
+                </span>
+              </div>
+            ) : null}
             {inspectorTab === "sources" ? (
               sources.length === 0 ? (
                 <div className="panel-empty">

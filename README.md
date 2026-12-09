@@ -16,6 +16,7 @@
 - **PDF 分层处理**：`pdf-inspector` 先做页级分类和 Markdown 提取；扫描页和复杂版面可路由到 classic OCR 或 PaddleOCR-VL，未配置 OCR 时明确返回 `OCR_REQUIRED` 和页码。
 - **双轨召回**：资料检索和长期记忆并行执行，引用与记忆分开展示，避免把偏好当成事实。
 - **混合检索**：bge-m3 语义召回负责同义表达，jieba FTS5 负责型号、编号和专有词，RRF 融合两路结果。
+- **追问改写**：多轮追问复用同一个对话模型补全成独立检索问题，失败或超时自动回退，不新增模型服务。
 - **可嵌入模块**：核心是 `createRagModule()`，Hono 只是示例适配器；认证、租户、配额由集成方负责。
 - **自带工作台**：对话、资料库、记忆、设置四个页面，纸白、墨黑、青瓷、炭火四套主题，命令面板与移动端布局。
 
@@ -27,6 +28,7 @@
 - OCR 路由：`OcrProvider` 接口，支持 classic OCR 与 PaddleOCR-VL 双后端，按页路由并在失败时回退；`OCR_ALL_PAGES` 可用 PDFium WASM 绕过分类处理纯扫描件。
 - OCR 并发：Node 侧 `p-queue` 与 sidecar 内信号量双层限流，队列上限可配置。
 - 检索：`better-sqlite3` + `sqlite-vec`，默认混合检索：bge-m3 向量 + jieba-wasm FTS5 + RRF 融合。适合语义问题和型号/编号这类精确词。
+- 查询改写：`auto` 模式只在有历史且像追问时调用对话模型，改写结果仅用于检索；原始问题保留在会话里，失败时回退原文。
 - 对话：SSE 流式输出、引用编号、资料片段与召回分数、停止与重试。
 - 记忆：`mem0ai/oss` 默认，支持独立 embedding/LLM 网关、按 `userId` 隔离。
 - 适配器：Ollama Embedder、Ollama Chat、OpenAI 兼容 Chat（Magpie、vLLM、LM Studio）。
@@ -96,6 +98,13 @@ OPENAI_API_KEY=...
 OPENAI_MODEL=qwen-token-plan/glm-5.3
 EMBED_MODEL=bge-m3
 MEMORY_BACKEND=mem0
+```
+
+查询改写默认开启 `auto`，复用上面的对话模型：
+
+```bash
+QUERY_REWRITE=auto              # off | auto | always
+QUERY_REWRITE_TIMEOUT_MS=3000
 ```
 
 完整环境变量见 [docs/configuration.md](docs/configuration.md)。
@@ -168,7 +177,8 @@ const rag = createRagModule({
     embedModel: "bge-m3",
     chatModel: "qwen-token-plan/glm-5.3",
     infer: true
-  }
+  },
+  queryRewrite: { mode: "auto", timeoutMs: 3000 }
 });
 
 await rag.ingest({ filename: "manual.pdf", data: pdfBuffer });
@@ -209,7 +219,8 @@ flowchart LR
   Embed --> DB[(SQLite + sqlite-vec)]
   Chunker --> FTS[(FTS5 + jieba)]
 
-  Query[用户问题] --> Recall[并行召回]
+  Query[用户问题] --> Rewrite[追问改写<br/>复用对话模型]
+  Rewrite --> Recall[并行召回]
   DB --> Recall
   FTS --> Recall
   mem0[(mem0 OSS)] --> Recall
@@ -220,7 +231,7 @@ flowchart LR
   SSE -.偏好写入.-> mem0
 ```
 
-更细的模块边界、PDF 路由、OCR 分流、数据模型和记忆链路见 [docs/architecture.md](docs/architecture.md)。
+更细的模块边界、PDF 路由、OCR 分流、查询改写、数据模型和记忆链路见 [docs/architecture.md](docs/architecture.md)。
 
 ## HTTP API
 

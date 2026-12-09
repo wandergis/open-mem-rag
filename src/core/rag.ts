@@ -9,6 +9,7 @@ import { MemoryStore } from "./memory.js";
 import { createOcrProvider } from "./ocr.js";
 import { createPdfInspector } from "./pdf.js";
 import { Retriever } from "./retriever.js";
+import { LlmQueryRewriter, resolveQueryRewrite } from "./rewrite.js";
 import { JiebaTokenizer, type ChineseTokenizer } from "./tokenizer.js";
 import type {
   ChatBehaviorOptions,
@@ -60,6 +61,7 @@ export function createRagModule(options: RagModuleOptions): RagModule {
   const chatModel: ChatModel = options.chatModel;
   const retrieval = resolveRetrieval(options.retrieval);
   const chatOptions = resolveChat(options.chat);
+  const queryRewrite = resolveQueryRewrite(options.queryRewrite);
   const chunking = resolveChunkOptions(options.chunking);
   const onScannedPages = options.onScannedPages ?? "reject";
   if (onScannedPages !== "reject" && onScannedPages !== "skip" && onScannedPages !== "ocr") {
@@ -83,6 +85,11 @@ export function createRagModule(options: RagModuleOptions): RagModule {
   const db = new BrainDatabase(options.dbPath, embedder.dimensions);
   const tokenizer: ChineseTokenizer = options.tokenizer ?? new JiebaTokenizer();
   const retriever = new Retriever(db, embedder, tokenizer, retrieval);
+  const queryRewriter =
+    options.queryRewriter ??
+    (queryRewrite.mode === "off"
+      ? null
+      : new LlmQueryRewriter(chatModel, queryRewrite, logger));
   const memory = resolveMemoryBackend(options, db, embedder, retrieval, logger);
   const memoryEnabled = options.memory ?? true;
   const autoRemember = options.autoRemember ?? true;
@@ -132,6 +139,7 @@ export function createRagModule(options: RagModuleOptions): RagModule {
           retriever,
           memory: memoryEnabled ? memory : null,
           chatModel,
+          queryRewriter,
           options: chatOptions,
           autoRemember: memoryEnabled && autoRemember,
           logger

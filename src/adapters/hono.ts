@@ -46,6 +46,7 @@ const defaultConfig: PublicConfig = {
   pdf: { inspector: false, onScannedPages: "reject", ocr: "none", ocrAllPages: false },
   limits: { maxUploadBytes: 50 * 1024 * 1024, maxPdfPages: 300 },
   retrieval: { topK: 6, maxDistance: 0.8, hybrid: true },
+  queryRewrite: { mode: "off", timeoutMs: 3000 },
   chunking: { maxChars: 500, overlapChars: 80, maxTableChars: 1200 }
 };
 

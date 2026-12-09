@@ -39,6 +39,7 @@ npm run build
 | `test/ingest.test.ts` | 文本 PDF、CSV、去重、扫描页 reject/skip、隔离、删除 |
 | `test/chat.test.ts` | 事件顺序、历史、记忆开关、自动记忆、引用校验、错误 |
 | `test/hybrid.test.ts` | 混合检索、FTS 元数据、关闭混合、老库回填 |
+| `test/rewrite.test.ts` | 追问识别、改写调用、超时/错误回退、输出清洗 |
 | `test/ocr.test.ts` | OCR 路由、classic/VL 回退、HTTP provider 并发、全页 OCR、入库合并 |
 | `test/api.test.ts` | 上传任务、SSE、413、配置与记忆接口 |
 | `test/ollama.test.ts` | `/api/embed` 批处理、`/api/chat` NDJSON |
@@ -116,6 +117,16 @@ HYBRID_SEARCH=false
 
 老数据库打开时会自动补齐缺失的 `fts_chunks` 行。新增或删除文档时，`doc_chunks`、`vec_chunks`、`fts_chunks` 在同一个事务里更新。
 
+## 查询改写
+
+```bash
+QUERY_REWRITE=auto
+QUERY_REWRITE_TIMEOUT_MS=3000
+QUERY_REWRITE_HISTORY_TURNS=4
+```
+
+改写复用 `ChatModel`，不新增模型服务。`auto` 只在有历史且问题像追问时触发；超时或失败回退原问题。调试时把 `LOG_LEVEL=debug` 打开可以看到原问题和改写结果。
+
 ## OCR provider
 
 OCR sidecar 不在 Node 进程内运行。`RoutingOcrProvider` 按页选择 classic 或 VL，`HttpOcrProvider` 只负责 HTTP 和结果校验。
@@ -168,13 +179,14 @@ Sidecar 的 Markdown 表格转换测试不加载 PaddleOCR。真实 OCR 模型�
 1. 上传一份中文文本 PDF，确认任务状态从 processing 到 completed。
 2. 提问，确认先出现 `sources`，再逐字出现 `token`，最后 `done`。
 3. 点击引用编号，确认右侧资料卡高亮。
-4. 说一句偏好，确认记忆标签出现，刷新后仍在。
-5. 关闭记忆，再提问，确认不召回 mem0。
-6. 检查 375px 宽度：底部导航、引用浮层、提示词按钮、设置页无横向溢出。
-7. 切换纸白、墨黑、青瓷、炭火四套主题，刷新后保持。
-8. 按 `⌘K` 打开命令面板，用方向键选择、Enter 执行、Esc 关闭。
-9. 删除文档和记忆，确认列表立即更新，撤销后恢复。
-10. 检查控制台无报错。
+4. 完成一轮问答后追问“那物流呢？”，确认引用面板显示改写后的检索词；单轮问题不显示。
+5. 说一句偏好，确认记忆标签出现，刷新后仍在。
+6. 关闭记忆，再提问，确认不召回 mem0。
+7. 检查 375px 宽度：底部导航、引用浮层、提示词按钮、设置页无横向溢出。
+8. 切换纸白、墨黑、青瓷、炭火四套主题，刷新后保持。
+9. 按 `⌘K` 打开命令面板，用方向键选择、Enter 执行、Esc 关闭。
+10. 删除文档和记忆，确认列表立即更新，撤销后恢复。
+11. 检查控制台无报错。
 
 ## 调试
 

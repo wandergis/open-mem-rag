@@ -26,6 +26,45 @@ export interface ChatModel {
   stream(messages: ChatMessage[], options?: ChatStreamOptions): AsyncIterable<string>;
 }
 
+export type QueryRewriteMode = "off" | "auto" | "always";
+
+export type QueryRewriteReason =
+  | "rewritten"
+  | "skipped"
+  | "unchanged"
+  | "empty"
+  | "timeout"
+  | "error"
+  | "aborted";
+
+export interface QueryRewriteOptions {
+  /** `auto` rewrites likely follow-up questions; `off` disables it. */
+  mode?: QueryRewriteMode;
+  /** Abort the rewrite and fall back to the original query after this delay. */
+  timeoutMs?: number;
+  /** How many recent turns to send to the rewriter. */
+  maxHistoryTurns?: number;
+  /** Upper bound for the rewritten query. */
+  maxQueryChars?: number;
+}
+
+export interface QueryRewriteInput {
+  query: string;
+  history: ChatMessage[];
+  signal?: AbortSignal;
+}
+
+export interface QueryRewriteResult {
+  query: string;
+  changed: boolean;
+  reason: QueryRewriteReason;
+}
+
+/** Turns a follow-up into a standalone retrieval query. */
+export interface QueryRewriter {
+  rewrite(input: QueryRewriteInput): Promise<QueryRewriteResult>;
+}
+
 export interface Source {
   index: number;
   chunkId: number;
@@ -128,7 +167,14 @@ export interface ChatInput {
 }
 
 export type ChatEvent =
-  | { type: "sources"; sources: Source[]; memories: MemoryItem[]; sessionId: string }
+  | {
+      type: "sources";
+      sources: Source[];
+      memories: MemoryItem[];
+      sessionId: string;
+      /** Present only when the retrieval query was rewritten. */
+      rewrite?: { original: string; query: string };
+    }
   | { type: "token"; token: string }
   | {
       type: "done";
@@ -270,6 +316,10 @@ export interface RagModuleOptions {
   /** Inject a custom memory backend; takes precedence over memoryBackend. */
   memoryStore?: MemoryBackend;
   mem0?: Mem0Options;
+  /** Rewrite follow-up questions with the configured chat model. */
+  queryRewrite?: QueryRewriteOptions;
+  /** Inject a custom rewriter; takes precedence over queryRewrite. */
+  queryRewriter?: QueryRewriter;
   autoRemember?: boolean;
   maxUploadBytes?: number;
   maxPdfPages?: number;
@@ -309,5 +359,6 @@ export interface PublicConfig {
     maxDistance: number;
     hybrid: boolean;
   };
+  queryRewrite: { mode: string; timeoutMs: number };
   chunking: { maxChars: number; overlapChars: number; maxTableChars: number };
 }

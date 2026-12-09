@@ -11,6 +11,7 @@ import type {
   ChatModel,
   MemoryBackend,
   MemoryItem,
+  QueryRewriter,
   Source
 } from "./types.js";
 
@@ -19,6 +20,7 @@ export interface ChatDependencies {
   retriever: Retriever;
   memory: MemoryBackend | null;
   chatModel: ChatModel;
+  queryRewriter: QueryRewriter | null;
   options: ChatBehaviorOptions;
   autoRemember: boolean;
   logger: Logger;
@@ -43,10 +45,37 @@ export async function* chat(
   const useMemory = input.useMemory !== false;
   const topK = Math.max(1, Math.min(input.topK ?? deps.options.maxSources, 50));
 
+  const history = loadHistory(deps.db, sessionId, deps.options);
+  let searchQuery = query;
+  let rewrite: { original: string; query: string } | undefined;
+  if (deps.queryRewriter) {
+    try {
+      const result = await deps.queryRewriter.rewrite({
+        query,
+        history,
+        signal: input.signal
+      });
+      if (input.signal?.aborted) return;
+      if (result.changed) {
+        searchQuery = result.query;
+        rewrite = { original: query, query: result.query };
+        deps.logger.debug("using rewritten query for retrieval", {
+          original: query.slice(0, 120),
+          rewritten: result.query.slice(0, 120)
+        });
+      }
+    } catch (error) {
+      if (input.signal?.aborted) return;
+      deps.logger.warn("query rewrite failed; using original query", {
+        error: errorMessage(error)
+      });
+    }
+  }
+
   const [sourcesResult, memoriesResult] = await Promise.allSettled([
-    deps.retriever.search(query, { topK }),
+    deps.retriever.search(searchQuery, { topK }),
     useMemory && deps.memory && userId
-      ? deps.memory.recall(userId, query, deps.options.maxMemories)
+      ? deps.memory.recall(userId, searchQuery, deps.options.maxMemories)
       : Promise.resolve<MemoryItem[]>([])
   ]);
 
@@ -64,9 +93,14 @@ export async function* chat(
     });
   }
 
-  yield { type: "sources", sources, memories, sessionId };
+  yield {
+    type: "sources",
+    sources,
+    memories,
+    sessionId,
+    ...(rewrite ? { rewrite } : {})
+  };
 
-  const history = loadHistory(deps.db, sessionId, deps.options);
   const systemPrompt = buildSystemPrompt(sources, memories, deps.options);
   const messages: ChatMessage[] = [
     { role: "system", content: systemPrompt },

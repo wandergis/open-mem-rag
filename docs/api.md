@@ -198,9 +198,15 @@ Content-Type: application/json
       "createdAt": "2026-12-09T01:18:31.249Z"
     }
   ],
-  "sessionId": "session-1"
+  "sessionId": "session-1",
+  "rewrite": {
+    "original": "那退款呢？",
+    "query": "退款政策包含哪些条件？"
+  }
 }
 ```
+
+`rewrite` 只在检索前改写了追问时出现；原始问题仍保存在会话历史中。
 
 `token`：
 

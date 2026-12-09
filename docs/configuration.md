@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | `PORT` | `3000` | HTTP 端口 |
 | `DB_PATH` | `./data/knowledge.db` | 知识库 SQLite 文件 |
-| `APP_VERSION` | `0.9.0` | `/api/config` 里展示的版本 |
+| `APP_VERSION` | `0.10.0` | `/api/config` 里展示的版本 |
 | `LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error` |
 | `ON_SCANNED_PAGES` | `reject` | `reject`、`skip` 或 `ocr` |
 | `OCR_ALL_PAGES` | `false` | 全页 OCR，跳过原生 PDF 分类；页数用 PDFium WASM 读取 |
@@ -101,6 +101,16 @@ classic sidecar 在 `sidecars/classic-ocr/`，使用 PaddleOCR PP-StructureV3，
 | `CHUNK_OVERLAP_CHARS` | `80` | 切片重叠 |
 | `CHUNK_MAX_TABLE_CHARS` | `1200` | 表格保护上限 |
 
+### 查询改写
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `QUERY_REWRITE` | `auto` | `off`、`auto` 或 `always`；复用对话模型，无新增服务 |
+| `QUERY_REWRITE_TIMEOUT_MS` | `3000` | 改写超时，超时后使用原问题 |
+| `QUERY_REWRITE_HISTORY_TURNS` | `4` | 改写时参考的最近轮数 |
+
+`auto` 只在有历史且问题像追问时触发，单轮问题和独立问题不增加模型调用。
+
 ## 配置示例
 
 ### 全部本地 Ollama
@@ -177,6 +187,7 @@ createRagModule({
   memoryStore,          // 注入自定义 MemoryBackend
   chunking: { maxChars: 500, overlapChars: 80, maxTableChars: 1200 },
   retrieval: { topK: 6, maxDistance: 0.8, hybrid: true, candidateMultiplier: 4, rrfK: 60 },
+  queryRewrite: { mode: "auto", timeoutMs: 3000, maxHistoryTurns: 4 },
   chat: {
     maxHistoryMessages: 12,
     maxHistoryChars: 6000,
@@ -198,7 +209,7 @@ createRagModule({
 
 ```json
 {
-  "app": { "name": "open-mem-rag", "version": "0.9.0" },
+  "app": { "name": "open-mem-rag", "version": "0.10.0" },
   "chat": { "provider": "openai", "model": "qwen-token-plan/glm-5.3" },
   "embedding": { "provider": "ollama", "model": "bge-m3", "dimensions": 1024 },
   "memory": { "backend": "mem0", "enabled": true, "infer": true },
@@ -210,6 +221,7 @@ createRagModule({
   },
   "limits": { "maxUploadBytes": 52428800, "maxPdfPages": 300 },
   "retrieval": { "topK": 6, "maxDistance": 0.8, "hybrid": true },
+  "queryRewrite": { "mode": "auto", "timeoutMs": 3000 },
   "chunking": { "maxChars": 500, "overlapChars": 80, "maxTableChars": 1200 }
 }
 ```

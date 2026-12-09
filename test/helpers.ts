@@ -34,6 +34,7 @@ export function createTestRag(overrides: Partial<RagModuleOptions> = {}): RagMod
     autoRemember: true,
     logger: silentLogger,
     retrieval: { topK: 6, maxDistance: 0.9 },
+    queryRewrite: { mode: "off" },
     ...overrides
   });
 }

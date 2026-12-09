@@ -7,6 +7,11 @@ export { MemoryStore } from "./core/memory.js";
 export { Mem0MemoryStore, createMem0MemoryStore } from "./core/mem0.js";
 export { JiebaTokenizer } from "./core/tokenizer.js";
 export {
+  LlmQueryRewriter,
+  resolveQueryRewrite,
+  shouldRewriteQuery
+} from "./core/rewrite.js";
+export {
   HttpOcrProvider,
   RoutingOcrProvider,
   createOcrProvider

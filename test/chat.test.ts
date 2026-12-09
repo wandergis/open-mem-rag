@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MockChatModel } from "../src/core/chat-model.js";
-import type { ChatEvent, ChatMessage } from "../src/core/types.js";
+import type { ChatEvent, ChatMessage, QueryRewriter } from "../src/core/types.js";
 import { createTestRag, loadFixture } from "./helpers.js";
 
 async function collect(events: AsyncIterable<ChatEvent>): Promise<ChatEvent[]> {
@@ -52,6 +52,59 @@ describe("chat", () => {
       expect(second.some((message) => message.role === "user" && message.content === "第一轮问题")).toBe(true);
       expect(second.some((message) => message.role === "assistant" && message.content === "收到的回答 [1]")).toBe(true);
       expect(second.at(-1)?.content).toBe("第二轮问题");
+    } finally {
+      await rag.close();
+    }
+  });
+
+  it("uses the rewritten query for retrieval and exposes it", async () => {
+    const seen: string[] = [];
+    const queryRewriter: QueryRewriter = {
+      async rewrite({ query, history }) {
+        seen.push(query);
+        if (history.length === 0) {
+          return { query, changed: false, reason: "skipped" };
+        }
+        return {
+          query: "退款政策包含哪些条件？",
+          changed: true,
+          reason: "rewritten"
+        };
+      }
+    };
+    const rag = createTestRag({ queryRewriter });
+    try {
+      await rag.ingest({ filename: "text-zh.pdf", data: loadFixture("text-zh.pdf") });
+      await collect(rag.chat({ query: "物流时效怎么计算？", sessionId: "s1" }));
+      const events = await collect(
+        rag.chat({ query: "那退款呢？", sessionId: "s1" })
+      );
+      const sources = events.find((event) => event.type === "sources");
+      expect(sources?.type).toBe("sources");
+      if (sources?.type === "sources") {
+        expect(sources.rewrite).toEqual({
+          original: "那退款呢？",
+          query: "退款政策包含哪些条件？"
+        });
+        expect(sources.sources.some((source) => source.text.includes("退款"))).toBe(true);
+      }
+      expect(seen).toEqual(["物流时效怎么计算？", "那退款呢？"]);
+    } finally {
+      await rag.close();
+    }
+  });
+
+  it("falls back when a custom rewriter throws", async () => {
+    const queryRewriter: QueryRewriter = {
+      async rewrite() {
+        throw new Error("rewriter down");
+      }
+    };
+    const rag = createTestRag({ queryRewriter });
+    try {
+      const events = await collect(rag.chat({ query: "你好" }));
+      expect(events.some((event) => event.type === "error")).toBe(false);
+      expect(events.at(-1)?.type).toBe("done");
     } finally {
       await rag.close();
     }

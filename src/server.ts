@@ -5,7 +5,7 @@ import { OllamaChatModel, OllamaEmbedder } from "./adapters/ollama.js";
 import { OpenAIChatModel } from "./adapters/openai.js";
 import { createPdfInspector } from "./core/pdf.js";
 import { createRagModule } from "./core/rag.js";
-import type { PublicConfig } from "./core/types.js";
+import type { PublicConfig, QueryRewriteMode } from "./core/types.js";
 
 try {
   // Node 22 can load .env directly; ignore when the file is absent.
@@ -93,6 +93,15 @@ const ocr = {
   routeComplexPages: process.env.OCR_ROUTE_COMPLEX_PAGES === "true"
 };
 
+const queryRewriteMode = (
+  process.env.QUERY_REWRITE ?? "auto"
+).toLowerCase() as QueryRewriteMode;
+const queryRewrite = {
+  mode: queryRewriteMode,
+  timeoutMs: Number(process.env.QUERY_REWRITE_TIMEOUT_MS ?? 3000),
+  maxHistoryTurns: Number(process.env.QUERY_REWRITE_HISTORY_TURNS ?? 4)
+};
+
 const retrieval = {
   topK: Number(process.env.TOP_K ?? 6),
   maxDistance: Number(process.env.MAX_DISTANCE ?? 0.8),
@@ -141,11 +150,12 @@ const rag = createRagModule({
   maxUploadBytes,
   maxPdfPages,
   chunking,
-  retrieval
+  retrieval,
+  queryRewrite
 });
 
 const publicConfig: PublicConfig = {
-  app: { name: "open-mem-rag", version: process.env.APP_VERSION ?? "0.9.0" },
+  app: { name: "open-mem-rag", version: process.env.APP_VERSION ?? "0.10.0" },
   chat: {
     provider: chatProvider,
     model:
@@ -174,6 +184,10 @@ const publicConfig: PublicConfig = {
     topK: retrieval.topK,
     maxDistance: retrieval.maxDistance,
     hybrid: retrieval.hybrid
+  },
+  queryRewrite: {
+    mode: queryRewriteMode,
+    timeoutMs: queryRewrite.timeoutMs
   },
   chunking
 };

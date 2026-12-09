@@ -285,7 +285,7 @@ CREATE VIRTUAL TABLE vec_memories USING vec0(
 ### M2：真实模型与会话
 
 - Ollama `bge-m3` / `qwen2.5:7b` 适配器。
-- `num_ctx=8192`、字符预算、query rewrite（可选）、引用校验。
+- `num_ctx=8192`、字符预算、query rewrite（auto）、引用校验。
 - 会话历史、长期记忆；`num_ctx` 和上下文预算可配置。
 
 验收：

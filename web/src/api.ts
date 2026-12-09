@@ -10,6 +10,7 @@ export interface PublicConfig {
     maxDistance: number;
     hybrid: boolean;
   };
+  queryRewrite: { mode: string; timeoutMs: number };
   chunking: { maxChars: number; overlapChars: number; maxTableChars: number };
 }
 
@@ -52,7 +53,13 @@ export interface MemoryItem {
 }
 
 export type ChatEvent =
-  | { type: "sources"; sources: Source[]; memories: MemoryItem[]; sessionId: string }
+  | {
+      type: "sources";
+      sources: Source[];
+      memories: MemoryItem[];
+      sessionId: string;
+      rewrite?: { original: string; query: string };
+    }
   | { type: "token"; token: string }
   | {
       type: "done";

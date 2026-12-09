@@ -213,6 +213,20 @@ export function SettingsView({
                       label="混合检索"
                       value={config.retrieval.hybrid ? "向量 + 关键词" : "纯向量"}
                     />
+                    <Row
+                      label="查询改写"
+                      value={
+                        config.queryRewrite?.mode === "auto"
+                          ? "自动（追问时）"
+                          : config.queryRewrite?.mode === "always"
+                            ? "始终"
+                            : "关闭"
+                      }
+                    />
+                    <Row
+                      label="改写超时"
+                      value={`${config.queryRewrite?.timeoutMs ?? 0} ms`}
+                    />
                     <Row label="默认 Top K" value={config.retrieval.topK} />
                     <Row label="最大距离" value={config.retrieval.maxDistance} />
                     <Row label="切片长度" value={`${config.chunking.maxChars} 字`} />

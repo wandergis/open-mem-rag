@@ -25,8 +25,9 @@ flowchart TB
   end
 
   subgraph Chat[对话]
-    Q[query] --> R1[Retriever.search]
-    Q --> R2[MemoryBackend.recall]
+    Q[query] --> RW[QueryRewriter<br/>复用 ChatModel]
+    RW --> R1[Retriever.search]
+    RW --> R2[MemoryBackend.recall]
     R1 --> H
     R1 --> T
     R2 --> M[(mem0 或 memories / vec_memories)]
@@ -54,6 +55,7 @@ flowchart TB
 | `core/normalize.ts` | 去除 `<u>`、合并拆分标题、清理空白 |
 | `core/chunker.ts` | 标题面包屑、表格保护、递归切分、重叠 |
 | `core/retriever.ts` | query embedding + vector KNN + FTS + RRF |
+| `core/rewrite.ts` | 追问改写，复用 ChatModel，超时或失败回退原问题 |
 | `core/tokenizer.ts` | jieba-wasm 中文分词，供 FTS5 使用 |
 | `core/memory.ts` | 内置 lightweight 记忆后端 |
 | `core/mem0.ts` | mem0 OSS 适配器，embedding/LLM 可分离 |
@@ -305,6 +307,26 @@ rrf(chunk) = 1 / (rrfK + vectorRank) + 1 / (rrfK + ftsRank)
 
 Jieba 只服务 FTS，不参与切片和 embedding。切片继续使用字符、标题和中文标点；bge-m3 直接处理原文。
 
+## 查询改写
+
+`core/chat.ts` 在检索前加载最近会话历史，并把当前问题交给 `QueryRewriter`。默认实现 `LlmQueryRewriter` 复用同一个 `ChatModel`，因此不增加模型进程或外部服务。
+
+```text
+最近历史 + 当前问题
+→ ChatModel（temperature=0，短输出）
+→ 独立检索问题
+→ Retriever.search / MemoryBackend.recall
+```
+
+行为约定：
+
+- `mode="auto"`（默认）只在有历史且问题像追问时触发，例如“那退款呢”“这个怎么算”“多久？”。
+- `mode="always"` 强制每次改写；`mode="off"` 完全关闭。
+- 改写超时默认 3000 ms；超时、模型报错或空输出时使用原问题，不阻塞回答。
+- 原始问题用于会话存储、界面展示和自动记忆判断；改写结果只用于检索与记忆召回。
+- `sources` 事件在发生改写时附带 `rewrite: { original, query }`，前端在引用面板显示实际检索词。
+- 自定义实现可注入 `queryRewriter`，便于接入别的改写策略或测试。
+
 ## Prompt 隔离
 
 参考文档和用户记忆分别放在两个 JSON 块中：
@@ -328,7 +350,8 @@ System prompt 要求：
 - 一个模块实例对应一个逻辑租户或知识库。
 - `close()` 关闭模块自己的 SQLite；mem0 没有公开 `close()`。
 - 不在模块内读取 `process.env` 或租户 header；配置由调用方传入。
-- 对话请求支持 `AbortSignal`，HTTP 层在客户端断开时取消上游流。
+- 对话请求支持 `AbortSignal`，HTTP 层在客户端断开时取消上游流；查询改写共用同一个取消信号。
+- 查询改写复用 ChatModel，不新增模型服务；默认超时 2 秒并回退原问题。
 - OCR 模型不进核心进程：`HttpOcrProvider` 用 `p-queue` 限制出站并发和等待队列，sidecar 内再用 `asyncio.Semaphore` 限制推理并发。
 - `OCR_ALL_PAGES` 用 PDFium WASM 读取页数，再把整本 PDF 交给 OCR provider；文本 PDF 默认仍走原生解析。
 

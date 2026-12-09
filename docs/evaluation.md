@@ -115,4 +115,4 @@ HashEmbedder 是词面模型，不能代表真实语义能力。它主要用于 
 
 ## 下一步
 
-评估集已经就绪，下一项可以按 [ROADMAP.md](ROADMAP.md) 做 reranker 或 query rewrite。先用 `npm run eval:real` 记录 bge-m3 基线，再比较候选方案。
+查询改写已实现，但现有 47 条用例都是单轮问题，无法体现改写收益。下一步补一组带历史的追问用例，比较 recall@6、改写触发率和首 token 延迟，再决定 `auto` 的默认值。reranker 仍按 [ROADMAP.md](ROADMAP.md) 单独评估；先用 `npm run eval:real` 记录 bge-m3 基线。
