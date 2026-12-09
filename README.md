@@ -239,6 +239,7 @@ scripts/       # Magpie 冒烟与完整 E2E
 - [配置与环境变量](docs/configuration.md)
 - [HTTP API 与 SSE](docs/api.md)
 - [开发、测试与调试](docs/development.md)
+- [路线图与优化项](docs/ROADMAP.md)
 - [实施计划](docs/PLAN.md)
 - [AGENTS.md](AGENTS.md)：给 AI 编码代理的仓库说明
 - [CONTRIBUTING.md](CONTRIBUTING.md)：贡献指南

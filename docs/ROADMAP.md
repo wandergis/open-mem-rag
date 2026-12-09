@@ -1,0 +1,132 @@
+# 路线图与优化项
+
+这份文档记录后续可能做的迭代。原则是**先测量，再优化**，不为“看起来更完整”而堆功能。
+
+当前版本 `0.5.0` 已经具备：
+
+- 文本 PDF、Office、EPUB、CSV 入库
+- bge-m3 向量 + jieba FTS5 混合检索 + RRF
+- 引用溯源、SSE 对话
+- mem0 OSS 长期记忆
+- 资料库、记忆、设置和移动端工作台
+
+后续按 P0、P1、P2 排序。
+
+## P0：下一轮优先
+
+| 项目 | 为什么 | 验收 |
+| --- | --- | --- |
+| 检索评估集 | 没有标注集就无法判断 reranker、查询改写是否真的有效 | 50 到 100 条中文问答，覆盖同义词、型号、表格、跨段问题 |
+| Reranker | RRF 只解决召回融合，不能判断最终相关性 | 候选 20 条重排到 6 条，recall@6 与 nDCG@10 提升，超时自动降级 |
+| 查询改写 | 多轮追问里的“那退款呢”缺少上下文 | 用最近对话改写 query，保留原问题，失败时回退原文 |
+| FTS 调优 | 中文 2 字词、型号、专有名词仍可能召回不稳 | jieba 自定义词典、短语查询、字段权重、FTS highlight |
+| 引用可定位 | 当前能显示片段，不能跳到原文位置 | 引用卡片可打开文档页并高亮对应段落 |
+| 入库任务持久化 | 进程重启会丢失任务状态 | 任务落 SQLite，重启后继续或明确失败，可查询进度 |
+
+### 评估指标
+
+建议先固定一组指标，再改检索：
+
+- `recall@6`：正确片段是否进入前 6
+- `nDCG@10`：排序质量
+- `citation accuracy`：回答引用是否指向真正依据
+- `answer faithfulness`：回答是否只使用资料
+- `p95 first token`：首 token 延迟
+- `ingest p95`：单文档入库耗时
+
+初始目标可以是 `recall@6 >= 0.9`、`citation accuracy >= 0.95`，但先以真实基线为准。
+
+### Reranker 方案
+
+候选实现：
+
+1. `bge-reranker-v2-m3` 通过 llama.cpp 或 ONNX 服务。
+2. 独立 rerank HTTP 适配器，支持超时、并发上限和熔断。
+3. 不引入 AGPL/GPL 依赖。
+
+接口建议：
+
+```ts
+interface Reranker {
+  rerank(query: string, candidates: Source[], topK: number): Promise<Source[]>;
+}
+```
+
+RRF 之后重排，失败时保留原顺序。
+
+### FTS 调优方向
+
+- 加载领域词典，补充产品名、合同字段和内部缩写。
+- 对型号和编号使用短语查询，避免被拆成过宽的单字。
+- 给标题、章节路径和正文不同权重。
+- 返回 FTS highlight，用于引用卡片高亮。
+- 评估 OR 查询与 AND 查询在不同问题类型上的表现。
+
+## P1：有明确需求后做
+
+| 项目 | 说明 |
+| --- | --- |
+| OCR Provider | 保留 `OCR_REQUIRED` 语义，新增可注入的扫描页处理接口；候选为 PaddleOCR-VL sidecar，不在核心进程内加载模型 |
+| 认证与租户 | API key/JWT、租户注册、配额、按租户 `dbPath`、文档级 ACL |
+| 持久任务队列 | 入库和记忆写入可恢复，支持取消、重试、进度和失败原因 |
+| 流式上传 | 不把整个文件读进内存；限制大小、页数、MIME 和压缩炸弹 |
+| 可观测性 | 结构化日志、请求 ID、模型延迟、FTS/向量召回数、OCR 队列深度、每租户 token 用量 |
+| 记忆治理 | 用户查看/删除/导出记忆、PII 脱敏、记忆同意开关和保留期 |
+| 备份与迁移 | 每租户 schema 版本、`VACUUM INTO` 备份、恢复演练、静态加密 |
+| 部署 | Dockerfile、compose 示例（Ollama、llama-server、应用）、健康检查和资源限制 |
+| PDF 页面预览 | 引用跳转到原 PDF 页；需要页面图片或 PDF viewer，仍不引入 AGPL PDF 库 |
+| OpenAPI | 为 HTTP API 生成规范文档，附 curl 示例 |
+
+### OCR 的边界
+
+OCR 不进入核心依赖。建议形态：
+
+```ts
+interface OcrProvider {
+  ocrPages(input: { pdf: Buffer; pages: number[] }): Promise<Array<{
+    pageNo: number;
+    markdown: string;
+  }>>;
+}
+```
+
+由集成方提供实现。核心只负责识别 `OCR_REQUIRED`、传递页码和合并结果。
+
+## P2：规模或产品需要时再做
+
+| 项目 | 说明 |
+| --- | --- |
+| 多副本 | SQLite 单实例不适合共享写入；评估 Postgres + pgvector、libSQL/Turso 或按租户分片 |
+| SDK | Node SDK、浏览器 SDK、Python 客户端 |
+| Webhook | 文档入库完成、任务失败、记忆更新事件 |
+| 多查询与 HyDE | 对复杂问题生成多个检索查询，成本更高，需要评估收益 |
+| 会话摘要 | 长对话压缩，控制 `maxHistoryChars` 和上下文预算 |
+| 分享与导出 | 会话导出 Markdown、引用导出、只读分享链接 |
+| 负载与模糊测试 | 并发上传、长 PDF、损坏 PDF、超大表格、恶意提示词 |
+| 供应链 | SBOM、依赖许可证扫描、镜像扫描、模型文件哈希 |
+| 国际化 | 英文 UI 和英文文档，检索仍以中文为主 |
+| 插件化适配器 | Embedding、Chat、Reranker、OCR 的独立 provider 包 |
+
+## 不建议现在做
+
+- 不要为了“完整”引入通用 Agent 框架。
+- 不要在核心进程内加载 OCR 模型。
+- 不要在没有评估集的情况下连续调 RRF 参数。
+- 不要把 SQLite 换成 Postgres，除非部署确实需要多副本。
+- 不要为少量页面加复杂设计系统或组件库。
+
+## 选择下一项的方法
+
+1. 用真实文档建立评估集。
+2. 记录当前 recall、citation accuracy 和延迟。
+3. 只做影响最大的一项。
+4. 用同一评估集对比，不靠主观感觉。
+5. 保留回退开关，例如 `HYBRID_SEARCH=false`。
+
+## 相关文档
+
+- [架构与数据模型](architecture.md)
+- [配置](configuration.md)
+- [HTTP API](api.md)
+- [开发与测试](development.md)
+- [实施计划](PLAN.md)

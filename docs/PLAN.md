@@ -314,3 +314,5 @@ CREATE VIRTUAL TABLE vec_memories USING vec0(
 - macOS x64 无法直接加载 `pdf-inspector` 预编译包；本地用 anydoc 兜底，Linux CI 测 pdf-inspector。
 - SQLite 单实例；多副本、跨节点共享需要集成方自行分片或替换存储。
 - 记忆默认是 mem0 OSS；没有接 mem0 的图谱/额外托管能力。mem0 没有公开 close，模块实例数量要有界；需要完全无 mem0 依赖时用 `memoryBackend: "lightweight"`。
+
+后续优化项见 [ROADMAP.md](ROADMAP.md)。

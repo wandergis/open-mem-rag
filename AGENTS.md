@@ -102,6 +102,7 @@ Update the matching doc when behavior changes:
 - Env vars and providers: `docs/configuration.md`
 - HTTP endpoints and SSE: `docs/api.md`
 - Dev workflow and UI verification: `docs/development.md`
+- Roadmap and deferred work: `docs/ROADMAP.md`
 - Plan and milestones: `docs/PLAN.md`
 
 Keep README user-facing and concise. Put deep details in `docs/`.
