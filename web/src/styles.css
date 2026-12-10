@@ -1331,6 +1331,21 @@ pre {
   font-size: 10.5px;
 }
 
+.doc-file-action {
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--faint);
+  font: inherit;
+  font-size: 9.5px;
+  cursor: pointer;
+}
+
+.doc-file-action:hover {
+  border-color: var(--seal);
+  color: var(--seal);
+}
+
 .doc-status {
   color: var(--jade);
   font-family: var(--font-mono);
@@ -2222,6 +2237,79 @@ kbd {
   white-space: pre-wrap;
 }
 
+.document-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.document-toggle {
+  padding: 4px 7px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.document-toggle:hover {
+  border-color: var(--seal);
+  color: var(--seal);
+}
+
+.document-viewer-body {
+  overflow: auto;
+  padding: 24px;
+}
+
+.document-source {
+  max-width: 820px;
+  margin: 0 auto;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+
+.document-markdown {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.document-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 260px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.document-empty strong {
+  color: var(--ink-2);
+}
+
+.document-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.document-download:hover {
+  border-color: var(--seal);
+  color: var(--seal);
+}
+
 .theme-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2398,6 +2486,10 @@ kbd {
 
   .pdf-modal-body {
     padding: 0;
+  }
+
+  .document-viewer-body {
+    padding: 16px;
   }
 
   .pdf-stage {

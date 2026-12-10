@@ -78,8 +78,8 @@ sidecars/paddleocr-vl/ PaddleOCR-VL sidecar for llama-server
 - Keep `fts_chunks.rowid` aligned with `doc_chunks.id`; update FTS in the same transaction as chunks and vectors.
 - `HYBRID_SEARCH=false` must degrade to vector-only retrieval.
 - OCR stays behind `OcrProvider`. Node must not load OCR models. `@hyzyla/pdfium` WASM is used only for page counting in `ocrAllPages`.
-- Original PDFs are stored by the example Hono layer in `FILES_DIR/<docId>.pdf`. Keep the file endpoint behind integration-level auth; do not serve `data/files` as a public static directory.
-- The citation viewer is lazy-loaded (`PdfCitationViewer`). Keep EmbedPDF out of the initial bundle; fall back to the text snippet when the original file is missing.
+- Original uploads are stored by the example Hono layer in `FILES_DIR/<docId>` (legacy PDFs may be `<docId>.pdf`). Keep the file endpoint behind integration-level auth; do not serve `data/files` as a public static directory.
+- PDF viewing is lazy-loaded (`PdfCitationViewer`). Keep EmbedPDF out of the initial bundle; Markdown/TXT use the text viewer; other formats fall back to download.
 - `ocrAllPages` requires `onScannedPages="ocr"` and bypasses pdf-inspector classification.
 - Classic vs VL routing is per page: tables, formulas and complex layout go to VL; simple scans go to classic.
 - Missing OCR page results must throw `OCR_FAILED`; never silently drop a page.

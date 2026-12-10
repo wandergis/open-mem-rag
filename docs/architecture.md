@@ -62,7 +62,7 @@ flowchart TB
 | `core/chat.ts` | 双轨召回、Prompt 拼装、SSE 事件、引用校验 |
 | `adapters/ollama.ts` | Ollama embedder 与 `/api/chat` |
 | `adapters/openai.ts` | OpenAI 兼容 `/v1/chat/completions`，接 Magpie/vLLM/LM Studio |
-| `adapters/hono.ts` | 示例 HTTP 路由、任务状态、记忆管理、原始 PDF 存储与下载 |
+| `adapters/hono.ts` | 示例 HTTP 路由、任务状态、记忆管理、原始文件存储与下载 |
 
 ## PDF 路由
 
@@ -271,7 +271,7 @@ mem0 使用独立的 `${dbPath}.mem0.db`，包含它自己的向量表和可选�
 
 ## 原文存储与引用定位
 
-核心模块只处理文本、切片和向量，不保存原始文件。示例 Hono 层在 PDF 入库成功后，把原始字节写到 `FILES_DIR/<docId>.pdf`，并通过 `GET /api/documents/:id/file` 提供给前端。核心模块仍保持存储无关。
+核心模块只处理文本、切片和向量，不保存原始文件。示例 Hono 层在入库成功后，把原始字节写到 `FILES_DIR/<docId>`，并通过 `GET /api/documents/:id/file` 提供给前端。核心模块仍保持存储无关。
 
 引用查看器的链路：
 
@@ -288,7 +288,8 @@ mem0 使用独立的 `${dbPath}.mem0.db`，包含它自己的向量表和可选�
 - 原文读取失败时保留资料卡里的完整片段，作为降级展示。
 - 示例服务没有认证；文件端点在生产环境必须由集成方加权限控制。
 - 当前文件端点按整文件读入内存，适合 PoC；生产建议改流式响应或 Range 下载。
-- 当前只保存 PDF；Office、EPUB、CSV、Markdown、TXT 继续使用文本片段。
+- 所有上传格式都保存原文件；资料库对 PDF 使用 EmbedPDF，对 Markdown/TXT/CSV 使用文本弹层，其他格式提供下载。旧文档没有保存原文时，重新上传同一文件即可补存。
+- 文件端点按扩展名/MIME 设置 `Content-Type`；非文本、非 PDF 格式以附件下载。
 
 ## 双轨召回
 

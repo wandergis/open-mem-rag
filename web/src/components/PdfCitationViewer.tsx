@@ -6,12 +6,15 @@ import { Stage, stagePlugin, useStage } from "@embedpdf/react/stage";
 import { RenderLayer, renderPlugin } from "@embedpdf/react/render";
 import { SearchLayer, searchPlugin, useSearch } from "@embedpdf/react/search";
 import { localEngine } from "@embedpdf/engine";
-import type { Source } from "../api";
 
 const plugins = [stagePlugin(), renderPlugin(), searchPlugin()];
 
 interface PdfCitationViewerProps {
-  source: Source;
+  docId: string;
+  docName: string;
+  pageNo?: number | null;
+  highlightText?: string;
+  fallbackText?: string;
   onClose: () => void;
 }
 
@@ -48,16 +51,14 @@ function CitationNavigator({ pageNo, text }: { pageNo: number | null; text: stri
   return null;
 }
 
-function citationSearchText(source: Source): string {
-  const raw = (source.text || source.snippet)
-    .replace(/<!--.*?-->/g, " ")
-    .replace(/[#>*`_|]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  return raw.slice(0, 36);
-}
-
-export default function PdfCitationViewer({ source, onClose }: PdfCitationViewerProps) {
+export default function PdfCitationViewer({
+  docId,
+  docName,
+  pageNo = null,
+  highlightText = "",
+  fallbackText = "",
+  onClose
+}: PdfCitationViewerProps) {
   const [bytes, setBytes] = useState<Uint8Array | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -81,13 +82,15 @@ export default function PdfCitationViewer({ source, onClose }: PdfCitationViewer
     const controller = new AbortController();
     setBytes(null);
     setError(null);
-    fetch(`/api/documents/${encodeURIComponent(source.docId)}/file`, {
+    fetch(`/api/documents/${encodeURIComponent(docId)}/file`, {
       signal: controller.signal
     })
       .then(async (response) => {
         if (!response.ok) {
           throw new Error(
-            response.status === 404 ? "这份资料没有保存原始 PDF。" : `加载原文失败 (${response.status})`
+            response.status === 404
+              ? "这份资料没有保存原始文件。"
+              : `加载原文失败 (${response.status})`
           );
         }
         setBytes(new Uint8Array(await response.arrayBuffer()));
@@ -97,7 +100,7 @@ export default function PdfCitationViewer({ source, onClose }: PdfCitationViewer
         setError(caught instanceof Error ? caught.message : String(caught));
       });
     return () => controller.abort();
-  }, [source.docId]);
+  }, [docId]);
 
   return createPortal(
     <div className="pdf-modal-backdrop" onClick={onClose}>
@@ -111,9 +114,9 @@ export default function PdfCitationViewer({ source, onClose }: PdfCitationViewer
         <header className="pdf-modal-head">
           <div className="pdf-modal-title">
             <FileText size={15} />
-            <span id="pdf-modal-title">{source.docName}</span>
+            <span id="pdf-modal-title">{docName}</span>
             <span className="pdf-modal-meta">
-              {source.pageNo ? `第 ${source.pageNo} 页` : "页码未知"}
+              {pageNo ? `第 ${pageNo} 页` : "原文"}
             </span>
           </div>
           <button
@@ -132,8 +135,12 @@ export default function PdfCitationViewer({ source, onClose }: PdfCitationViewer
             <div className="pdf-fallback">
               <AlertTriangle size={20} />
               <strong>{error}</strong>
-              <span>下面保留本轮命中的原文片段，可继续核对。</span>
-              <pre>{source.text}</pre>
+              {fallbackText ? (
+                <>
+                  <span>下面保留本轮命中的原文片段，可继续核对。</span>
+                  <pre>{fallbackText}</pre>
+                </>
+              ) : null}
             </div>
           ) : !bytes ? (
             <div className="pdf-loading">
@@ -147,7 +154,7 @@ export default function PdfCitationViewer({ source, onClose }: PdfCitationViewer
               initialDocuments={[
                 {
                   source: { kind: "bytes", bytes },
-                  name: source.docName
+                  name: docName
                 }
               ]}
             >
@@ -159,7 +166,7 @@ export default function PdfCitationViewer({ source, onClose }: PdfCitationViewer
                   </div>
                 }
               >
-                <CitationNavigator pageNo={source.pageNo} text={citationSearchText(source)} />
+                <CitationNavigator pageNo={pageNo} text={highlightText} />
                 <Stage className="pdf-stage">
                   {() => (
                     <>

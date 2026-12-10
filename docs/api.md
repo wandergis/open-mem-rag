@@ -124,15 +124,15 @@ GET /api/documents
 }
 ```
 
-`fileAvailable` 表示 `FILES_DIR` 中是否存在该文档的原始 PDF。
+`fileAvailable` 表示 `FILES_DIR` 中是否存在该文档的原始文件。
 
-## 原始 PDF
+## 原始文件
 
 ```http
 GET /api/documents/:id/file
 ```
 
-返回 `application/pdf`，用于引用查看器。文件不存在或 `FILES_DIR` 未配置时返回 404。
+按文档扩展名和 MIME 返回内容：PDF 为 `application/pdf`，Markdown 为 `text/markdown`，TXT/CSV 为文本类型，其他格式作为附件下载。文件不存在或 `FILES_DIR` 未配置时返回 404。
 
 示例服务不包含认证；生产接入时必须在外层保护这个端点，避免未授权下载原文。
 

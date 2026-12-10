@@ -65,6 +65,15 @@ const PROMPTS = [
   "物流时效怎么计算？"
 ];
 
+function citationSearchText(source: Source): string {
+  const raw = (source.text || source.snippet)
+    .replace(/<!--.*?-->/g, " ")
+    .replace(/[#>*`_|]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return raw.slice(0, 36);
+}
+
 export function ChatView({
   visible,
   config,
@@ -683,7 +692,11 @@ export function ChatView({
         >
           <PdfCitationViewer
             key={`${viewerSource.docId}:${viewerSource.chunkId}`}
-            source={viewerSource}
+            docId={viewerSource.docId}
+            docName={viewerSource.docName}
+            pageNo={viewerSource.pageNo}
+            highlightText={citationSearchText(viewerSource)}
+            fallbackText={viewerSource.text}
             onClose={() => setViewerSource(null)}
           />
         </Suspense>

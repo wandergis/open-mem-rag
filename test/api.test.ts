@@ -100,6 +100,40 @@ describe("Hono adapter", () => {
     }
   });
 
+  it("stores Markdown originals and serves them as text", async () => {
+    const filesDir = mkdtempSync(join(tmpdir(), "open-mem-rag-files-"));
+    const rag = createTestRag();
+    const app = createHonoApp(rag, { logger: silentLogger, filesDir });
+    const markdown = "# 供应商准入\n\n供应商必须在签约前完成安全评估。";
+    try {
+      const form = new FormData();
+      form.append(
+        "file",
+        new File([markdown], "vendor.md", { type: "text/markdown" })
+      );
+      const upload = await app.request("/api/documents/ingest", {
+        method: "POST",
+        body: form
+      });
+      const { taskId } = (await upload.json()) as { taskId: string };
+      const task = await waitForTask(app, taskId);
+      const result = task.result as { docId: string };
+
+      const file = await app.request(`/api/documents/${result.docId}/file`);
+      expect(file.status).toBe(200);
+      expect(file.headers.get("content-type")).toContain("text/markdown");
+      expect(await file.text()).toBe(markdown);
+
+      const listed = (await (await app.request("/api/documents")).json()) as {
+        documents: Array<{ fileAvailable: boolean }>;
+      };
+      expect(listed.documents[0]?.fileAvailable).toBe(true);
+    } finally {
+      await rag.close();
+      rmSync(filesDir, { recursive: true, force: true });
+    }
+  });
+
   it("streams chat SSE events", async () => {
     const rag = createTestRag();
     const app = createHonoApp(rag, { logger: silentLogger });

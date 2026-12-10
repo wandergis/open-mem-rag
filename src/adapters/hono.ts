@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { extname, join } from "node:path";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
@@ -120,11 +120,11 @@ export function createHonoApp(
       void rag
         .ingest({ data, filename: file.name, mime: file.type || undefined })
         .then(async (result) => {
-          if (filesDir && isPdfUpload(file.name, file.type) && isSafeDocId(result.docId)) {
+          if (filesDir && isSafeDocId(result.docId)) {
             try {
-              await writeFile(join(filesDir, `${result.docId}.pdf`), data);
+              await writeFile(join(filesDir, result.docId), data);
             } catch (error) {
-              logger.warn("failed to store original PDF", {
+              logger.warn("failed to store original file", {
                 docId: result.docId,
                 error: error instanceof Error ? error.message : String(error)
               });
@@ -220,9 +220,7 @@ export function createHonoApp(
     return c.json({
       documents: documents.map((document) => ({
         ...document,
-        fileAvailable: Boolean(
-          filesDir && existsSync(join(filesDir, `${document.id}.pdf`))
-        )
+        fileAvailable: Boolean(filesDir && storedFilePath(filesDir, document.id))
       }))
     });
   });
@@ -232,13 +230,23 @@ export function createHonoApp(
     const id = c.req.param("id");
     if (!isSafeDocId(id)) return c.json({ error: "file not found" }, 404);
 
+    const document = (await rag.listDocuments()).find((item) => item.id === id);
+    if (!document) return c.json({ error: "file not found" }, 404);
+    const path = storedFilePath(filesDir, id);
+    if (!path) return c.json({ error: "file not found" }, 404);
+
     try {
-      const data = await readFile(join(filesDir, `${id}.pdf`));
+      const data = await readFile(path);
+      const contentType = contentTypeFor(document.name, document.mime);
+      const inline = isInlineType(contentType);
       return c.body(new Uint8Array(data), 200, {
-        "content-type": "application/pdf",
+        "content-type": contentType,
         "content-length": String(data.length),
-        "content-disposition": `inline; filename="${id}.pdf"`,
-        "cache-control": "private, max-age=3600"
+        "content-disposition": `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(
+          document.name
+        )}`,
+        "cache-control": "private, max-age=3600",
+        "x-content-type-options": "nosniff"
       });
     } catch {
       return c.json({ error: "file not found" }, 404);
@@ -340,12 +348,41 @@ function statusFor(code: string): 400 | 404 | 413 | 415 | 422 | 502 | 500 {
   }
 }
 
-function isPdfUpload(name: string, mime: string): boolean {
-  return mime === "application/pdf" || name.toLowerCase().endsWith(".pdf");
-}
-
 function isSafeDocId(id: string): boolean {
   return /^[a-f0-9]{64}$/.test(id);
+}
+
+function storedFilePath(filesDir: string, id: string): string | null {
+  for (const candidate of [join(filesDir, id), join(filesDir, `${id}.pdf`)]) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+function contentTypeFor(name: string, mime: string | null): string {
+  const extension = extname(name).toLowerCase();
+  const byExtension: Record<string, string> = {
+    ".pdf": "application/pdf",
+    ".md": "text/markdown; charset=utf-8",
+    ".markdown": "text/markdown; charset=utf-8",
+    ".mdx": "text/markdown; charset=utf-8",
+    ".txt": "text/plain; charset=utf-8",
+    ".text": "text/plain; charset=utf-8",
+    ".log": "text/plain; charset=utf-8",
+    ".csv": "text/csv; charset=utf-8",
+    ".json": "application/json; charset=utf-8"
+  };
+  if (byExtension[extension]) return byExtension[extension]!;
+  if (mime?.startsWith("text/")) return mime;
+  return mime || "application/octet-stream";
+}
+
+function isInlineType(contentType: string): boolean {
+  return (
+    contentType.startsWith("text/") ||
+    contentType === "application/pdf" ||
+    contentType.startsWith("application/json")
+  );
 }
 
 function pruneTasks(tasks: Map<string, TaskRecord>): void {

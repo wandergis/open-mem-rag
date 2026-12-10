@@ -1,13 +1,14 @@
 import {
   AlertTriangle,
   CheckCircle2,
+  Eye,
   FileText,
   Loader2,
   RefreshCw,
   Trash2,
   Upload
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   deleteDocument,
   getTask,
@@ -17,6 +18,8 @@ import {
   type PublicConfig
 } from "../api";
 import { cx, formatBytes, formatDate, makeId } from "../util";
+
+const DocumentViewer = lazy(() => import("../components/DocumentViewer"));
 
 interface UploadRow {
   localId: string;
@@ -56,6 +59,7 @@ export function LibraryView({
   notify
 }: LibraryViewProps) {
   const [uploads, setUploads] = useState<UploadRow[]>([]);
+  const [viewerDocument, setViewerDocument] = useState<DocumentInfo | null>(null);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const timers = useRef(new Map<string, number>());
@@ -323,6 +327,26 @@ export function LibraryView({
                   </div>
                   <span className="chunk-count">{document.chunkCount} 段</span>
                   <span className="doc-status">已就绪</span>
+                  {document.fileAvailable ? (
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label={`查看原文 ${document.name}`}
+                      title="查看原文"
+                      onClick={() => setViewerDocument(document)}
+                    >
+                      <Eye size={15} />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="doc-file-action"
+                      title="重新上传同一文件，保存原文后即可查看"
+                      onClick={() => inputRef.current?.click()}
+                    >
+                      补存原文
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="icon-btn"
@@ -338,6 +362,16 @@ export function LibraryView({
           )}
         </div>
       </div>
+
+      {viewerDocument ? (
+        <Suspense fallback={null}>
+          <DocumentViewer
+            key={viewerDocument.id}
+            doc={viewerDocument}
+            onClose={() => setViewerDocument(null)}
+          />
+        </Suspense>
+      ) : null}
     </section>
   );
 }
