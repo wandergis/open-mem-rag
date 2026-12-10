@@ -6,6 +6,7 @@ import type { ChatMessage } from "../src/core/types.js";
 
 let server: Server;
 let baseUrl: string;
+let flakyEmbedAttempts = 0;
 
 beforeAll(async () => {
   server = createServer((request, response) => {
@@ -16,7 +17,16 @@ beforeAll(async () => {
         input?: string[];
       };
 
-      if (request.url === "/api/embed") {
+      if (request.url === "/flaky/api/embed") {
+        flakyEmbedAttempts++;
+        if (flakyEmbedAttempts === 1) {
+          response.writeHead(503, { "content-type": "text/plain" });
+          response.end("loading model");
+          return;
+        }
+      }
+
+      if (request.url === "/api/embed" || request.url === "/flaky/api/embed") {
         const input = body.input ?? [];
         response.writeHead(200, { "content-type": "application/json" });
         response.end(
@@ -63,6 +73,19 @@ describe("Ollama adapters", () => {
     expect(vectors).toHaveLength(3);
     expect(vectors[0]).toBeInstanceOf(Float32Array);
     expect(vectors[2]?.[0]).toBe(1);
+  });
+
+  it("retries transient embedding failures", async () => {
+    const embedder = new OllamaEmbedder({
+      baseUrl: `${baseUrl}/flaky`,
+      dimensions: 4,
+      maxRetries: 1,
+      retryDelayMs: 1
+    });
+
+    const vector = await embedder.embed("a");
+    expect(vector[0]).toBe(1);
+    expect(flakyEmbedAttempts).toBe(2);
   });
 
   it("streams NDJSON chat chunks", async () => {

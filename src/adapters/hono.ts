@@ -156,7 +156,11 @@ export function createHonoApp(
                 : pagesFromDetails(ragError.details))
             }
           });
-          logger.warn("ingest task failed", { taskId, code: ragError.code });
+          logger.warn("ingest task failed", {
+            taskId,
+            code: ragError.code,
+            error: ragError.message
+          });
         });
 
       return c.json({ taskId, status: "processing" }, 202);

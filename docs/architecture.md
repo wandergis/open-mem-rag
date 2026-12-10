@@ -377,6 +377,7 @@ System prompt 要求：
 - 不在模块内读取 `process.env` 或租户 header；配置由调用方传入。
 - 对话请求支持 `AbortSignal`，HTTP 层在客户端断开时取消上游流；查询改写共用同一个取消信号。
 - 查询改写复用 ChatModel，不新增模型服务；默认超时 2 秒并回退原问题。
+- Embedding 请求默认 60 秒超时，网络错误或 5xx 重试一次；冷启动失败会以 `EMBEDDING_FAILED` 写回任务并记录具体错误。
 - OCR 模型不进核心进程：`HttpOcrProvider` 用 `p-queue` 限制出站并发和等待队列，sidecar 内再用 `asyncio.Semaphore` 限制推理并发。
 - `OCR_ALL_PAGES` 用 PDFium WASM 读取页数，再把整本 PDF 交给 OCR provider；文本 PDF 默认仍走原生解析。
 

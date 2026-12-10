@@ -50,6 +50,8 @@ classic sidecar 在 `sidecars/classic-ocr/`，使用 PaddleOCR PP-StructureV3，
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama 地址 |
 | `EMBED_MODEL` | `bge-m3` | 嵌入模型 |
 | `EMBED_DIM` | `1024` | 向量维度，必须与模型一致 |
+| `EMBED_TIMEOUT_MS` | `60000` | 单次 embedding 请求超时，覆盖模型冷启动 |
+| `EMBED_RETRIES` | `1` | 网络错误或 5xx 时的重试次数 |
 
 当前示例服务固定使用 `OllamaEmbedder`。需要其他 embedding 服务时，在模块调用层注入自定义 `Embedder`。
 

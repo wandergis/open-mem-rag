@@ -26,7 +26,9 @@ const dimensions = Number(process.env.EMBED_DIM ?? 1024);
 const embedder = new OllamaEmbedder({
   baseUrl: process.env.OLLAMA_BASE_URL ?? "http://localhost:11434",
   model: process.env.EMBED_MODEL ?? "bge-m3",
-  dimensions
+  dimensions,
+  timeoutMs: Number(process.env.EMBED_TIMEOUT_MS ?? 60_000),
+  maxRetries: Number(process.env.EMBED_RETRIES ?? 1)
 });
 
 const chatProvider = (process.env.CHAT_PROVIDER ?? "ollama").toLowerCase();

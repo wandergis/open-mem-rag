@@ -89,10 +89,14 @@ export function LibraryView({
         notify("error", `${task.error?.message ?? "入库失败"}${pages}`);
         return;
       }
-      updateUpload(localId, { status: "processing", task });
+      updateUpload(localId, {
+        status: "processing",
+        task,
+        message: `解析、切片、写入索引 · 已等待 ${attempt + 1} 秒`
+      });
       await new Promise((resolve) => window.setTimeout(resolve, 1000));
     }
-    updateUpload(localId, { status: "failed", message: "任务超时" });
+    updateUpload(localId, { status: "failed", message: "任务超过 180 秒仍未完成" });
     notify("error", "入库任务超时，请稍后重试");
   };
 
