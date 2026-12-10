@@ -50,10 +50,25 @@ classic sidecar 在 `sidecars/classic-ocr/`，使用 PaddleOCR PP-StructureV3，
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama 地址 |
 | `EMBED_MODEL` | `bge-m3` | 嵌入模型 |
 | `EMBED_DIM` | `1024` | 向量维度，必须与模型一致 |
-| `EMBED_TIMEOUT_MS` | `60000` | 单次 embedding 请求超时，覆盖模型冷启动 |
+| `EMBED_TIMEOUT_MS` | `60000` | 单条 query embedding 超时 |
+| `EMBED_BATCH_TIMEOUT_MS` | `180000` | 入库批量 embedding 超时，覆盖 CPU 上的大文件 |
 | `EMBED_RETRIES` | `1` | 网络错误或 5xx 时的重试次数 |
 
 当前示例服务固定使用 `OllamaEmbedder`。需要其他 embedding 服务时，在模块调用层注入自定义 `Embedder`。
+
+### CPU 部署建议
+
+`bge-m3` 在 Intel CPU 上单条 500 字文本约 20 秒，39 KB、150 个切片的文档会进入十分钟级别的总耗时，并触发 embedding 超时。CPU-only 环境建议使用 512 维的 `quentinz/bge-small-zh-v1.5`：
+
+```bash
+ollama pull quentinz/bge-small-zh-v1.5
+
+EMBED_MODEL=quentinz/bge-small-zh-v1.5
+EMBED_DIM=512
+DB_PATH=./data/knowledge-512.db
+```
+
+同一台机器上，8 条 400 字文本约 3.3 秒，39 KB / 150 切片文件约 50 秒完成。向量维度变化后必须使用新的 `DB_PATH`，旧库不能直接读取。检索评估中 bge-small 的 recall 仍为 97.9%，NDCG 从 97.3% 降到 95.7%。
 
 ### 对话
 

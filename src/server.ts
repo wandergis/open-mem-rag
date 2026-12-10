@@ -28,6 +28,7 @@ const embedder = new OllamaEmbedder({
   model: process.env.EMBED_MODEL ?? "bge-m3",
   dimensions,
   timeoutMs: Number(process.env.EMBED_TIMEOUT_MS ?? 60_000),
+  batchTimeoutMs: Number(process.env.EMBED_BATCH_TIMEOUT_MS ?? 180_000),
   maxRetries: Number(process.env.EMBED_RETRIES ?? 1)
 });
 

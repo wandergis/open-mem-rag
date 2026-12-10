@@ -11,6 +11,8 @@ export interface OllamaEmbedderOptions {
   dimensions?: number;
   batchSize?: number;
   timeoutMs?: number;
+  /** Timeout for multi-input ingest batches; single query embeddings use timeoutMs. */
+  batchTimeoutMs?: number;
   /** Retries for network failures and 5xx responses. */
   maxRetries?: number;
   retryDelayMs?: number;
@@ -43,6 +45,7 @@ export class OllamaEmbedder implements Embedder {
   private readonly model: string;
   private readonly batchSize: number;
   private readonly timeoutMs: number;
+  private readonly batchTimeoutMs: number;
   private readonly maxRetries: number;
   private readonly retryDelayMs: number;
 
@@ -52,6 +55,7 @@ export class OllamaEmbedder implements Embedder {
     this.dimensions = options.dimensions ?? 1024;
     this.batchSize = Math.max(1, options.batchSize ?? 32);
     this.timeoutMs = options.timeoutMs ?? 60_000;
+    this.batchTimeoutMs = options.batchTimeoutMs ?? 180_000;
     this.maxRetries = Math.max(0, options.maxRetries ?? 1);
     this.retryDelayMs = Math.max(0, options.retryDelayMs ?? 500);
   }
@@ -66,10 +70,14 @@ export class OllamaEmbedder implements Embedder {
     const vectors: Float32Array[] = [];
     for (let start = 0; start < texts.length; start += this.batchSize) {
       const batch = texts.slice(start, start + this.batchSize);
-      const response = await this.post<OllamaEmbedResponse>("/api/embed", {
-        model: this.model,
-        input: batch
-      });
+      const response = await this.post<OllamaEmbedResponse>(
+        "/api/embed",
+        {
+          model: this.model,
+          input: batch
+        },
+        batch.length > 1 ? this.batchTimeoutMs : this.timeoutMs
+      );
       const embeddings = response.embeddings;
       if (!Array.isArray(embeddings) || embeddings.length !== batch.length) {
         throw new Error(
@@ -88,7 +96,7 @@ export class OllamaEmbedder implements Embedder {
     return vectors;
   }
 
-  private async post<T>(path: string, body: unknown): Promise<T> {
+  private async post<T>(path: string, body: unknown, timeoutMs = this.timeoutMs): Promise<T> {
     let lastError: Error | null = null;
     for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
       let response: Response;
@@ -97,7 +105,7 @@ export class OllamaEmbedder implements Embedder {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify(body),
-          signal: AbortSignal.timeout(this.timeoutMs)
+          signal: AbortSignal.timeout(timeoutMs)
         });
       } catch (error) {
         lastError = error instanceof Error ? error : new Error(String(error));

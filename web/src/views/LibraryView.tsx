@@ -75,7 +75,7 @@ export function LibraryView({
   };
 
   const pollTask = async (taskId: string, localId: string) => {
-    for (let attempt = 0; attempt < 180; attempt++) {
+    for (let attempt = 0; attempt < 600; attempt++) {
       const task = await getTask(taskId);
       if (task.status === "completed") {
         updateUpload(localId, { status: "completed", task, message: undefined });
@@ -98,7 +98,7 @@ export function LibraryView({
       });
       await new Promise((resolve) => window.setTimeout(resolve, 1000));
     }
-    updateUpload(localId, { status: "failed", message: "任务超过 180 秒仍未完成" });
+    updateUpload(localId, { status: "failed", message: "任务超过 10 分钟仍未完成" });
     notify("error", "入库任务超时，请稍后重试");
   };
 

@@ -56,6 +56,11 @@
 - FTS 调优暂缓到出现真实型号、编号或中文短词漏召回；当前 exact / table 评估均为 100%。
 - 多轮改写集继续扩到 60–80 条，覆盖话题切换和更长的历史；实体一致性 guard 继续补规则。
 
+**Embedding 性能**
+
+- Intel CPU 上 `bge-m3` 单条 500 字文本约 20 秒，39 KB / 150 切片文件会超过 10 分钟。CPU-only 部署推荐 `quentinz/bge-small-zh-v1.5`（512 维，约快 12 倍，recall 持平，NDCG 低 1.6 个点），并换新的 `DB_PATH`。
+- 代码默认仍保留 `bge-m3`；切换模型需要显式配置 `EMBED_MODEL`、`EMBED_DIM` 和新库。后续如果做自动迁移，再补 reindex 工具。
+
 **OCR**
 
 - PaddleOCR-VL Q4 真机验收仍受 GPU、模型文件和网络限制；接口和 mock 链路已通。

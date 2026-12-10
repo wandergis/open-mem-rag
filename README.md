@@ -102,6 +102,15 @@ EMBED_MODEL=bge-m3
 MEMORY_BACKEND=mem0
 ```
 
+CPU-only 机器处理较大文档时，`bge-m3` 的入库会明显变慢。可以换用 512 维的 `quentinz/bge-small-zh-v1.5`，并指定新的 `DB_PATH`；切换向量维度后旧库不能直接复用：
+
+```bash
+ollama pull quentinz/bge-small-zh-v1.5
+EMBED_MODEL=quentinz/bge-small-zh-v1.5
+EMBED_DIM=512
+DB_PATH=./data/knowledge-512.db
+```
+
 查询改写默认开启 `auto`，复用上面的对话模型：
 
 ```bash

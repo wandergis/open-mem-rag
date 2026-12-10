@@ -92,8 +92,11 @@ npx tsx eval/run.ts --output eval/results/baseline.json
 | HashEmbedder + 纯向量 | 90.8% | 90.1% | 89.9% | 80.9% |
 | HashEmbedder + 混合检索 | 97.2% | 95.4% | 95.4% | 87.2% |
 | bge-m3 + 混合检索 | 97.9% | 96.8% | 97.3% | 97.9% |
+| bge-small-zh-v1.5（512 维）+ 混合检索 | 97.9% | 94.7% | 95.7% | 100% |
 
 HashEmbedder 是词面模型，不能代表真实语义能力。它主要用于 CI 和回归；判断生产质量要看 bge-m3 或目标 embedding 模型的结果。
+
+`bge-small-zh-v1.5` 是在 Intel CPU 上实测的 CPU 友好选项：recall 与 bge-m3 持平，NDCG 低 1.6 个点，入库速度约快 12 倍。切换维度后必须使用新的 `DB_PATH`。
 
 混合检索对口语化查询的提升主要来自 FTS 关键词兜底。纯向量在“货收到了还能反悔吗”这类没有共享词的问法上会漏召回。
 
