@@ -279,17 +279,16 @@ export function App() {
           notify={notify}
         />
 
-        {view === "library" ? (
-          <LibraryView
-            documents={documents}
-            config={config}
-            uploadSignal={uploadSignal}
-            hiddenIds={hiddenDocumentIds}
-            onRefresh={refreshDocuments}
-            onDocumentHidden={setDocumentHidden}
-            notify={notify}
-          />
-        ) : null}
+        <LibraryView
+          visible={view === "library"}
+          documents={documents}
+          config={config}
+          uploadSignal={uploadSignal}
+          hiddenIds={hiddenDocumentIds}
+          onRefresh={refreshDocuments}
+          onDocumentHidden={setDocumentHidden}
+          notify={notify}
+        />
 
         {view === "memory" ? <MemoryView userId={userId} notify={notify} /> : null}
 

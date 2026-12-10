@@ -27,6 +27,7 @@ interface UploadRow {
 }
 
 interface LibraryViewProps {
+  visible: boolean;
   documents: DocumentInfo[];
   config: PublicConfig | null;
   uploadSignal: number;
@@ -45,6 +46,7 @@ const ACCEPT =
   ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf,.epub,.csv,.md,.markdown,.mdx,.txt,.text,.log";
 
 export function LibraryView({
+  visible,
   documents,
   config,
   uploadSignal,
@@ -76,7 +78,7 @@ export function LibraryView({
     for (let attempt = 0; attempt < 180; attempt++) {
       const task = await getTask(taskId);
       if (task.status === "completed") {
-        updateUpload(localId, { status: "completed", task });
+        updateUpload(localId, { status: "completed", task, message: undefined });
         await onRefresh();
         notify("success", `${task.result?.name ?? "文件"} 已入库`);
         return;
@@ -172,7 +174,10 @@ export function LibraryView({
   );
 
   return (
-    <section className="view library-view is-visible">
+    <section
+      className={cx("view library-view", visible && "is-visible")}
+      aria-hidden={visible ? undefined : true}
+    >
       <header className="view-head">
         <div>
           <p className="eyebrow">LIBRARY / 入库与索引</p>
