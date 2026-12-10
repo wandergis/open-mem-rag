@@ -1331,6 +1331,13 @@ pre {
   font-size: 10.5px;
 }
 
+.doc-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
 .doc-file-action {
   padding: 4px 6px;
   border: 1px solid var(--line);

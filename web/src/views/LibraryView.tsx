@@ -327,35 +327,37 @@ export function LibraryView({
                   </div>
                   <span className="chunk-count">{document.chunkCount} 段</span>
                   <span className="doc-status">已就绪</span>
-                  {document.fileAvailable ? (
+                  <div className="doc-actions">
+                    {document.fileAvailable ? (
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        aria-label={`查看原文 ${document.name}`}
+                        title="查看原文"
+                        onClick={() => setViewerDocument(document)}
+                      >
+                        <Eye size={15} />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="doc-file-action"
+                        title="重新上传同一文件，保存原文后即可查看"
+                        onClick={() => inputRef.current?.click()}
+                      >
+                        补存原文
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="icon-btn"
-                      aria-label={`查看原文 ${document.name}`}
-                      title="查看原文"
-                      onClick={() => setViewerDocument(document)}
+                      aria-label={`删除 ${document.name}`}
+                      title="删除后 5 秒内可撤销"
+                      onClick={() => handleDelete(document)}
                     >
-                      <Eye size={15} />
+                      <Trash2 size={15} />
                     </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="doc-file-action"
-                      title="重新上传同一文件，保存原文后即可查看"
-                      onClick={() => inputRef.current?.click()}
-                    >
-                      补存原文
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    aria-label={`删除 ${document.name}`}
-                    title="删除后 5 秒内可撤销"
-                    onClick={() => handleDelete(document)}
-                  >
-                    <Trash2 size={15} />
-                  </button>
+                  </div>
                 </div>
               ))}
             </div>
