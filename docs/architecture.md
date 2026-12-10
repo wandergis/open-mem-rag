@@ -68,6 +68,8 @@ flowchart TB
 
 ```text
 Buffer
+  ├─ .md / .markdown / .mdx / .txt / .text / .log
+  │    → UTF-8 / UTF-16 直接解码
   ├─ formatFromBytes / formatFromExtension
   ├─ 非 PDF → anydoc.toMarkdownBytes
   └─ PDF
@@ -286,7 +288,7 @@ mem0 使用独立的 `${dbPath}.mem0.db`，包含它自己的向量表和可选�
 - 原文读取失败时保留资料卡里的完整片段，作为降级展示。
 - 示例服务没有认证；文件端点在生产环境必须由集成方加权限控制。
 - 当前文件端点按整文件读入内存，适合 PoC；生产建议改流式响应或 Range 下载。
-- 当前只保存 PDF；Office、EPUB、CSV 继续使用文本片段。
+- 当前只保存 PDF；Office、EPUB、CSV、Markdown、TXT 继续使用文本片段。
 
 ## 双轨召回
 

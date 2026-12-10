@@ -33,7 +33,7 @@ Content-Type: multipart/form-data
 
 字段：
 
-- `file`：必填，单个文件
+- `file`：必填，单个文件。支持 PDF、Office、EPUB、CSV、Markdown、MDX、TXT、LOG；纯文本按 UTF-8 或 UTF-16 解码。
 
 响应：
 

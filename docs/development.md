@@ -36,7 +36,7 @@ npm run build
 | 文件 | 覆盖 |
 | --- | --- |
 | `test/chunker.test.ts` | 标题、表格、重叠、代码围栏、normalize |
-| `test/ingest.test.ts` | 文本 PDF、CSV、去重、扫描页 reject/skip、隔离、删除 |
+| `test/ingest.test.ts` | 文本 PDF、CSV、Markdown、TXT、UTF-16、去重、扫描页 reject/skip、隔离、删除 |
 | `test/chat.test.ts` | 事件顺序、历史、记忆开关、自动记忆、引用校验、错误 |
 | `test/hybrid.test.ts` | 混合检索、FTS 元数据、关闭混合、老库回填 |
 | `test/rewrite.test.ts` | 追问识别、改写调用、超时/错误回退、输出清洗 |
@@ -179,7 +179,7 @@ Sidecar 的 Markdown 表格转换测试不加载 PaddleOCR。真实 OCR 模型�
 
 ### 浏览器验证清单
 
-1. 上传一份中文文本 PDF，确认任务状态从 processing 到 completed。
+1. 上传一份中文文本 PDF、Markdown 或 TXT，确认任务状态从 processing 到 completed。
 2. 提问，确认先出现 `sources`，再逐字出现 `token`，最后 `done`。
 3. 点击引用编号，确认右侧资料卡高亮。
 4. 展开完整片段，点击“查看原文并定位”，确认 PDF 打开、跳到命中页并高亮片段；Esc 关闭。

@@ -6,7 +6,8 @@
 
 构建一个可嵌入 Node.js 服务的单实例 RAG 模块，面向中文文本类文档：
 
-- 非 PDF 文档（docx/xlsx/pptx/odt/rtf/epub/csv 等）使用 `@firecrawl/anydoc` 转 Markdown。
+- Markdown 和纯文本（md/markdown/mdx/txt/text/log）直接按 UTF-8 或 UTF-16 解码，不经过转换器。
+- 其他非 PDF 文档（docx/xlsx/pptx/odt/rtf/epub/csv 等）使用 `@firecrawl/anydoc` 转 Markdown。
 - PDF 使用 `@firecrawl/pdf-inspector` 做页级分类和 Markdown 提取。
 - 文本页直接入库；扫描页/图片页可通过 `OcrProvider` 路由到 classic OCR 或 PaddleOCR-VL，未配置时返回 `OCR_REQUIRED`。
 - SQLite + `sqlite-vec` 做本地向量检索，FTS5 + jieba 做关键词混合检索。
@@ -272,7 +273,7 @@ CREATE VIRTUAL TABLE vec_memories USING vec0(
 
 - 工程骨架、`createRagModule`、SQLite/sqlite-vec、anydoc + pdf-inspector、normalizer、chunker。
 - HashEmbedder / MockChatModel，保证离线测试。
-- 文本 PDF、CSV 入库；混合检索；流式回答；引用。
+- 文本 PDF、CSV、Markdown、TXT 入库；混合检索；流式回答；引用。
 - 扫描 PDF 在未配置 OCR 时返回 `OCR_REQUIRED`；混合 PDF 支持 reject/skip/ocr。
 
 验收：

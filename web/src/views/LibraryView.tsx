@@ -42,7 +42,7 @@ interface LibraryViewProps {
 }
 
 const ACCEPT =
-  ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf,.epub,.csv";
+  ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf,.epub,.csv,.md,.markdown,.mdx,.txt,.text,.log";
 
 export function LibraryView({
   documents,
@@ -245,7 +245,7 @@ export function LibraryView({
           <div>
             <strong>拖入文件，或点击选择</strong>
             <span id="upload-help">
-              支持 PDF、Word、Excel、PowerPoint、EPUB、CSV，单文件不超过{" "}
+              支持 PDF、Word、Excel、PowerPoint、EPUB、CSV、Markdown、TXT，单文件不超过{" "}
               {formatBytes(config?.limits.maxUploadBytes ?? 50 * 1024 * 1024)}
             </span>
           </div>

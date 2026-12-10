@@ -56,6 +56,48 @@ describe("document ingestion", () => {
     }
   });
 
+  it("ingests Markdown and plain text without a converter", async () => {
+    const rag = createTestRag();
+    try {
+      const markdown = await rag.ingest({
+        filename: "refund.md",
+        mime: "text/markdown",
+        data: Buffer.from("# 退款政策\n\n签收后 7 天内可以申请无理由退款。", "utf8")
+      });
+      const text = await rag.ingest({
+        filename: "logistics.txt",
+        mime: "text/plain",
+        data: Buffer.from("物流时效\n\n华东地区 1 到 2 个工作日送达。", "utf8")
+      });
+
+      expect(markdown.chunks).toBeGreaterThan(0);
+      expect(text.chunks).toBeGreaterThan(0);
+
+      const refund = await rag.search("退款政策", { topK: 3 });
+      expect(refund.some((source) => source.docName === "refund.md")).toBe(true);
+      const logistics = await rag.search("物流时效", { topK: 3 });
+      expect(logistics.some((source) => source.docName === "logistics.txt")).toBe(true);
+    } finally {
+      await rag.close();
+    }
+  });
+
+  it("decodes UTF-16LE text with a BOM", async () => {
+    const rag = createTestRag();
+    try {
+      const result = await rag.ingest({
+        filename: "notes.txt",
+        mime: "text/plain",
+        data: Buffer.from("\uFEFF售后说明\n\n返修需要先寄回设备。", "utf16le")
+      });
+      expect(result.chunks).toBeGreaterThan(0);
+      const sources = await rag.search("返修", { topK: 3 });
+      expect(sources.some((source) => source.text.includes("寄回设备"))).toBe(true);
+    } finally {
+      await rag.close();
+    }
+  });
+
   it("rejects scanned pages with 1-indexed page numbers", async () => {
     const rag = createTestRag({
       pdfInspector: new MockPdfInspector([
@@ -117,7 +159,7 @@ describe("document ingestion", () => {
     const rag = createTestRag({ maxUploadBytes: 10 });
     try {
       await expect(
-        rag.ingest({ filename: "note.txt", data: Buffer.from("hello") })
+        rag.ingest({ filename: "note.xyz", data: Buffer.from("hello") })
       ).rejects.toMatchObject({ code: "UNSUPPORTED_FORMAT" });
 
       await expect(

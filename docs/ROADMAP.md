@@ -4,7 +4,7 @@
 
 当前版本 `0.10.0` 已经具备：
 
-- 文本 PDF、Office、EPUB、CSV 入库
+- 文本 PDF、Office、EPUB、CSV、Markdown、TXT 入库
 - bge-m3 向量 + jieba FTS5 混合检索 + RRF
 - 引用溯源、SSE 对话
 - mem0 OSS 长期记忆

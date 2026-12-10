@@ -126,7 +126,7 @@ describe("Hono adapter", () => {
     const app = createHonoApp(rag, { logger: silentLogger });
     try {
       const form = new FormData();
-      form.append("file", new File([Buffer.from("not a pdf")], "note.txt", { type: "text/plain" }));
+      form.append("file", new File([Buffer.from("not a pdf")], "note.xyz", { type: "application/octet-stream" }));
       const upload = await app.request("/api/documents/ingest", {
         method: "POST",
         body: form

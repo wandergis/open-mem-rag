@@ -76,15 +76,19 @@ export async function ingestDocument(
     };
   }
 
-  const format = detectFormat(data, name);
-  if (!format) {
-    throw new RagError("UNSUPPORTED_FORMAT", `unsupported document format: ${name}`);
+  let extracted: ExtractedDocument;
+  if (isPlainTextDocument(name, input.mime)) {
+    extracted = extractPlainText(data, name);
+  } else {
+    const format = detectFormat(data, name);
+    if (!format) {
+      throw new RagError("UNSUPPORTED_FORMAT", `unsupported document format: ${name}`);
+    }
+    extracted =
+      format === "pdf"
+        ? await extractPdf(deps, data, format)
+        : await extractNonPdf(data, format, logger);
   }
-
-  const extracted =
-    format === "pdf"
-      ? await extractPdf(deps, data, format)
-      : await extractNonPdf(data, format, logger);
 
   const markdown = normalizeMarkdown(extracted.markdown);
   if (!markdown.trim()) {
@@ -174,6 +178,34 @@ function detectFormat(data: Buffer, filename: string): AnyDocFormat | null {
   const fromContent = formatFromBytes(data);
   if (fromContent) return fromContent;
   return formatFromExtension(extname(filename).toLowerCase());
+}
+
+const PLAIN_TEXT_EXTENSIONS = new Set([".md", ".markdown", ".mdx", ".txt", ".text", ".log"]);
+
+function isPlainTextDocument(filename: string, mime?: string): boolean {
+  const extension = extname(filename).toLowerCase();
+  if (PLAIN_TEXT_EXTENSIONS.has(extension)) return true;
+  if (extension) return false;
+  const mediaType = mime?.split(";", 1)[0]?.trim().toLowerCase();
+  return mediaType === "text/plain" || mediaType === "text/markdown";
+}
+
+function extractPlainText(data: Buffer, filename: string): ExtractedDocument {
+  const markdown = decodeText(data).replace(/^\uFEFF/, "");
+  if (!markdown.trim()) {
+    throw new RagError("EMPTY_DOCUMENT", `no text could be extracted from ${filename}`);
+  }
+  return { markdown, pageCount: null, skippedPages: [], warnings: [] };
+}
+
+function decodeText(data: Buffer): string {
+  if (data[0] === 0xff && data[1] === 0xfe) {
+    return new TextDecoder("utf-16le").decode(data);
+  }
+  if (data[0] === 0xfe && data[1] === 0xff) {
+    return new TextDecoder("utf-16be").decode(data);
+  }
+  return new TextDecoder("utf-8").decode(data);
 }
 
 async function extractNonPdf(

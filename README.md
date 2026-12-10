@@ -2,7 +2,7 @@
 
 可嵌入 Node.js 的本地知识库与长期记忆模块，带一个可直接使用的 Web 工作台。
 
-文本 PDF、Office、EPUB、CSV 会转成 Markdown，切片后写入 SQLite + `sqlite-vec`。问答先并行召回资料和 mem0 记忆，再交给本地 Ollama 或 OpenAI 兼容网关生成带引用的流式回答。
+文本 PDF、Office、EPUB、CSV、Markdown 和 TXT 会转成 Markdown，切片后写入 SQLite + `sqlite-vec`。问答先并行召回资料和 mem0 记忆，再交给本地 Ollama 或 OpenAI 兼容网关生成带引用的流式回答。
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-2f6f4e)](LICENSE)
 ![Node](https://img.shields.io/badge/node-%3E%3D22-1f1d1a)
@@ -22,7 +22,8 @@
 
 ## 功能
 
-- 非 PDF：`@firecrawl/anydoc` 转 GitHub Flavored Markdown。
+- 纯文本：Markdown、MDX、TXT、LOG 直接按 UTF-8 或 UTF-16 解码，不经过 anydoc。
+- Office / EPUB / CSV：`@firecrawl/anydoc` 转 GitHub Flavored Markdown。
 - PDF：`@firecrawl/pdf-inspector` 页级分类、表格/分栏 Markdown、扫描页检测。
 - 中文切片：标题面包屑、表格保护、递归切分、80 字重叠、页码标记。
 - OCR 路由：`OcrProvider` 接口，支持 classic OCR 与 PaddleOCR-VL 双后端，按页路由并在失败时回退；`OCR_ALL_PAGES` 可用 PDFium WASM 绕过分类处理纯扫描件。
@@ -207,6 +208,8 @@ flowchart LR
   Upload[上传文件] --> Router{格式路由}
   Router -->|PDF| Inspector[pdf-inspector 页级分类]
   Router -->|Office / EPUB / CSV| AnyDoc[anydoc 转 Markdown]
+  Router -->|Markdown / TXT| Plain[UTF-8 / UTF-16 直接读取]
+  Plain --> Normalize
   Inspector -->|文本页| Normalize[Markdown 清洗]
   Inspector -->|扫描页| OCR[OcrProvider 按页路由]
   Scanned[纯扫描 PDF] -. OCR_ALL_PAGES .-> PDFium[PDFium WASM 页数] --> OCR
