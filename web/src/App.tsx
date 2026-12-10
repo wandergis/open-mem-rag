@@ -71,7 +71,7 @@ export function App() {
   const [userId, setUserId] = usePersistentState("omr.userId", "demo-user");
   const [useMemory, setUseMemory] = usePersistentState("omr.useMemory", true);
   const [topK, setTopK] = usePersistentState("omr.topK", 6);
-  const [theme, setTheme] = usePersistentState<Theme>("omr.theme", "paper", normalizeTheme);
+  const [theme, setTheme] = usePersistentState<Theme>("omr.theme", "jade", normalizeTheme);
 
   const notify = useCallback(
     (

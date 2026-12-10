@@ -21,7 +21,7 @@ export function normalizeTheme(value: unknown): Theme {
   }
   if (value === "light") return "paper";
   if (value === "dark") return "ink";
-  return "paper";
+  return "jade";
 }
 
 export function themeOption(theme: Theme): ThemeOption {

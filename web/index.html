@@ -1,19 +1,21 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN" data-theme="jade">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#1f1d1a" />
+    <meta name="theme-color" content="#16241f" />
     <script>
       try {
         const saved = localStorage.getItem("omr.theme");
         if (saved) {
-          const theme = JSON.parse(saved);
-          document.documentElement.dataset.theme =
-            theme === "dark" ? "ink" : theme === "light" ? "paper" : theme;
+          const raw = JSON.parse(saved);
+          const theme = raw === "dark" ? "ink" : raw === "light" ? "paper" : raw;
+          if (["paper", "ink", "jade", "ember"].includes(theme)) {
+            document.documentElement.dataset.theme = theme;
+          }
         }
       } catch {
-        // Keep the light default.
+        // Keep the jade default.
       }
     </script>
     <title>Open Mem RAG · 本地知识工作台</title>
