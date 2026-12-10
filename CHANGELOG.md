@@ -1,0 +1,48 @@
+# Changelog
+
+All notable changes are documented here. The project uses semantic versioning;
+while the major version is `0`, minor releases may include breaking changes.
+
+## 0.11.0 - 2026-12-11
+
+### Added
+
+- Query rewrite for multi-turn follow-ups, reusing the configured chat model
+  with timeout and fail-open behavior.
+- Entity consistency guard for rewritten queries (editions, SKUs, numbers).
+- 40-case multi-turn rewrite evaluation with baseline, reference, and live
+  modes, plus an offline CI gate.
+- Original-file storage under `FILES_DIR` and a library viewer: PDF through a
+  lazy-loaded EmbedPDF viewer, Markdown/TXT through a text modal, other
+  formats as downloads.
+- Four workspace themes (`paper`, `ink`, `jade`, `ember`), command palette,
+  optimistic delete/undo, and mobile layout.
+- Markdown, MDX, TXT, and LOG ingestion with UTF-8/UTF-16 decoding.
+- OCR provider routing, classic OCR and PaddleOCR-VL sidecars, and
+  `OCR_ALL_PAGES` through PDFium WASM.
+- CPU-friendly `bge-small-zh-v1.5` embedding profile and embedding retries.
+
+### Changed
+
+- Upgraded `@hono/node-server` to 2.x, Vitest to 5.x, and pinned zod 4.6.7
+  for `mem0ai`; `npm audit` is clean.
+- Documented the example server's authentication, CORS, and file-access
+  boundaries.
+- Added security, conduct, changelog, and issue-template files.
+
+### Known limitations
+
+- No authentication or tenancy in the example server.
+- PaddleOCR-VL Q4 and reranker evaluation remain pending.
+- `mem0ai` currently carries a transitive `zod` advisory; see `SECURITY.md`.
+
+## Earlier releases
+
+- `0.9.0`: workspace redesign, four themes, command palette, citation viewer
+  foundation, and open-source documentation.
+- `0.8.0`: OCR provider/routing layer, classic OCR sidecar, and PaddleOCR-VL
+  interface.
+- `0.7.x`: Chinese hybrid retrieval with jieba FTS5, RRF fusion, and the
+  retrieval evaluation harness.
+- `0.1.0`–`0.6.x`: core ingest, SQLite/sqlite-vec storage, chat streaming,
+  mem0 memory, and the initial web workspace.

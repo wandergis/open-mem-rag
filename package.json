@@ -1,10 +1,18 @@
 {
   "name": "open-mem-rag",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "license": "MIT",
   "type": "module",
   "description": "Embeddable local knowledge base and long-term memory for Node.js, with a React workspace.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wandergis/open-mem-rag.git"
+  },
+  "homepage": "https://github.com/wandergis/open-mem-rag#readme",
+  "bugs": {
+    "url": "https://github.com/wandergis/open-mem-rag/issues"
+  },
   "engines": {
     "node": ">=22"
   },
@@ -34,9 +42,13 @@
   },
   "files": [
     "dist",
+    "web/dist",
     "docs",
     "sidecars",
     "README.md",
+    "SECURITY.md",
+    "CODE_OF_CONDUCT.md",
+    "CHANGELOG.md",
     "LICENSE",
     "CONTRIBUTING.md",
     "AGENTS.md"
@@ -66,7 +78,7 @@
     "@embedpdf/react": "^3.6.0",
     "@firecrawl/anydoc": "0.2.5",
     "@firecrawl/pdf-inspector": "1.27.2",
-    "@hono/node-server": "^1.19.19",
+    "@hono/node-server": "^2.1.11",
     "@hyzyla/pdfium": "^3.0.1",
     "better-sqlite3": "^12.11.1",
     "hono": "^4.13.24",
@@ -90,6 +102,11 @@
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vite": "^7.3.8",
-    "vitest": "^3.2.7"
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "mem0ai": {
+      "zod": "4.6.7"
+    }
   }
 }

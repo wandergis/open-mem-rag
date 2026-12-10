@@ -149,6 +149,32 @@ describe("query rewrite", () => {
     expect(result.query).toBe("专业版呢？");
   });
 
+  it("rejects merging the previous question into a topic switch", async () => {
+    const model = new ScriptedChatModel("物流退款政策包含哪些条件？");
+    const rewriter = new LlmQueryRewriter(
+      model,
+      resolveQueryRewrite({ mode: "auto" }),
+      silentLogger
+    );
+
+    const result = await rewriter.rewrite({ query: "那物流呢？", history });
+    expect(result.changed).toBe(false);
+    expect(result.reason).toBe("inconsistent");
+  });
+
+  it("allows a standalone rewrite for a topic switch", async () => {
+    const model = new ScriptedChatModel("物流时效怎么计算？");
+    const rewriter = new LlmQueryRewriter(
+      model,
+      resolveQueryRewrite({ mode: "auto" }),
+      silentLogger
+    );
+
+    const result = await rewriter.rewrite({ query: "那物流呢？", history });
+    expect(result.changed).toBe(true);
+    expect(result.query).toBe("物流时效怎么计算？");
+  });
+
   it("checks editions, SKUs, and numbers", () => {
     expect(checkRewriteConsistency("专业版呢？", "专业版 A-102 的价格是多少？").ok).toBe(false);
     expect(checkRewriteConsistency("标准版呢？", "专业版多少钱？").ok).toBe(false);

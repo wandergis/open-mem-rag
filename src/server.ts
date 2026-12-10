@@ -21,11 +21,11 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 
 const maxUploadBytes = Number(process.env.MAX_UPLOAD_MB ?? 50) * 1024 * 1024;
 const maxPdfPages = Number(process.env.MAX_PDF_PAGES ?? 300);
-const dimensions = Number(process.env.EMBED_DIM ?? 1024);
+const dimensions = Number(process.env.EMBED_DIM ?? 512);
 
 const embedder = new OllamaEmbedder({
   baseUrl: process.env.OLLAMA_BASE_URL ?? "http://localhost:11434",
-  model: process.env.EMBED_MODEL ?? "bge-m3",
+  model: process.env.EMBED_MODEL ?? "quentinz/bge-small-zh-v1.5",
   dimensions,
   timeoutMs: Number(process.env.EMBED_TIMEOUT_MS ?? 60_000),
   batchTimeoutMs: Number(process.env.EMBED_BATCH_TIMEOUT_MS ?? 180_000),
@@ -158,7 +158,7 @@ const rag = createRagModule({
 });
 
 const publicConfig: PublicConfig = {
-  app: { name: "open-mem-rag", version: process.env.APP_VERSION ?? "0.10.0" },
+  app: { name: "open-mem-rag", version: process.env.APP_VERSION ?? "0.11.0" },
   chat: {
     provider: chatProvider,
     model:

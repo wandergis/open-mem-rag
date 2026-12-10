@@ -4,6 +4,9 @@
 
 文本 PDF、Office、EPUB、CSV、Markdown 和 TXT 会转成 Markdown，切片后写入 SQLite + `sqlite-vec`。问答先并行召回资料和 mem0 记忆，再交给本地 Ollama 或 OpenAI 兼容网关生成带引用的流式回答。
 
+> 状态：`0.x`。核心模块和 API 已经可用，但接口、存储结构和默认 embedding 配置在 `1.0` 前仍可能调整。
+
+[![CI](https://github.com/wandergis/open-mem-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/wandergis/open-mem-rag/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2f6f4e)](LICENSE)
 ![Node](https://img.shields.io/badge/node-%3E%3D22-1f1d1a)
 ![UI](https://img.shields.io/badge/UI-React%2019%20%2B%20Vite-b8332b)
@@ -41,7 +44,7 @@
 <table>
   <tr>
     <td width="50%"><img src="docs/assets/ui-chat-light.png" alt="对话工作台" /><br /><sub>对话：流式回答与引用面板</sub></td>
-    <td width="50%"><img src="docs/assets/ui-library.png" alt="资料库" /><br /><sub>资料库：上传、索引与删除</sub></td>
+    <td width="50%"><img src="docs/assets/ui-library.png" alt="资料库" /><br /><sub>资料库：上传、索引、原文查看与删除</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/assets/ui-memory.png" alt="记忆" /><br /><sub>记忆：按用户查看和编辑</sub></td>
@@ -52,7 +55,7 @@
 <p align="center">
   <img src="docs/assets/ui-chat-dark.png" alt="暗色主题" width="70%" />
   <br />
-  <sub>暗色主题</sub>
+  <sub>墨黑主题</sub>
 </p>
 
 <p align="center">
@@ -66,20 +69,20 @@
 ### 环境
 
 - Node.js 22+
-- [Ollama](https://ollama.com)，用于 `bge-m3` 向量和可选的本地对话模型
-- 可选：OpenAI 兼容网关，例如 Magpie
+- [Ollama](https://ollama.com)，用于嵌入和可选的本地对话模型
+- 可选：任意 OpenAI 兼容网关，例如 vLLM、LM Studio、Magpie
 
 ```bash
-ollama pull bge-m3
+ollama pull quentinz/bge-small-zh-v1.5
 ollama pull qwen2.5:7b
 ```
 
-`qwen2.5:7b` 只在 `CHAT_PROVIDER=ollama` 时需要。
+`bge-small-zh-v1.5` 是 CPU 友好的 512 维默认示例；`qwen2.5:7b` 只在 `CHAT_PROVIDER=ollama` 时需要。质量优先或有多余算力时可改用 `bge-m3` + `EMBED_DIM=1024`。
 
 ### 安装与启动
 
 ```bash
-git clone <your-repo-url> open-mem-rag
+git clone https://github.com/wandergis/open-mem-rag.git
 cd open-mem-rag
 
 npm install
@@ -91,24 +94,24 @@ npm run dev
 
 打开 <http://localhost:3000>。
 
-默认配置使用 Ollama `bge-m3` 和 `qwen2.5:7b`。如果使用 Magpie：
+`.env.example` 默认使用 `bge-small-zh-v1.5`（512 维）和 `qwen2.5:7b`。如果使用 OpenAI 兼容网关：
 
 ```bash
 CHAT_PROVIDER=openai
-OPENAI_BASE_URL=http://127.0.0.1:3425
+OPENAI_BASE_URL=http://127.0.0.1:8000/v1
 OPENAI_API_KEY=...
-OPENAI_MODEL=qwen-token-plan/glm-5.3
-EMBED_MODEL=bge-m3
+OPENAI_MODEL=your-chat-model
+EMBED_MODEL=quentinz/bge-small-zh-v1.5
 MEMORY_BACKEND=mem0
 ```
 
-CPU-only 机器处理较大文档时，`bge-m3` 的入库会明显变慢。可以换用 512 维的 `quentinz/bge-small-zh-v1.5`，并指定新的 `DB_PATH`；切换向量维度后旧库不能直接复用：
+质量优先或有多余算力时，可以换用 1024 维的 `bge-m3`；切换向量维度后旧库不能直接复用：
 
 ```bash
-ollama pull quentinz/bge-small-zh-v1.5
-EMBED_MODEL=quentinz/bge-small-zh-v1.5
-EMBED_DIM=512
-DB_PATH=./data/knowledge-512.db
+ollama pull bge-m3
+EMBED_MODEL=bge-m3
+EMBED_DIM=1024
+DB_PATH=./data/knowledge-m3.db
 ```
 
 查询改写默认开启 `auto`，复用上面的对话模型：
@@ -327,6 +330,9 @@ scripts/       # Magpie 冒烟与完整 E2E
 - [实施计划](docs/PLAN.md)
 - [AGENTS.md](AGENTS.md)：给 AI 编码代理的仓库说明
 - [CONTRIBUTING.md](CONTRIBUTING.md)：贡献指南
+- [SECURITY.md](SECURITY.md)：漏洞报告与安全边界
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)：社区行为准则
+- [CHANGELOG.md](CHANGELOG.md)：版本记录
 
 ## 限制
 
@@ -341,6 +347,8 @@ scripts/       # Magpie 冒烟与完整 E2E
 ## 贡献
 
 欢迎 issue 和 pull request。提交前请跑 `npm run typecheck`、`npm run web:typecheck`、`npm test`、`npm run web:build`。细节见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+安全问题请走私密报告，不要开 public issue；范围与依赖说明见 [SECURITY.md](SECURITY.md)。
 
 ## License
 

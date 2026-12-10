@@ -1,0 +1,54 @@
+# Security Policy
+
+## Supported versions
+
+Security fixes are provided for the latest `0.x` release. The project is
+pre-1.0, so breaking changes may still happen between minor versions.
+
+## Reporting a vulnerability
+
+Please do not open a public issue for a security problem.
+
+Use GitHub's private vulnerability reporting on the repository Security tab:
+
+<https://github.com/wandergis/open-mem-rag/security/advisories/new>
+
+Include the affected version, a minimal reproduction, and the impact. We will
+acknowledge the report and coordinate a fix and disclosure.
+
+## Scope
+
+The repository includes an example HTTP server and a React workspace. They are
+reference integrations, not a hardened multi-tenant deployment.
+
+- `GET /api/documents/:id/file` has no authentication in the example server.
+  Put it behind authentication and per-document authorization before exposing
+  it to users.
+- CORS defaults to `*` in the example. Restrict it in production.
+- Original files, SQLite databases, and mem0 data live under `data/` and must
+  be protected like any other document store.
+- OCR sidecars accept PDFs over HTTP. Do not expose them directly to the
+  public internet; keep them on a private network.
+- Uploaded documents and retrieved chunks are untrusted input. Prompt
+  injection can influence model output; keep tool permissions and data access
+  outside the model.
+
+## Dependency overrides
+
+`mem0ai` 3.3.1 still declares zod 3.x, which carries a validation advisory.
+The repository pins zod 4.6.7 for `mem0ai` through an npm override so the
+production audit is clean. The mem0 add/search integration tests run against
+this override. Re-check after dependency upgrades:
+
+```bash
+npm audit
+npm test
+```
+
+If a future `mem0ai` release changes its zod usage, update or remove the
+override rather than keeping a stale pin.
+
+## Secret handling
+
+Never commit `.env`, SQLite files, uploaded documents, model files, or API
+keys. The example `.env.example` contains placeholders only.

@@ -41,6 +41,9 @@ const REWRITE_SYSTEM_PROMPT = [
   "历史：用户问“退款政策包含哪些条件？”助手答“签收后 7 天内可无理由退款。”",
   "当前问题：那多久到账？",
   "输出：退款审核通过后多久到账？",
+  "历史：用户问“退款政策包含哪些条件？”助手答“签收后 7 天内可无理由退款。”",
+  "当前问题：那物流呢？",
+  "输出：物流时效怎么计算？",
   "历史：用户问“P1 工单多久响应？”助手答“30 分钟内。”",
   "当前问题：P2 呢？",
   "输出：P2 工单多久响应？"
@@ -142,6 +145,36 @@ function uniqueMatches(text: string, pattern: RegExp): string[] {
   return [...new Set(text.match(pattern) ?? [])];
 }
 
+function mergesPreviousQuestion(
+  original: string,
+  rewritten: string,
+  history: ChatMessage[]
+): boolean {
+  const previous = [...history].reverse().find((message) => message.role === "user")?.content;
+  if (!previous) return false;
+  const previousText = normalizeForCompare(previous);
+  const originalText = normalizeForCompare(original);
+  const rewrittenText = normalizeForCompare(rewritten);
+  if (previousText.length < 8) return false;
+  // Reusing the previous question is correct when the follow-up refers back
+  // to the same object ("那退款呢"). A topic switch ("那物流呢") must not drag
+  // the previous question along.
+  if (sharesBigram(originalText, previousText)) return false;
+  const anchor = previousText.slice(0, Math.min(12, previousText.length));
+  return rewrittenText.includes(anchor) && !originalText.includes(anchor);
+}
+
+function sharesBigram(currentText: string, previousText: string): boolean {
+  for (let index = 0; index + 2 <= previousText.length; index++) {
+    if (currentText.includes(previousText.slice(index, index + 2))) return true;
+  }
+  return false;
+}
+
+function normalizeForCompare(text: string): string {
+  return text.replace(/[\s\p{P}\p{S}]+/gu, "").toLowerCase();
+}
+
 /**
  * Rewrites follow-up questions with the same chat model used for answers.
  * It adds no model service and always falls back to the original query.
@@ -213,6 +246,14 @@ export class LlmQueryRewriter implements QueryRewriter {
           original: truncate(query, 120),
           rewritten: truncate(cleaned, 120),
           reason: consistency.reason
+        });
+        return unchanged(query, "inconsistent");
+      }
+
+      if (mergesPreviousQuestion(query, cleaned, history)) {
+        this.logger?.warn("query rewrite rejected for merging the previous question", {
+          original: truncate(query, 120),
+          rewritten: truncate(cleaned, 120)
         });
         return unchanged(query, "inconsistent");
       }

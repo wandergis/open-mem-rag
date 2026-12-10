@@ -24,9 +24,11 @@ npm run web:typecheck
 npm test
 npm run web:build
 npm run build
+npm run eval:ci
+npm run eval:rewrite
 ```
 
-If you changed UI behavior, verify it in a browser at desktop and 375px width. Check that light and dark themes still work.
+If you changed UI behavior, verify it in a browser at desktop and 375px width. Check all four themes and the command palette.
 
 ## Code guidelines
 
@@ -55,14 +57,14 @@ test: cover OCR_REQUIRED pages
 Please include:
 
 - Node version and platform
-- Whether the failure is on PDF, Office, or CSV input
+- Whether the failure is on PDF, Office, EPUB, CSV, Markdown, or TXT input
 - Whether Ollama or an OpenAI-compatible gateway is in use
 - Relevant server log lines, without secrets
 - A minimal reproduction when possible
 
 ## Security
 
-Do not open a public issue with API keys, database files, user documents, or logs containing private data. Report security-sensitive issues privately to the maintainers.
+Do not open a public issue with API keys, database files, user documents, or logs containing private data. Report security-sensitive issues privately using [SECURITY.md](SECURITY.md).
 
 ## License
 

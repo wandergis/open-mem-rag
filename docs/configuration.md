@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | `PORT` | `3000` | HTTP 端口 |
 | `DB_PATH` | `./data/knowledge.db` | 知识库 SQLite 文件 |
-| `APP_VERSION` | `0.10.0` | `/api/config` 里展示的版本 |
+| `APP_VERSION` | `0.11.0` | `/api/config` 里展示的版本 |
 | `FILES_DIR` | `./data/files` | 原始文件存储目录，供资料库和引用查看器使用 |
 | `LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error` |
 | `ON_SCANNED_PAGES` | `reject` | `reject`、`skip` 或 `ocr` |
@@ -48,8 +48,8 @@ classic sidecar 在 `sidecars/classic-ocr/`，使用 PaddleOCR PP-StructureV3，
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama 地址 |
-| `EMBED_MODEL` | `bge-m3` | 嵌入模型 |
-| `EMBED_DIM` | `1024` | 向量维度，必须与模型一致 |
+| `EMBED_MODEL` | `quentinz/bge-small-zh-v1.5` | 示例默认，CPU 友好 |
+| `EMBED_DIM` | `512` | 向量维度，必须与模型一致；`bge-m3` 用 1024 |
 | `EMBED_TIMEOUT_MS` | `60000` | 单条 query embedding 超时 |
 | `EMBED_BATCH_TIMEOUT_MS` | `180000` | 入库批量 embedding 超时，覆盖 CPU 上的大文件 |
 | `EMBED_RETRIES` | `1` | 网络错误或 5xx 时的重试次数 |
@@ -58,14 +58,14 @@ classic sidecar 在 `sidecars/classic-ocr/`，使用 PaddleOCR PP-StructureV3，
 
 ### CPU 部署建议
 
-`bge-m3` 在 Intel CPU 上单条 500 字文本约 20 秒，39 KB、150 个切片的文档会进入十分钟级别的总耗时，并触发 embedding 超时。CPU-only 环境建议使用 512 维的 `quentinz/bge-small-zh-v1.5`：
+示例配置默认使用 512 维的 `quentinz/bge-small-zh-v1.5`。`bge-m3` 在 Intel CPU 上单条 500 字文本约 20 秒，39 KB、150 个切片的文档会进入十分钟级别的总耗时，并触发 embedding 超时。质量优先或有多余算力时再切换：
 
 ```bash
-ollama pull quentinz/bge-small-zh-v1.5
+ollama pull bge-m3
 
-EMBED_MODEL=quentinz/bge-small-zh-v1.5
-EMBED_DIM=512
-DB_PATH=./data/knowledge-512.db
+EMBED_MODEL=bge-m3
+EMBED_DIM=1024
+DB_PATH=./data/knowledge-m3.db
 ```
 
 同一台机器上，8 条 400 字文本约 3.3 秒，39 KB / 150 切片文件约 50 秒完成。向量维度变化后必须使用新的 `DB_PATH`，旧库不能直接读取。检索评估中 bge-small 的 recall 仍为 97.9%，NDCG 从 97.3% 降到 95.7%。
@@ -138,23 +138,23 @@ CHAT_PROVIDER=ollama
 CHAT_MODEL=qwen2.5:7b
 NUM_CTX=8192
 OLLAMA_BASE_URL=http://127.0.0.1:11434
-EMBED_MODEL=bge-m3
-EMBED_DIM=1024
+EMBED_MODEL=quentinz/bge-small-zh-v1.5
+EMBED_DIM=512
 MEMORY_BACKEND=mem0
 MEM0_INFER=true
 ```
 
-### Magpie 对话 + 本地 bge-m3
+### OpenAI 兼容网关 + 本地嵌入
 
 ```bash
 CHAT_PROVIDER=openai
-OPENAI_BASE_URL=http://127.0.0.1:3425
+OPENAI_BASE_URL=http://127.0.0.1:8000/v1
 OPENAI_API_KEY=...
-OPENAI_MODEL=qwen-token-plan/glm-5.3
+OPENAI_MODEL=your-chat-model
 
 OLLAMA_BASE_URL=http://127.0.0.1:11434
-EMBED_MODEL=bge-m3
-EMBED_DIM=1024
+EMBED_MODEL=quentinz/bge-small-zh-v1.5
+EMBED_DIM=512
 
 MEMORY_BACKEND=mem0
 MEM0_EMBED_BASE_URL=http://127.0.0.1:11434
@@ -229,7 +229,7 @@ createRagModule({
 {
   "app": { "name": "open-mem-rag", "version": "0.10.0" },
   "chat": { "provider": "openai", "model": "qwen-token-plan/glm-5.3" },
-  "embedding": { "provider": "ollama", "model": "bge-m3", "dimensions": 1024 },
+  "embedding": { "provider": "ollama", "model": "quentinz/bge-small-zh-v1.5", "dimensions": 512 },
   "memory": { "backend": "mem0", "enabled": true, "infer": true },
   "pdf": {
     "inspector": false,
