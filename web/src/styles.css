@@ -2239,17 +2239,20 @@ kbd {
 
 .document-actions {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 4px;
 }
 
 .document-toggle {
+  flex: none;
   padding: 4px 7px;
   border: 1px solid var(--line);
   background: transparent;
   color: var(--muted);
   font: inherit;
   font-size: 10px;
+  white-space: nowrap;
   cursor: pointer;
 }
 
