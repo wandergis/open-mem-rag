@@ -473,6 +473,7 @@ export interface RagModule {
   listWikiNotes(): Promise<WikiNoteSummary[]>;
   getWikiNote(docId: string): Promise<WikiNoteDetail | null>;
   wikiGraph(): Promise<WikiGraph>;
+  createWikiNote(title: string): Promise<WikiNoteDetail>;
   updateWikiNote(docId: string, markdown: string): Promise<WikiNoteDetail>;
   listWikiRevisions(docId: string): Promise<WikiRevisionSummary[]>;
   getWikiRevision(docId: string, revisionId: number): Promise<WikiRevision | null>;

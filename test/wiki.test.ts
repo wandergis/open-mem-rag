@@ -107,6 +107,33 @@ describe("wiki notes", () => {
     }
   });
 
+  it("creates notes and preserves inbound links after a rename", async () => {
+    const rag = createTestRag();
+    try {
+      const original = await rag.createWikiNote("旧标题");
+      const referring = await rag.ingest({
+        filename: "referring.md",
+        mime: "text/markdown",
+        data: Buffer.from("# Referring\n\n参见 [[旧标题]]。")
+      });
+      const before = await rag.getWikiNote(referring.docId);
+      expect(before?.links[0]?.targetDocId).toBe(original.docId);
+
+      const renamed = await rag.updateWikiNote(
+        original.docId,
+        "---\ntitle: 新标题\n---\n\n# 新标题\n\n改名后的正文。"
+      );
+      expect(renamed.title).toBe("新标题");
+      expect(renamed.aliases).toContain("旧标题");
+
+      const after = await rag.getWikiNote(referring.docId);
+      expect(after?.links[0]?.targetDocId).toBe(original.docId);
+      await expect(rag.createWikiNote("旧标题")).rejects.toThrow(/already exists/);
+    } finally {
+      await rag.close();
+    }
+  });
+
   it("compiles a generated note and replaces it on recompile", async () => {
     const chatModel = new MockChatModel({
       answer: () => "退款申请需要订单号和付款凭证。[来源: refund.md] 参见 [[退款政策]]。"

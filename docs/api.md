@@ -274,6 +274,17 @@ GET /api/wiki
 
 返回 `notes`，包含 `docId`、`title`、`slug`、`tags`、`updatedAt`、`backlinkCount`。
 
+### 新建笔记
+
+```http
+POST /api/wiki
+Content-Type: application/json
+
+{ "title": "售后处理手册" }
+```
+
+创建 Markdown 笔记并返回完整详情；标题必须唯一，包括已有别名。删除仍使用 `DELETE /api/documents/:id`，前端提供 5 秒撤销窗口。
+
 ### 笔记详情
 
 ```http
@@ -291,7 +302,7 @@ Content-Type: application/json
 { "markdown": "---\ntitle: ...\n---\n\n# ..." }
 ```
 
-保存后原地替换切片、向量和 FTS，保留原 `docId`；标题、标签、双链和原稿会同步更新。首次编辑前会自动保存上一版。
+保存后原地替换切片、向量和 FTS，保留原 `docId`；标题、标签、双链和原稿会同步更新。首次编辑前会自动保存上一版。修改标题时，旧标题和旧 slug 会自动加入别名，已有 `[[旧标题]]` 链接继续解析。
 
 ### 版本历史
 

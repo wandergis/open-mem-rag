@@ -300,7 +300,7 @@ export function App() {
           notify={notify}
         />
 
-        <WikiView visible={view === "wiki"} />
+        <WikiView visible={view === "wiki"} notify={notify} />
 
         {view === "memory" ? <MemoryView userId={userId} notify={notify} /> : null}
 

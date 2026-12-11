@@ -229,6 +229,20 @@ export function createHonoApp(
     return c.json({ notes: await rag.listWikiNotes() });
   });
 
+  app.post("/api/wiki", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const parsed = z
+      .object({ title: z.string().trim().min(2).max(80) })
+      .safeParse(body);
+    if (!parsed.success) {
+      return c.json(
+        { error: { code: "INVALID_INPUT", message: "title must be between 2 and 80 characters" } },
+        400
+      );
+    }
+    return c.json(await rag.createWikiNote(parsed.data.title), 201);
+  });
+
   app.get("/api/wiki/graph", async (c) => {
     return c.json(await rag.wikiGraph());
   });

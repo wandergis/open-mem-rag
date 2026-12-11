@@ -21,6 +21,8 @@ while the major version is `0`, minor releases may include breaking changes.
 - Wiki Markdown editor with preview, Cmd/Ctrl+S save, in-place reindexing, and
   source-note synchronization.
 - Wiki revision history with line diff and restore.
+- Wiki create/delete with undo, plus automatic old-title aliases so renames
+  do not break inbound links.
 
 ### Fixed
 

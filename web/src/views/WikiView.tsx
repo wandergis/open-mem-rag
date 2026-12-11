@@ -14,17 +14,21 @@ import {
   Link2,
   Loader2,
   Network,
+  Plus,
   RefreshCw,
   Search,
   Sparkles,
+  Trash2,
   X
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
   applyWiki,
+  createWikiNote,
+  deleteDocument,
   getSourceNote,
   getWikiGraph,
   getWikiNote,
@@ -48,9 +52,15 @@ import { cx, formatDate } from "../util";
 
 interface WikiViewProps {
   visible: boolean;
+  notify: (
+    tone: "success" | "error" | "info",
+    message: string,
+    action?: { label: string; onClick: () => void },
+    duration?: number
+  ) => void;
 }
 
-export function WikiView({ visible }: WikiViewProps) {
+export function WikiView({ visible, notify }: WikiViewProps) {
   const [notes, setNotes] = useState<WikiNoteSummary[]>([]);
   const [graph, setGraph] = useState<WikiGraph>({ nodes: [], edges: [] });
   const [sourceNotes, setSourceNotes] = useState<SourceNoteSummary[]>([]);
@@ -79,6 +89,11 @@ export function WikiView({ visible }: WikiViewProps) {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createTitle, setCreateTitle] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const deleteTimers = useRef(new Map<string, number>());
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -120,7 +135,6 @@ export function WikiView({ visible }: WikiViewProps) {
     }
     let cancelled = false;
     setNote(null);
-    setEditing(false);
     void getWikiNote(selectedId)
       .then((next) => {
         if (!cancelled) setNote(next);
@@ -200,6 +214,71 @@ export function WikiView({ visible }: WikiViewProps) {
     }
   };
 
+  const create = async () => {
+    const title = createTitle.trim();
+    if (title.length < 2 || creating) return;
+    setCreating(true);
+    setCreateError(null);
+    try {
+      const created = await createWikiNote(title);
+      setCreateOpen(false);
+      setCreateTitle("");
+      await load();
+      setSelectedId(created.docId);
+      setEditorMarkdown(created.markdown);
+      setEditing(true);
+      setTab("note");
+    } catch (caught) {
+      setCreateError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const removeNote = (target: WikiNoteSummary) => {
+    if (deleteTimers.current.has(target.docId)) return;
+    const remaining = notes.filter((item) => item.docId !== target.docId);
+    setNotes(remaining);
+    setGraph((current) => ({
+      nodes: current.nodes.filter((node) => node.id !== target.docId),
+      edges: current.edges.filter(
+        (edge) => edge.source !== target.docId && edge.target !== target.docId
+      )
+    }));
+    if (selectedId === target.docId) {
+      setSelectedId(remaining[0]?.docId ?? null);
+      setEditing(false);
+    }
+
+    const timer = window.setTimeout(async () => {
+      deleteTimers.current.delete(target.docId);
+      try {
+        await deleteDocument(target.docId);
+        await load();
+        notify("success", `${target.title} 已删除`);
+      } catch (caught) {
+        await load();
+        notify("error", caught instanceof Error ? caught.message : String(caught));
+      }
+    }, 5000);
+    deleteTimers.current.set(target.docId, timer);
+    notify(
+      "success",
+      `${target.title} 将在 5 秒后删除`,
+      {
+        label: "撤销",
+        onClick: () => {
+          const pending = deleteTimers.current.get(target.docId);
+          if (pending) window.clearTimeout(pending);
+          deleteTimers.current.delete(target.docId);
+          void load();
+          notify("success", "已撤销删除");
+        }
+      },
+      5600
+    );
+  };
+
   const openHistory = async () => {
     if (!note) return;
     setHistoryOpen(true);
@@ -243,6 +322,15 @@ export function WikiView({ visible }: WikiViewProps) {
       setRestoring(false);
     }
   };
+
+  useEffect(() => {
+    if (!createOpen) return;
+    const handler = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !creating) setCreateOpen(false);
+    };
+    window.addEventListener("keydown", handler, true);
+    return () => window.removeEventListener("keydown", handler, true);
+  }, [createOpen, creating]);
 
   useEffect(() => {
     if (!historyOpen) return;
@@ -304,6 +392,18 @@ export function WikiView({ visible }: WikiViewProps) {
         <div className="head-actions wiki-actions">
           <span className="wiki-count">{notes.length} 篇笔记</span>
           <div className="wiki-action-buttons">
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => {
+                setCreateError(null);
+                setCreateTitle("");
+                setCreateOpen(true);
+              }}
+            >
+              <Plus size={14} />
+              新建
+            </button>
             <button
               type="button"
               className="btn btn-ghost"
@@ -472,6 +572,7 @@ export function WikiView({ visible }: WikiViewProps) {
                 setEditing(true);
               }}
               onHistory={() => void openHistory()}
+              onDelete={() => removeNote(note)}
             />
           ) : (
             <div className="wiki-state">
@@ -481,6 +582,81 @@ export function WikiView({ visible }: WikiViewProps) {
           )}
         </div>
       </div>
+
+      {createOpen
+        ? createPortal(
+            <div
+              className="pdf-modal-backdrop"
+              onClick={() => {
+                if (!creating) setCreateOpen(false);
+              }}
+            >
+              <form
+                className="wiki-compile-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="wiki-create-title"
+                onClick={(event) => event.stopPropagation()}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void create();
+                }}
+              >
+                <header className="pdf-modal-head">
+                  <div className="pdf-modal-title">
+                    <Plus size={15} />
+                    <span id="wiki-create-title">新建 Wiki 笔记</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label="关闭新建笔记"
+                    disabled={creating}
+                    onClick={() => setCreateOpen(false)}
+                  >
+                    <X size={16} />
+                  </button>
+                </header>
+                <div className="wiki-compile-body">
+                  <label className="wiki-compile-label" htmlFor="wiki-create-name">
+                    标题
+                  </label>
+                  <input
+                    id="wiki-create-name"
+                    name="title"
+                    className="wiki-compile-input"
+                    value={createTitle}
+                    onChange={(event) => setCreateTitle(event.target.value)}
+                    placeholder="例如：售后处理手册"
+                    maxLength={80}
+                    autoFocus
+                  />
+                  <p>创建后会直接打开编辑器，使用 `[[另一篇笔记]]` 建立双链。</p>
+                  {createError ? <p className="wiki-compile-error">{createError}</p> : null}
+                </div>
+                <footer className="wiki-compile-foot">
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    disabled={creating}
+                    onClick={() => setCreateOpen(false)}
+                  >
+                    取消
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={creating || createTitle.trim().length < 2}
+                  >
+                    {creating ? <Loader2 size={14} className="spin" /> : <Plus size={14} />}
+                    {creating ? "创建中…" : "创建并编辑"}
+                  </button>
+                </footer>
+              </form>
+            </div>,
+            document.body
+          )
+        : null}
 
       {historyOpen
         ? createPortal(
@@ -862,13 +1038,15 @@ function NoteReader({
   onSelect,
   onTag,
   onEdit,
-  onHistory
+  onHistory,
+  onDelete
 }: {
   note: WikiNoteDetail;
   onSelect: (id: string) => void;
   onTag: (tag: string) => void;
   onEdit: () => void;
   onHistory: () => void;
+  onDelete: () => void;
 }) {
   return (
     <article className="wiki-note-view">
@@ -885,6 +1063,15 @@ function NoteReader({
             </button>
             <button type="button" className="btn btn-ghost btn-small" onClick={onEdit}>
               编辑
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={`删除 ${note.title}`}
+              title="删除后 5 秒内可撤销"
+              onClick={onDelete}
+            >
+              <Trash2 size={14} />
             </button>
           </div>
         </div>

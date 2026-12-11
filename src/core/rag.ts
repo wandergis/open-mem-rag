@@ -13,7 +13,7 @@ import { createPdfInspector } from "./pdf.js";
 import { Retriever } from "./retriever.js";
 import { LlmQueryRewriter, resolveQueryRewrite } from "./rewrite.js";
 import { JiebaTokenizer, type ChineseTokenizer } from "./tokenizer.js";
-import { parseWikiNote, WikiService } from "./wiki.js";
+import { normalizeWikiKey, parseWikiNote, WikiService } from "./wiki.js";
 import { WikiCompiler, wikiFilename } from "./wiki-compiler.js";
 import type {
   ChatBehaviorOptions,
@@ -188,6 +188,55 @@ export function createRagModule(options: RagModuleOptions): RagModule {
       return wiki.graph();
     },
 
+    async createWikiNote(title: string) {
+      const cleanTitle = title.trim().replace(/\s+/g, " ");
+      if (cleanTitle.length < 2 || cleanTitle.length > 80) {
+        throw new RagError("INVALID_INPUT", "title must be between 2 and 80 characters");
+      }
+      const titleKey = normalizeWikiKey(cleanTitle);
+      if (
+        db.listWikiNotes().some((note) =>
+          [note.titleKey, note.slug, ...note.aliases]
+            .map(normalizeWikiKey)
+            .includes(titleKey)
+        )
+      ) {
+        throw new RagError("INVALID_INPUT", "a note with this title already exists");
+      }
+
+      const base = cleanTitle
+        .replace(/[\\/:*?"<>|]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 80);
+      let filename = `${base}.md`;
+      let suffix = 2;
+      const names = new Set(db.listDocuments().map((document) => document.name));
+      while (names.has(filename)) {
+        filename = `${base} ${suffix}.md`;
+        suffix++;
+      }
+
+      const markdown = [
+        "---",
+        `title: ${JSON.stringify(cleanTitle)}`,
+        'tags: ["manual"]',
+        "---",
+        "",
+        `# ${cleanTitle}`,
+        "",
+        "从这里开始写。使用 `[[另一篇笔记]]` 建立双链。"
+      ].join("\n");
+      const result = await ingestDocument(ingestDeps, {
+        filename,
+        mime: "text/markdown",
+        data: Buffer.from(markdown)
+      });
+      const note = wiki.get(result.docId);
+      if (!note) throw new RagError("NOT_FOUND", "wiki note not found");
+      return note;
+    },
+
     async listWikiRevisions(docId: string) {
       if (!docId?.trim()) throw new RagError("INVALID_INPUT", "docId is required");
       return db.listWikiRevisions(docId);
@@ -210,6 +259,19 @@ export function createRagModule(options: RagModuleOptions): RagModule {
       const previous = wiki.get(docId);
 
       const parsed = parseWikiNote(docId, document.name, markdown);
+      if (previous) {
+        const aliases = new Set(parsed.note.aliases.map(normalizeWikiKey));
+        for (const candidate of [
+          ...previous.aliases,
+          previous.title,
+          previous.slug
+        ]) {
+          const key = normalizeWikiKey(candidate);
+          if (!key || key === parsed.note.titleKey || aliases.has(key)) continue;
+          aliases.add(key);
+          parsed.note.aliases.push(candidate);
+        }
+      }
       const body = normalizeMarkdown(parsed.note.body);
       if (!body.trim()) throw new RagError("EMPTY_DOCUMENT", "wiki note is empty");
       const chunks = chunkMarkdown(document.name, body, resolveChunkOptions(chunking));

@@ -253,6 +253,16 @@ export async function getWikiRevision(
   );
 }
 
+export async function createWikiNote(title: string): Promise<WikiNoteDetail> {
+  return json<WikiNoteDetail>(
+    await fetch("/api/wiki", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title })
+    })
+  );
+}
+
 export async function updateWikiNote(
   id: string,
   markdown: string
