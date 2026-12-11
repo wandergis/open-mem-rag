@@ -81,7 +81,7 @@ for await (const event of rag.chat({ query: "退款政策是什么？", userId: 
 await rag.close();
 ```
 
-一个实例对应一个逻辑租户或知识库。认证、配额和连接池由集成方负责。完整参数、Wiki 接口和自定义适配器见 [模块用法](docs/usage.md)。
+一个实例对应一个逻辑租户或知识库。认证、配额和连接池由集成方负责。仓库尚未发布到 npm；先执行 `npm run build`，再通过本地路径或 `npm link` 引入。完整参数、Wiki 接口和自定义适配器见 [模块用法](docs/usage.md)。
 
 ## 架构
 
