@@ -86,18 +86,25 @@ describe("wiki notes", () => {
         data: Buffer.from("# 退款政策\n\n退款需要订单号和付款凭证。")
       });
 
-      const first = await rag.compileWiki("退款流程");
+      const draft = await rag.previewWiki("退款流程");
+      expect(draft.sources).toContain("refund.md");
+      expect(draft.markdown).toContain("generated: true");
+
+      const first = await rag.compileWiki(draft);
       expect(first.note?.title).toBe("退款流程");
       expect(first.note?.frontmatter.generated).toBe(true);
       expect(first.sources).toContain("refund.md");
       expect(first.note?.body).toContain("[来源: refund.md]");
 
-      const second = await rag.compileWiki("退款流程");
+      const second = await rag.compileWiki(await rag.previewWiki("退款流程"));
       expect(second.docId).toBe(first.docId);
       const generated = (await rag.listDocuments()).filter((document) =>
         document.name.startsWith("Wiki · ")
       );
       expect(generated).toHaveLength(1);
+      const sourceNotes = await rag.listSourceNotes();
+      expect(sourceNotes.some((note) => note.name === "refund.md")).toBe(true);
+      expect(sourceNotes.some((note) => note.name.startsWith("Wiki · "))).toBe(false);
     } finally {
       await rag.close();
     }

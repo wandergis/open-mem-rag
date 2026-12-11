@@ -73,6 +73,7 @@ sidecars/paddleocr-vl/ PaddleOCR-VL sidecar for llama-server
 - Hybrid retrieval uses `jieba-wasm` only for FTS5. Chunking and embeddings stay character/model based.
 - Wiki is Markdown-backed (`wiki_notes` / `wiki_links`) and cascades with source documents. Phase 2 generation goes through `WikiCompiler`, reuses `ChatModel`, keeps `sources`/`generated` frontmatter, and excludes `Wiki · ` pages from its source context.
 - Keep generated pages replace-by-name deterministic; do not create duplicate pages for the same topic.
+- Wiki compilation reads `source_notes`, not ad-hoc chunks. Keep `/api/wiki/compile` preview-only and write through `/api/wiki/apply`.
 - Query rewrite must reuse `ChatModel`; do not add a second model service for it. `auto` mode only runs for likely follow-ups with history.
 - Query rewrite is fail-open: timeout, model error, or empty output must fall back to the original query and log a warning.
 - Keep `checkRewriteConsistency` in the rewrite path: reject changed editions, new SKUs, and dropped numbers.

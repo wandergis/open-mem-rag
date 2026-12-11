@@ -67,6 +67,25 @@ export interface WikiGraph {
   edges: WikiGraphEdge[];
 }
 
+export interface SourceNoteSummary {
+  docId: string;
+  name: string;
+  parser: string;
+  pageCount: number | null;
+  chars: number;
+  updatedAt: string;
+}
+
+export interface SourceNote extends SourceNoteSummary {
+  markdown: string;
+}
+
+export interface WikiCompileDraft {
+  title: string;
+  markdown: string;
+  sources: string[];
+}
+
 export interface WikiCompileResult {
   docId: string;
   title: string;
@@ -201,12 +220,34 @@ export async function getWikiGraph(): Promise<WikiGraph> {
   return json<WikiGraph>(await fetch("/api/wiki/graph"));
 }
 
-export async function compileWiki(topic: string): Promise<WikiCompileResult> {
-  return json<WikiCompileResult>(
+export async function listSourceNotes(): Promise<SourceNoteSummary[]> {
+  const data = await json<{ sources: SourceNoteSummary[] }>(await fetch("/api/sources"));
+  return data.sources;
+}
+
+export async function getSourceNote(id: string): Promise<SourceNote> {
+  return json<SourceNote>(await fetch(`/api/sources/${encodeURIComponent(id)}`));
+}
+
+export async function previewWiki(
+  topic: string,
+  docIds?: string[]
+): Promise<WikiCompileDraft> {
+  return json<WikiCompileDraft>(
     await fetch("/api/wiki/compile", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ topic })
+      body: JSON.stringify({ topic, docIds })
+    })
+  );
+}
+
+export async function applyWiki(draft: WikiCompileDraft): Promise<WikiCompileResult> {
+  return json<WikiCompileResult>(
+    await fetch("/api/wiki/apply", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(draft)
     })
   );
 }

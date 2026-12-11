@@ -68,9 +68,20 @@ export async function ingestDocument(
   const hash = sha256(data);
   const existing = db.getDocByHash(hash);
   if (existing) {
-    if (isWikiFilename(name) && !db.getWikiNote(existing.id)) {
-      const parsed = parseWikiNote(existing.id, name, extractPlainText(data, name).markdown);
-      db.upsertWikiNote(parsed.note, parsed.links);
+    if (isPlainTextDocument(name, input.mime)) {
+      const markdown = extractPlainText(data, name).markdown;
+      if (!db.getSourceNote(existing.id)) {
+        db.upsertSourceNote({
+          docId: existing.id,
+          markdown,
+          parser: "text",
+          pageCount: null
+        });
+      }
+      if (isWikiFilename(name) && !db.getWikiNote(existing.id)) {
+        const parsed = parseWikiNote(existing.id, name, markdown);
+        db.upsertWikiNote(parsed.note, parsed.links);
+      }
     }
     return {
       docId: existing.id,
@@ -84,6 +95,7 @@ export async function ingestDocument(
   }
 
   let extracted: ExtractedDocument;
+  let sourceParser = "text";
   if (isPlainTextDocument(name, input.mime)) {
     extracted = extractPlainText(data, name);
   } else {
@@ -91,6 +103,8 @@ export async function ingestDocument(
     if (!format) {
       throw new RagError("UNSUPPORTED_FORMAT", `unsupported document format: ${name}`);
     }
+    sourceParser =
+      format === "pdf" ? (deps.pdfParser ? "liteparse" : "pdf-inspector") : "anydoc";
     extracted =
       format === "pdf"
         ? deps.pdfParser
@@ -163,6 +177,13 @@ export async function ingestDocument(
     vectors,
     ftsTexts
   );
+
+  db.upsertSourceNote({
+    docId,
+    markdown,
+    parser: sourceParser,
+    pageCount: extracted.pageCount
+  });
 
   if (isWikiFilename(name)) {
     const parsed = parseWikiNote(docId, name, extracted.markdown);

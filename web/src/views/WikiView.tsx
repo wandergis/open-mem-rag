@@ -23,10 +23,16 @@ import { createPortal } from "react-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
-  compileWiki,
+  applyWiki,
+  getSourceNote,
   getWikiGraph,
   getWikiNote,
+  listSourceNotes,
   listWikiNotes,
+  previewWiki,
+  type SourceNote,
+  type SourceNoteSummary,
+  type WikiCompileDraft,
   type WikiGraph,
   type WikiGraphNode,
   type WikiNoteDetail,
@@ -41,15 +47,20 @@ interface WikiViewProps {
 export function WikiView({ visible }: WikiViewProps) {
   const [notes, setNotes] = useState<WikiNoteSummary[]>([]);
   const [graph, setGraph] = useState<WikiGraph>({ nodes: [], edges: [] });
+  const [sourceNotes, setSourceNotes] = useState<SourceNoteSummary[]>([]);
+  const [selectedSourceId, setSelectedSourceId] = useState<string | null>(null);
+  const [sourceNote, setSourceNote] = useState<SourceNote | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [note, setNote] = useState<WikiNoteDetail | null>(null);
-  const [tab, setTab] = useState<"note" | "graph">("note");
+  const [tab, setTab] = useState<"note" | "sources" | "graph">("note");
   const [query, setQuery] = useState("");
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [compileOpen, setCompileOpen] = useState(false);
   const [compileTopic, setCompileTopic] = useState("");
+  const [compileSources, setCompileSources] = useState<string[]>([]);
+  const [compileDraft, setCompileDraft] = useState<WikiCompileDraft | null>(null);
   const [compiling, setCompiling] = useState(false);
   const [compileError, setCompileError] = useState<string | null>(null);
 
@@ -57,9 +68,19 @@ export function WikiView({ visible }: WikiViewProps) {
     setLoading(true);
     setError(null);
     try {
-      const [nextNotes, nextGraph] = await Promise.all([listWikiNotes(), getWikiGraph()]);
+      const [nextNotes, nextGraph, nextSources] = await Promise.all([
+        listWikiNotes(),
+        getWikiGraph(),
+        listSourceNotes()
+      ]);
       setNotes(nextNotes);
       setGraph(nextGraph);
+      setSourceNotes(nextSources);
+      setSelectedSourceId((current) =>
+        current && nextSources.some((item) => item.docId === current)
+          ? current
+          : nextSources[0]?.docId ?? null
+      );
       setSelectedId((current) =>
         current && nextNotes.some((item) => item.docId === current)
           ? current
@@ -94,6 +115,22 @@ export function WikiView({ visible }: WikiViewProps) {
       cancelled = true;
     };
   }, [selectedId]);
+
+  useEffect(() => {
+    if (!selectedSourceId || tab !== "sources") return;
+    let cancelled = false;
+    setSourceNote(null);
+    void getSourceNote(selectedSourceId)
+      .then((next) => {
+        if (!cancelled) setSourceNote(next);
+      })
+      .catch((caught: unknown) => {
+        if (!cancelled) setError(caught instanceof Error ? caught.message : String(caught));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedSourceId, tab]);
 
   const tags = useMemo(() => {
     const counts = new Map<string, number>();
@@ -135,17 +172,31 @@ export function WikiView({ visible }: WikiViewProps) {
     setCompiling(true);
     setCompileError(null);
     try {
-      const result = await compileWiki(topic);
-      setCompileOpen(false);
-      setCompileTopic("");
-      await load();
-      setSelectedId(result.docId);
-      setTab("note");
+      if (!compileDraft) {
+        const draft = await previewWiki(topic, compileSources);
+        setCompileDraft(draft);
+      } else {
+        const result = await applyWiki(compileDraft);
+        setCompileOpen(false);
+        setCompileDraft(null);
+        setCompileTopic("");
+        await load();
+        setSelectedId(result.docId);
+        setTab("note");
+      }
     } catch (caught) {
       setCompileError(caught instanceof Error ? caught.message : String(caught));
     } finally {
       setCompiling(false);
     }
+  };
+
+  const toggleCompileSource = (docId: string) => {
+    setCompileSources((current) =>
+      current.includes(docId)
+        ? current.filter((id) => id !== docId)
+        : [...current, docId]
+    );
   };
 
   const empty = !loading && notes.length === 0;
@@ -171,6 +222,8 @@ export function WikiView({ visible }: WikiViewProps) {
               className="btn btn-ghost"
               onClick={() => {
                 setCompileError(null);
+                setCompileDraft(null);
+                setCompileSources(sourceNotes.map((source) => source.docId));
                 setCompileOpen(true);
               }}
             >
@@ -259,6 +312,15 @@ export function WikiView({ visible }: WikiViewProps) {
               <button
                 type="button"
                 role="tab"
+                aria-selected={tab === "sources"}
+                className={cx(tab === "sources" && "is-active")}
+                onClick={() => setTab("sources")}
+              >
+                原稿
+              </button>
+              <button
+                type="button"
+                role="tab"
                 aria-selected={tab === "graph"}
                 className={cx(tab === "graph" && "is-active")}
                 onClick={() => setTab("graph")}
@@ -290,6 +352,13 @@ export function WikiView({ visible }: WikiViewProps) {
                 在资料库上传 Markdown，使用 <code>[[另一篇笔记]]</code> 建立双链；这里会自动生成反向链接和图谱。
               </span>
             </div>
+          ) : tab === "sources" ? (
+            <SourceNotesView
+              sources={sourceNotes}
+              selectedId={selectedSourceId}
+              note={sourceNote}
+              onSelect={setSelectedSourceId}
+            />
           ) : tab === "graph" ? (
             <WikiGraphView graph={graph} selectedId={selectedId} onSelect={select} />
           ) : note ? (
@@ -338,40 +407,92 @@ export function WikiView({ visible }: WikiViewProps) {
                   </button>
                 </header>
                 <div className="wiki-compile-body">
-                  <label className="wiki-compile-label" htmlFor="wiki-topic">
-                    笔记主题
-                  </label>
-                  <input
-                    id="wiki-topic"
-                    name="topic"
-                    className="wiki-compile-input"
-                    value={compileTopic}
-                    onChange={(event) => setCompileTopic(event.target.value)}
-                    placeholder="例如：退款与发票的完整流程"
-                    maxLength={80}
-                    autoFocus
-                  />
-                  <p>
-                    会读取资料库中除 Wiki 生成页之外的文档，用当前对话模型写一篇带来源标注和双链的 Markdown 笔记。生成后仍会进入 RAG 索引。
-                  </p>
-                  {compileError ? <p className="wiki-compile-error">{compileError}</p> : null}
+                  {compileDraft ? (
+                    <>
+                      <div className="wiki-compile-draft-head">
+                        <strong>{compileDraft.title}</strong>
+                        <span>{compileDraft.sources.length} 份来源</span>
+                      </div>
+                      <div className="markdown wiki-compile-preview">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                          {stripFrontmatter(compileDraft.markdown)}
+                        </ReactMarkdown>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <label className="wiki-compile-label" htmlFor="wiki-topic">
+                        笔记主题
+                      </label>
+                      <input
+                        id="wiki-topic"
+                        name="topic"
+                        className="wiki-compile-input"
+                        value={compileTopic}
+                        onChange={(event) => setCompileTopic(event.target.value)}
+                        placeholder="例如：退款与发票的完整流程"
+                        maxLength={80}
+                        autoFocus
+                      />
+                      <div className="wiki-compile-sources">
+                        <div className="wiki-compile-sources-head">
+                          <span>选择原稿</span>
+                          <span>
+                            已选 {compileSources.length} / {sourceNotes.length}
+                          </span>
+                        </div>
+                        {sourceNotes.length === 0 ? (
+                          <p>还没有可用原稿，先重新解析或上传资料。</p>
+                        ) : (
+                          <div className="wiki-compile-source-list">
+                            {sourceNotes.map((source) => (
+                              <label key={source.docId} className="wiki-compile-source">
+                                <input
+                                  type="checkbox"
+                                  checked={compileSources.includes(source.docId)}
+                                  onChange={() => toggleCompileSource(source.docId)}
+                                />
+                                <span>{source.name}</span>
+                                <small>{source.parser}</small>
+                              </label>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <p>生成后先预览，确认无误再写入 Wiki 和 RAG 索引。</p>
+                      {compileError ? (
+                        <p className="wiki-compile-error">{compileError}</p>
+                      ) : null}
+                    </>
+                  )}
                 </div>
                 <footer className="wiki-compile-foot">
                   <button
                     type="button"
                     className="btn btn-ghost"
                     disabled={compiling}
-                    onClick={() => setCompileOpen(false)}
+                    onClick={() => {
+                      if (compileDraft) {
+                        setCompileDraft(null);
+                      } else {
+                        setCompileOpen(false);
+                      }
+                    }}
                   >
-                    取消
+                    {compileDraft ? "返回修改" : "取消"}
                   </button>
                   <button
                     type="submit"
                     className="btn btn-primary"
-                    disabled={compiling || compileTopic.trim().length < 2}
+                    disabled={
+                      compiling ||
+                      (compileDraft
+                        ? false
+                        : compileTopic.trim().length < 2 || compileSources.length === 0)
+                    }
                   >
                     {compiling ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />}
-                    {compiling ? "正在编译…" : "生成"}
+                    {compiling ? "正在编译…" : compileDraft ? "保存到 Wiki" : "预览生成"}
                   </button>
                 </footer>
               </form>
@@ -380,6 +501,64 @@ export function WikiView({ visible }: WikiViewProps) {
           )
         : null}
     </section>
+  );
+}
+
+function SourceNotesView({
+  sources,
+  selectedId,
+  note,
+  onSelect
+}: {
+  sources: SourceNoteSummary[];
+  selectedId: string | null;
+  note: SourceNote | null;
+  onSelect: (id: string) => void;
+}) {
+  if (sources.length === 0) {
+    return (
+      <div className="wiki-state">
+        <Sparkles size={20} />
+        <strong>还没有可选择的原稿</strong>
+        <span>重新上传资料，或在有 GPU 的机器上重新解析后，这里会保存清洗后的 Markdown 原稿。</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="wiki-source-view">
+      <div className="wiki-source-picker">
+        {sources.map((source) => (
+          <button
+            key={source.docId}
+            type="button"
+            className={cx("wiki-source-chip", selectedId === source.docId && "is-active")}
+            onClick={() => onSelect(source.docId)}
+          >
+            <span>{source.name}</span>
+            <small>{source.parser}</small>
+          </button>
+        ))}
+      </div>
+      <div className="wiki-source-body">
+        {note ? (
+          <>
+            <div className="wiki-source-meta">
+              <span>{note.parser}</span>
+              <span>{note.pageCount ? `${note.pageCount} 页` : "页数未知"}</span>
+              <span>{note.chars.toLocaleString()} 字符</span>
+            </div>
+            <article className="markdown wiki-source-markdown">
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                {stripFrontmatter(note.markdown)}
+              </ReactMarkdown>
+            </article>
+          </>
+        ) : (
+          <div className="wiki-loading">正在读取原稿…</div>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -667,6 +846,10 @@ function displayBody(body: string, title: string): string {
     return normalized.slice(match[0].length);
   }
   return body;
+}
+
+function stripFrontmatter(markdown: string): string {
+  return markdown.replace(/^---\n[\s\S]*?\n---\n?/, "");
 }
 
 function normalizeKey(value: string): string {

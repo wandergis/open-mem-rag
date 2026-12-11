@@ -239,18 +239,49 @@ export function createHonoApp(
     return c.json(note);
   });
 
+  app.get("/api/sources", async (c) => {
+    return c.json({ sources: await rag.listSourceNotes() });
+  });
+
+  app.get("/api/sources/:id", async (c) => {
+    const source = await rag.getSourceNote(c.req.param("id"));
+    if (!source) return c.json({ error: "source not found" }, 404);
+    return c.json(source);
+  });
+
   app.post("/api/wiki/compile", async (c) => {
     const body = await c.req.json().catch(() => null);
     const parsed = z
-      .object({ topic: z.string().trim().min(2).max(80) })
+      .object({
+        topic: z.string().trim().min(2).max(80),
+        docIds: z.array(z.string()).max(500).optional()
+      })
       .safeParse(body);
     if (!parsed.success) {
       return c.json(
-        { error: { code: "INVALID_INPUT", message: "topic must be between 2 and 80 characters" } },
+        { error: { code: "INVALID_INPUT", message: "topic or docIds is invalid" } },
         400
       );
     }
-    return c.json(await rag.compileWiki(parsed.data.topic));
+    return c.json(await rag.previewWiki(parsed.data.topic, parsed.data.docIds));
+  });
+
+  app.post("/api/wiki/apply", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const parsed = z
+      .object({
+        title: z.string().trim().min(2).max(80),
+        markdown: z.string().min(1).max(100_000),
+        sources: z.array(z.string()).max(500)
+      })
+      .safeParse(body);
+    if (!parsed.success) {
+      return c.json(
+        { error: { code: "INVALID_INPUT", message: "invalid Wiki draft" } },
+        400
+      );
+    }
+    return c.json(await rag.compileWiki(parsed.data));
   });
 
   app.get("/api/documents/:id/file", async (c) => {

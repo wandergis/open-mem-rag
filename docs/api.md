@@ -290,18 +290,38 @@ GET /api/wiki/graph
 
 返回 `{ nodes, edges }`，边来自已解析的双链。删除文档时对应 Wiki 笔记和边会一起移除。
 
+### 原稿
+
+```http
+GET /api/sources
+GET /api/sources/:id
+```
+
+每次入库后的规范化 Markdown 会保存为原稿，包含 `parser`、`pageCount`、`chars` 和 `markdown`。列表会排除 `Wiki · ` 生成页。
+
 ### 生成 Wiki 笔记
+
+先生成预览，不写入：
 
 ```http
 POST /api/wiki/compile
 Content-Type: application/json
 
-{ "topic": "退款流程" }
+{ "topic": "退款流程", "docIds": ["doc-a", "doc-b"] }
 ```
 
-会读取资料库中除 `Wiki · ` 生成页之外的文档，调用对话模型生成一篇带 `sources` frontmatter、来源段落和 `[[双链]]` 的 Markdown 笔记，并重新写入 RAG 索引。相同主题再次生成会替换旧页面。
+`docIds` 省略时使用所有原稿。响应是 `{ title, markdown, sources }` 草稿。
 
-响应包含 `docId`、`title`、`chunks`、`sources` 和新的 `note` 详情。
+确认后保存：
+
+```http
+POST /api/wiki/apply
+Content-Type: application/json
+
+{ "title": "退款流程", "markdown": "...", "sources": ["refund-policy.md"] }
+```
+
+保存会写入 Wiki、切片和 RAG 索引；相同主题会替换旧页面。
 
 ## 记忆
 

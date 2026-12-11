@@ -338,13 +338,14 @@ Jieba 只服务 FTS，不参与切片和 embedding。切片继续使用字符、
 
 Markdown 文件除了进入普通切片和向量索引，还会额外写入 `wiki_notes` / `wiki_links`：
 
+- `source_notes` 保存每次入库后的规范化 Markdown，作为 Wiki 编译的“原稿”；编译器只读取选中的原稿，不再直接扫全部 chunk。
 - `wiki_notes` 保存标题、slug、frontmatter、标签、别名和原始 Markdown 正文。
 - `wiki_links` 保存 `source_doc_id -> target_key`，目标按标题、slug 和别名在读取时解析；目标不存在时保留为红色链接。
 - 反向链接和图表由 `WikiService` 在读取时计算，Phase 1 不做增量缓存。
 - 笔记删除时依赖 SQLite 外键级联删除对应 Wiki 行。
-- WikiCompiler 复用同一个 ChatModel，读取资料切片生成 Markdown；生成页带 `generated: true`、`sources` 和来源列表，并作为普通文档重新进入切片、向量和 FTS 索引。
-- 相同主题再次生成会先删除同名 `Wiki · ` 文档，再写入新版本；源切片查询会排除生成页，避免递归编译。
-- 当前还没有人工 diff/审核和页面编辑器；生成后直接写入，后续可加待审核队列。
+- WikiCompiler 复用同一个 ChatModel，读取选中的 `source_notes` 生成 Markdown 草稿；生成页带 `generated: true`、`sources` 和来源列表。
+- 生成分两步：`/api/wiki/compile` 只返回草稿，`/api/wiki/apply` 才写入切片、向量和 FTS；相同主题会替换同名 `Wiki · ` 文档。
+- 原稿和生成页都排除出编译源，避免递归；当前还没有 Markdown 编辑器和版本历史。
 
 ## 可选 LiteParse 解析器
 

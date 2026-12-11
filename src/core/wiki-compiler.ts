@@ -1,13 +1,10 @@
 import { RagError } from "./errors.js";
 import type { Logger } from "./logger.js";
 import type { BrainDatabase } from "./db.js";
-import type { ChatMessage, ChatModel } from "./types.js";
+import type { ChatMessage, ChatModel, WikiCompileDraft } from "./types.js";
 
-export interface GeneratedWikiPage {
-  title: string;
+export interface GeneratedWikiPage extends WikiCompileDraft {
   filename: string;
-  markdown: string;
-  sources: string[];
 }
 
 export class WikiCompiler {
@@ -17,15 +14,33 @@ export class WikiCompiler {
     private readonly logger?: Logger
   ) {}
 
-  async generate(topic: string): Promise<GeneratedWikiPage> {
+  async generate(topic: string, sourceDocIds?: string[]): Promise<GeneratedWikiPage> {
     const cleanTopic = topic.trim().replace(/\s+/g, " ");
     if (cleanTopic.length < 2 || cleanTopic.length > 80) {
       throw new RagError("INVALID_INPUT", "topic must be between 2 and 80 characters");
     }
 
-    const chunks = this.db.getSourceChunks(14_000);
+    const selected = sourceDocIds && sourceDocIds.length > 0 ? new Set(sourceDocIds) : null;
+    const records = this.db
+      .listSourceNoteRecords()
+      .filter((note) => !note.name.startsWith("Wiki · "))
+      .filter((note) => !selected || selected.has(note.docId));
+
+    const chunks: Array<{ docName: string; text: string }> = [];
+    let used = 0;
+    for (const record of records) {
+      const remaining = 14_000 - used;
+      if (remaining <= 0) break;
+      const text = record.markdown.slice(0, remaining);
+      if (!text.trim()) continue;
+      chunks.push({ docName: record.name, text });
+      used += text.length;
+    }
     if (chunks.length === 0) {
-      throw new RagError("INVALID_INPUT", "no source documents are available for Wiki compilation");
+      throw new RagError(
+        "INVALID_INPUT",
+        "no source notes are available; re-upload the document or run the source-note backfill"
+      );
     }
 
     const sourceNames = [...new Set(chunks.map((chunk) => chunk.docName))];
@@ -34,7 +49,7 @@ export class WikiCompiler {
       {
         role: "system",
         content: [
-          "你是本地知识库的 Wiki 编译器。根据 SOURCE_CHUNKS_JSON 写一篇中文 Markdown 笔记。",
+          "你是本地知识库的 Wiki 编译器。根据 SOURCE_NOTES_JSON 写一篇中文 Markdown 笔记。",
           "",
           "要求：",
           "1. 只使用资料来源中的事实，不补充外部知识。",
@@ -51,7 +66,7 @@ export class WikiCompiler {
           "",
           `已有笔记标题：${JSON.stringify(noteTitles)}`,
           "",
-          `SOURCE_CHUNKS_JSON: ${JSON.stringify(
+          `SOURCE_NOTES_JSON: ${JSON.stringify(
             chunks.map((chunk) => ({ source: chunk.docName, text: chunk.text }))
           )}`
         ].join("\n")
@@ -86,9 +101,16 @@ export class WikiCompiler {
     if (!body.trim()) {
       throw new RagError("CHAT_MODEL_FAILED", "Wiki compilation returned an empty page");
     }
+    const contentOnly = body.replace(/^#+\s+.*$/gm, "").trim();
+    if (contentOnly.length < 40) {
+      throw new RagError(
+        "CHAT_MODEL_FAILED",
+        "Wiki compilation returned too little content; try again or reduce the selected sources"
+      );
+    }
 
     const title = cleanTopic;
-    const filename = `Wiki · ${safeFilename(title)}.md`;
+    const filename = wikiFilename(title);
     const frontmatter = [
       "---",
       `title: ${JSON.stringify(title)}`,
@@ -127,6 +149,10 @@ function cleanGeneratedMarkdown(value: string): string {
   }
   text = text.replace(/^#\s+.*\n+/, "");
   return text.trim();
+}
+
+export function wikiFilename(title: string): string {
+  return `Wiki · ${safeFilename(title)}.md`;
 }
 
 function safeFilename(value: string): string {

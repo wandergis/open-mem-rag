@@ -7,6 +7,8 @@ import type {
   DocumentInfo,
   MemoryItem,
   Source,
+  SourceNoteRecord,
+  SourceNoteSummary,
   WikiLinkRecord,
   WikiNoteRecord
 } from "./types.js";
@@ -22,6 +24,26 @@ export interface DocRow {
   page_count: number | null;
   status: string;
   created_at: string;
+}
+
+export interface SourceNoteRow {
+  doc_id: string;
+  doc_name: string;
+  markdown: string;
+  parser: string;
+  page_count: number | null;
+  updated_at: string;
+}
+
+function sourceNoteFromRow(row: SourceNoteRow): SourceNoteRecord {
+  return {
+    docId: row.doc_id,
+    name: row.doc_name,
+    markdown: row.markdown,
+    parser: row.parser,
+    pageCount: row.page_count,
+    updatedAt: row.updated_at
+  };
 }
 
 export interface WikiNoteRow {
@@ -171,6 +193,14 @@ function schemaSql(dimensions: number): string {
     CREATE VIRTUAL TABLE IF NOT EXISTS fts_chunks USING fts5(
       search_text,
       tokenize = 'unicode61'
+    );
+
+    CREATE TABLE IF NOT EXISTS source_notes (
+      doc_id TEXT PRIMARY KEY REFERENCES docs(id) ON DELETE CASCADE,
+      markdown TEXT NOT NULL,
+      parser TEXT NOT NULL,
+      page_count INTEGER,
+      updated_at TEXT NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS wiki_notes (
@@ -353,6 +383,23 @@ export class BrainDatabase {
          WHERE v.embedding MATCH ? AND k = ? AND v.user_id = ?
          ORDER BY v.distance`
       ),
+      upsertSourceNote: this.db.prepare(
+        `INSERT INTO source_notes(doc_id, markdown, parser, page_count, updated_at)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(doc_id) DO UPDATE SET
+           markdown = excluded.markdown,
+           parser = excluded.parser,
+           page_count = excluded.page_count,
+           updated_at = excluded.updated_at`
+      ),
+      getSourceNote: this.db.prepare(
+        `SELECT s.*, d.name AS doc_name FROM source_notes s
+         JOIN docs d ON d.id = s.doc_id WHERE s.doc_id = ?`
+      ),
+      listSourceNotes: this.db.prepare(
+        `SELECT s.*, d.name AS doc_name FROM source_notes s
+         JOIN docs d ON d.id = s.doc_id ORDER BY d.name COLLATE NOCASE ASC`
+      ),
       upsertWikiNote: this.db.prepare(
         `INSERT INTO wiki_notes(doc_id, title, title_key, slug, body, tags_json, aliases_json, frontmatter_json, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -475,6 +522,44 @@ export class BrainDatabase {
       chunkCount: Number(row.chunk_count),
       createdAt: row.created_at
     }));
+  }
+
+  upsertSourceNote(note: {
+    docId: string;
+    markdown: string;
+    parser: string;
+    pageCount: number | null;
+  }): void {
+    this.ensureOpen();
+    this.q.upsertSourceNote!.run(
+      note.docId,
+      note.markdown,
+      note.parser,
+      note.pageCount,
+      now()
+    );
+  }
+
+  listSourceNoteRecords(): SourceNoteRecord[] {
+    this.ensureOpen();
+    return (this.q.listSourceNotes!.all() as SourceNoteRow[]).map(sourceNoteFromRow);
+  }
+
+  listSourceNotes(): SourceNoteSummary[] {
+    return this.listSourceNoteRecords().map((note) => ({
+      docId: note.docId,
+      name: note.name,
+      parser: note.parser,
+      pageCount: note.pageCount,
+      chars: note.markdown.length,
+      updatedAt: note.updatedAt
+    }));
+  }
+
+  getSourceNote(docId: string): SourceNoteRecord | null {
+    this.ensureOpen();
+    const row = this.q.getSourceNote!.get(docId) as SourceNoteRow | undefined;
+    return row ? sourceNoteFromRow(row) : null;
   }
 
   upsertWikiNote(

@@ -164,6 +164,11 @@ describe("Hono adapter", () => {
       expect(list.notes).toHaveLength(2);
       expect(list.notes.find((note) => note.docId === alpha.docId)?.backlinkCount).toBe(1);
 
+      const sources = (await (await app.request("/api/sources")).json()) as {
+        sources: Array<{ name: string }>;
+      };
+      expect(sources.sources.map((source) => source.name)).toContain("alpha.md");
+
       const detail = await app.request(`/api/wiki/${alpha.docId}`);
       expect(detail.status).toBe(200);
       expect(((await detail.json()) as { links: unknown[] }).links).toHaveLength(1);

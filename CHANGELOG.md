@@ -16,6 +16,8 @@ while the major version is `0`, minor releases may include breaking changes.
   the Wiki tables existed.
 - Wiki Phase 2 MVP: generate source-grounded pages from existing documents
   with the configured chat model, stable replacement, and RAG indexing.
+- Source-note layer (`source_notes`) for normalized Markdown, source picker,
+  and two-step compile preview/apply.
 
 ### Fixed
 

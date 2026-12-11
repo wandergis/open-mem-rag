@@ -12,7 +12,7 @@ import { Retriever } from "./retriever.js";
 import { LlmQueryRewriter, resolveQueryRewrite } from "./rewrite.js";
 import { JiebaTokenizer, type ChineseTokenizer } from "./tokenizer.js";
 import { WikiService } from "./wiki.js";
-import { WikiCompiler } from "./wiki-compiler.js";
+import { WikiCompiler, wikiFilename } from "./wiki-compiler.js";
 import type {
   ChatBehaviorOptions,
   ChatInput,
@@ -25,7 +25,8 @@ import type {
   RagModuleOptions,
   RetrievalOptions,
   SearchOptions,
-  Source
+  Source,
+  WikiCompileDraft
 } from "./types.js";
 
 const DEFAULT_RETRIEVAL: RetrievalOptions = {
@@ -185,23 +186,50 @@ export function createRagModule(options: RagModuleOptions): RagModule {
       return wiki.graph();
     },
 
-    async compileWiki(topic: string) {
-      const generated = await wikiCompiler.generate(topic);
+    async listSourceNotes() {
+      return db
+        .listSourceNotes()
+        .filter((note) => !note.name.startsWith("Wiki · "));
+    },
+
+    async getSourceNote(docId: string) {
+      if (!docId?.trim()) throw new RagError("INVALID_INPUT", "docId is required");
+      const note = db.getSourceNote(docId);
+      return note ? { ...note, chars: note.markdown.length } : null;
+    },
+
+    async previewWiki(topic: string, sourceDocIds?: string[]) {
+      const generated = await wikiCompiler.generate(topic, sourceDocIds);
+      return {
+        title: generated.title,
+        markdown: generated.markdown,
+        sources: generated.sources
+      };
+    },
+
+    async compileWiki(draft: WikiCompileDraft) {
+      if (!draft.title?.trim() || !draft.markdown?.trim()) {
+        throw new RagError("INVALID_INPUT", "title and markdown are required");
+      }
+      if (draft.markdown.length > 100_000) {
+        throw new RagError("INVALID_INPUT", "markdown is too large");
+      }
+      const filename = wikiFilename(draft.title);
       const existing = db
         .listDocuments()
-        .find((document) => document.name === generated.filename);
+        .find((document) => document.name === filename);
       if (existing) db.deleteDocument(existing.id);
 
       const result = await ingestDocument(ingestDeps, {
-        filename: generated.filename,
+        filename,
         mime: "text/markdown",
-        data: Buffer.from(generated.markdown)
+        data: Buffer.from(draft.markdown)
       });
       return {
         docId: result.docId,
-        title: generated.title,
+        title: draft.title,
         chunks: result.chunks,
-        sources: generated.sources,
+        sources: draft.sources,
         note: wiki.get(result.docId)
       };
     },

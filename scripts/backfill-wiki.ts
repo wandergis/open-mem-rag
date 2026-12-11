@@ -23,6 +23,14 @@ try {
       continue;
     }
     const markdown = await readFile(path, "utf8");
+    if (!db.getSourceNote(document.id)) {
+      db.upsertSourceNote({
+        docId: document.id,
+        markdown,
+        parser: "text",
+        pageCount: null
+      });
+    }
     const parsed = parseWikiNote(document.id, document.name, markdown);
     db.upsertWikiNote(parsed.note, parsed.links);
     console.log(`updated ${document.name} (${parsed.links.length} links)`);

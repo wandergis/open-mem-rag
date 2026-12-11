@@ -35,7 +35,7 @@
 - 查询改写：`auto` 模式只在有历史且像追问时调用对话模型，改写结果仅用于检索；原始问题保留在会话里，失败时回退原文。
 - 对话：SSE 流式输出、引用编号、资料片段与召回分数、停止与重试。
 - 原文查看：上传的原文件按 `FILES_DIR` 保存；资料库可直接打开 PDF（EmbedPDF 懒加载）或 Markdown/TXT 预览，引用面板还能按页码跳转并搜索高亮命中片段。
-- Wiki：Markdown frontmatter、`[[双链]]`、反向链接、标签筛选和本地图谱；带双链的笔记会同时进入 RAG 索引。可以“生成笔记”，由对话模型从现有资料编译带来源标注的页面。升级前已入库的 Markdown 可以运行 `npm run wiki:backfill` 补建笔记。
+- Wiki：Markdown frontmatter、`[[双链]]`、反向链接、标签筛选和本地图谱；带双链的笔记会同时进入 RAG 索引。原稿页保存每次入库后的规范 Markdown，可选择来源后用对话模型编译带来源标注的页面，先预览再保存。升级前已入库的 Markdown 可以运行 `npm run wiki:backfill` 补建笔记。
 - 记忆：`mem0ai/oss` 默认，支持独立 embedding/LLM 网关、按 `userId` 隔离。
 - 适配器：Ollama Embedder、Ollama Chat、OpenAI 兼容 Chat（Magpie、vLLM、LM Studio）。
 - 可选：`memoryBackend: "lightweight"` 使用内置表，便于离线测试。
@@ -289,7 +289,10 @@ flowchart LR
 | `GET` | `/api/wiki` | Wiki 笔记列表 |
 | `GET` | `/api/wiki/:id` | 笔记正文、出链和反向链接 |
 | `GET` | `/api/wiki/graph` | 双链图节点和边 |
-| `POST` | `/api/wiki/compile` | 用对话模型从资料生成 Wiki 笔记 |
+| `GET` | `/api/sources` | 已保存的原稿 Markdown 列表 |
+| `GET` | `/api/sources/:id` | 单篇原稿 Markdown |
+| `POST` | `/api/wiki/compile` | 从选中的原稿生成预览草稿 |
+| `POST` | `/api/wiki/apply` | 保存确认后的 Wiki 页面 |
 | `GET` | `/api/memories?userId=` | 记忆列表 |
 | `POST` | `/api/memories` | 新增记忆 |
 | `DELETE` | `/api/memories/:id?userId=` | 删除记忆 |
