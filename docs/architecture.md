@@ -12,7 +12,8 @@ flowchart TB
     B -->|其他| D[anydoc]
     C -->|文本页| E[normalizeMarkdown]
     C -->|扫描页| O[OcrProvider 按页路由]
-    A -. OCR_ALL_PAGES .-> P[@hyzyla/pdfium WASM 页数] --> O
+    A -. OCR_ALL_PAGES .-> P["PDFium WASM 页数"]
+    P --> O
     O -->|classic| OC[Classic OCR sidecar]
     O -->|表格 / 公式 / 复杂版面| OV[PaddleOCR-VL sidecar]
     OC --> E
