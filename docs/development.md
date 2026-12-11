@@ -16,6 +16,23 @@ npm run web:build
 npm run build
 ```
 
+## 项目结构
+
+```text
+src/
+  core/        # 数据库、切片、入库、检索、对话、记忆与 Wiki
+  adapters/    # Ollama、OpenAI 兼容网关、Hono、LiteParse
+  server.ts    # 示例 HTTP 服务
+web/           # React + Vite 工作台
+sidecars/      # classic OCR 与 PaddleOCR-VL sidecar
+test/          # 离线测试与 fixtures
+eval/          # 中文检索与追问改写评估集
+docs/          # 架构、配置、API、用法与计划
+scripts/       # 冒烟测试、完整 E2E、Wiki 回填
+```
+
+各核心模块的职责见 [architecture.md](architecture.md#模块边界)。
+
 ## 脚本
 
 | 命令 | 作用 |

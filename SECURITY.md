@@ -52,6 +52,25 @@ npm test
 If a future `mem0ai` release changes its zod usage, update or remove the
 override rather than keeping a stale pin.
 
+## Third-party licenses
+
+The project itself is MIT. Runtime dependencies use compatible licenses:
+
+| Package | License |
+| --- | --- |
+| `@firecrawl/anydoc` | MIT |
+| `@firecrawl/pdf-inspector` | MIT |
+| `jieba-wasm` | MIT |
+| `@hyzyla/pdfium` | MIT (PDFium BSD) |
+| `mem0ai` | Apache-2.0 |
+| `sqlite-vec` | MIT OR Apache-2.0 |
+| `hono` | MIT |
+| `@embedpdf/*` | Apache-2.0 (PDFium BSD) |
+| LiteParse | Apache-2.0 |
+
+OCRia-nano model weights are not distributed with this repository and use a
+separate modified OpenRAIL license, covered under Scope above.
+
 ## Secret handling
 
 Never commit `.env`, SQLite files, uploaded documents, model files, or API

@@ -1,0 +1,177 @@
+# 模块用法
+
+Open Mem RAG 的核心是一个 npm 包入口导出的 `createRagModule()`。示例 HTTP 服务和工作台都建立在它之上；你可以只引入核心模块，把 HTTP、认证和租户路由留在自己的应用里。
+
+## 安装
+
+仓库当前以源码方式使用，尚未发布到 npm：
+
+```bash
+npm install
+npm run build
+```
+
+构建后从 `dist/` 引入，或在另一个项目中用 `npm link` 指向本仓库。包入口导出 `createRagModule`、Ollama/OpenAI 适配器、`HashEmbedder`、`MockChatModel` 以及相关类型。
+
+## 最小实例
+
+用本地 Ollama 做嵌入和对话：
+
+```ts
+import {
+  createRagModule,
+  OllamaEmbedder,
+  OllamaChatModel
+} from "open-mem-rag";
+
+const rag = createRagModule({
+  dbPath: "./data/knowledge.db",
+  embedder: new OllamaEmbedder({
+    baseUrl: "http://localhost:11434",
+    model: "quentinz/bge-small-zh-v1.5",
+    dimensions: 512
+  }),
+  chatModel: new OllamaChatModel({
+    baseUrl: "http://localhost:11434",
+    model: "qwen2.5:7b"
+  }),
+  queryRewrite: { mode: "auto", timeoutMs: 3000 }
+});
+```
+
+`dbPath` 必须由调用方传入。一个实例对应一个逻辑租户或知识库；模块不读取租户请求头，也不创建全局单例。
+
+## 入库与检索
+
+```ts
+import { readFile } from "node:fs/promises";
+
+const data = await readFile("manual.pdf");
+const result = await rag.ingest({ filename: "manual.pdf", data });
+console.log(result.docId, result.chunks, result.warnings);
+
+const sources = await rag.search("退款政策是什么？", { topK: 6 });
+```
+
+`ingest` 接收 `Buffer` 或 `Uint8Array`，根据扩展名和内容路由解析器。重复文件会返回 `deduped: true`。扫描页在未配置 OCR 时按 `onScannedPages` 处理，默认返回带页码的 `OCR_REQUIRED` 错误。
+
+## 对话
+
+```ts
+for await (const event of rag.chat({
+  query: "那物流呢？",
+  sessionId: "session-1",
+  userId: "user-1",
+  topK: 6,
+  useMemory: true
+})) {
+  switch (event.type) {
+    case "sources":
+      console.log(event.sources, event.memories, event.rewrite);
+      break;
+    case "token":
+      process.stdout.write(event.token);
+      break;
+    case "done":
+      console.log(event.citations);
+      break;
+    case "error":
+      console.error(event.code, event.message);
+      break;
+  }
+}
+```
+
+事件顺序固定为 `sources` → 多个 `token` → `done`，出错时以 `error` 结束。`sources` 里的 `rewrite` 只在追问被改写时出现。
+
+## 记忆
+
+默认使用 mem0 OSS，也可以切换到内置轻量后端：
+
+```ts
+const rag = createRagModule({
+  dbPath: "./data/tenant_a.db",
+  embedder,
+  chatModel,
+  memoryBackend: "mem0",
+  mem0: {
+    embedBaseUrl: "http://localhost:11434",
+    embedModel: "quentinz/bge-small-zh-v1.5",
+    dimensions: 512,
+    llmBaseUrl: "http://127.0.0.1:8000/v1",
+    llmApiKey: process.env.LLM_API_KEY,
+    chatModel: "your-chat-model",
+    infer: true
+  }
+});
+
+await rag.remember({ userId: "user-1", text: "偏好顺丰发货" });
+const memories = await rag.recall({ userId: "user-1", query: "物流", topK: 5 });
+await rag.forget({ userId: "user-1", memoryId: memories[0]?.id });
+```
+
+完全离线或测试时用 `memoryBackend: "lightweight"`，配合 `HashEmbedder` 和 `MockChatModel` 不需要任何模型服务。
+
+## OpenAI 兼容网关
+
+任何实现 `/v1/chat/completions` 流式响应的服务都可以替换对话模型，例如 vLLM、LM Studio 或自建网关：
+
+```ts
+import { OpenAIChatModel } from "open-mem-rag";
+
+const chatModel = new OpenAIChatModel({
+  baseUrl: "http://127.0.0.1:8000/v1",
+  apiKey: process.env.LLM_API_KEY,
+  model: "your-chat-model",
+  maxTokens: 1024
+});
+```
+
+嵌入仍走 Ollama，或注入自定义 `Embedder`。嵌入维度和数据库绑定，切换模型后需要使用新的 `dbPath`。
+
+## Wiki
+
+```ts
+const notes = await rag.listWikiNotes();
+const detail = await rag.getWikiNote(notes[0].docId);
+const graph = await rag.wikiGraph();
+
+const created = await rag.createWikiNote("部署说明");
+await rag.updateWikiNote(created.docId, "# 部署说明\n\n参考 [[回滚流程]]。");
+await rag.listWikiRevisions(created.docId);
+
+const draft = await rag.previewWiki("部署流程");
+await rag.compileWiki({ title: draft.title, markdown: draft.markdown, sources: draft.sources });
+```
+
+Wiki 笔记会像普通文档一样切片、嵌入并进入问答检索。`updateWikiNote` 会在同一个事务里重建索引并保存历史版本（每篇保留最近 50 版）。原稿列表通过 `listSourceNotes()` 和 `getSourceNote(docId)` 读取。
+
+## 自定义适配器
+
+实现两个小接口即可接入其他模型服务：
+
+```ts
+import type { ChatModel, Embedder } from "open-mem-rag";
+
+class MyEmbedder implements Embedder {
+  readonly dimensions = 1024;
+  async embed(text: string) { /* return Float32Array */ }
+  async embedBatch(texts: string[]) { /* return Float32Array[] */ }
+}
+
+class MyChatModel implements ChatModel {
+  async *stream(messages) { /* yield text deltas */ }
+}
+```
+
+`Embedder.embed` 返回值长度必须等于 `dimensions`。`ChatModel.stream` 只需要逐个产出文本增量，不要在核心模块外处理引用和提示词。
+
+## 生命周期
+
+```ts
+await rag.close();
+```
+
+`close()` 会关闭 SQLite 连接和可关闭的记忆后端。进程退出前调用它。mem0 没有公开的 `close()`，一个进程内的模块实例数量需要有界。
+
+完整的构造参数、检索参数和错误码见 [配置](configuration.md) 与 [API](api.md)。
