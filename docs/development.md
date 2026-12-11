@@ -44,7 +44,7 @@ npm run build
 | `test/rewrite.test.ts` | 追问识别、改写调用、超时/错误回退、输出清洗 |
 | `test/ocr.test.ts` | OCR 路由、classic/VL 回退、HTTP provider 并发、全页 OCR、入库合并 |
 | `test/liteparse.test.ts` | LiteParse JSON 映射、CLI 调用、注入 PDF parser 入库 |
-| `test/wiki.test.ts` | frontmatter、标签、双链、反向链接、图谱、删除级联 |
+| `test/wiki.test.ts` | frontmatter、标签、双链、反向链接、图谱、删除级联、LLM 生成页替换 |
 | `test/api.test.ts` | 上传任务、SSE、413、配置与记忆接口 |
 | `test/ollama.test.ts` | `/api/embed` 批处理、`/api/chat` NDJSON |
 | `test/openai.test.ts` | SSE content 解析、reasoning 忽略、参数 |

@@ -67,6 +67,14 @@ export interface WikiGraph {
   edges: WikiGraphEdge[];
 }
 
+export interface WikiCompileResult {
+  docId: string;
+  title: string;
+  chunks: number;
+  sources: string[];
+  note: WikiNoteDetail | null;
+}
+
 export interface Source {
   index: number;
   chunkId: number;
@@ -191,6 +199,16 @@ export async function getWikiNote(id: string): Promise<WikiNoteDetail> {
 
 export async function getWikiGraph(): Promise<WikiGraph> {
   return json<WikiGraph>(await fetch("/api/wiki/graph"));
+}
+
+export async function compileWiki(topic: string): Promise<WikiCompileResult> {
+  return json<WikiCompileResult>(
+    await fetch("/api/wiki/compile", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ topic })
+    })
+  );
 }
 
 export async function deleteDocument(id: string): Promise<void> {

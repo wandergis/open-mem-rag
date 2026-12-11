@@ -319,6 +319,14 @@ export interface WikiGraph {
   edges: WikiGraphEdge[];
 }
 
+export interface WikiCompileResult {
+  docId: string;
+  title: string;
+  chunks: number;
+  sources: string[];
+  note: WikiNoteDetail | null;
+}
+
 export interface WikiNoteRecord {
   docId: string;
   title: string;
@@ -424,6 +432,7 @@ export interface RagModule {
   listWikiNotes(): Promise<WikiNoteSummary[]>;
   getWikiNote(docId: string): Promise<WikiNoteDetail | null>;
   wikiGraph(): Promise<WikiGraph>;
+  compileWiki(topic: string): Promise<WikiCompileResult>;
   deleteDocument(docId: string): Promise<boolean>;
   close(): Promise<void>;
 }

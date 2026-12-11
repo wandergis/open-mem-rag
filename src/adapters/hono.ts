@@ -239,6 +239,20 @@ export function createHonoApp(
     return c.json(note);
   });
 
+  app.post("/api/wiki/compile", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const parsed = z
+      .object({ topic: z.string().trim().min(2).max(80) })
+      .safeParse(body);
+    if (!parsed.success) {
+      return c.json(
+        { error: { code: "INVALID_INPUT", message: "topic must be between 2 and 80 characters" } },
+        400
+      );
+    }
+    return c.json(await rag.compileWiki(parsed.data.topic));
+  });
+
   app.get("/api/documents/:id/file", async (c) => {
     if (!filesDir) return c.json({ error: "file not found" }, 404);
     const id = c.req.param("id");

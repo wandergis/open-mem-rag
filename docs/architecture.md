@@ -57,6 +57,7 @@ flowchart TB
 | `core/retriever.ts` | query embedding + vector KNN + FTS + RRF |
 | `core/rewrite.ts` | 追问改写，复用 ChatModel，超时或失败回退原问题 |
 | `core/wiki.ts` | Markdown frontmatter/双链/标签解析，Wiki 列表、详情和图谱 |
+| `core/wiki-compiler.ts` | 用 ChatModel 从现有资料生成带来源的 Wiki 页面 |
 | `core/tokenizer.ts` | jieba-wasm 中文分词，供 FTS5 使用 |
 | `core/memory.ts` | 内置 lightweight 记忆后端 |
 | `core/mem0.ts` | mem0 OSS 适配器，embedding/LLM 可分离 |
@@ -341,7 +342,9 @@ Markdown 文件除了进入普通切片和向量索引，还会额外写入 `wik
 - `wiki_links` 保存 `source_doc_id -> target_key`，目标按标题、slug 和别名在读取时解析；目标不存在时保留为红色链接。
 - 反向链接和图表由 `WikiService` 在读取时计算，Phase 1 不做增量缓存。
 - 笔记删除时依赖 SQLite 外键级联删除对应 Wiki 行。
-- Wiki 是只读展示层，正文仍来自 Markdown 文档；LLM 自动编写/更新页面属于 Phase 2。
+- WikiCompiler 复用同一个 ChatModel，读取资料切片生成 Markdown；生成页带 `generated: true`、`sources` 和来源列表，并作为普通文档重新进入切片、向量和 FTS 索引。
+- 相同主题再次生成会先删除同名 `Wiki · ` 文档，再写入新版本；源切片查询会排除生成页，避免递归编译。
+- 当前还没有人工 diff/审核和页面编辑器；生成后直接写入，后续可加待审核队列。
 
 ## 可选 LiteParse 解析器
 

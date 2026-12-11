@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MockChatModel } from "../src/core/chat-model.js";
 import { normalizeWikiKey, parseWikiNote } from "../src/core/wiki.js";
 import { createTestRag } from "./helpers.js";
 
@@ -68,6 +69,35 @@ describe("wiki notes", () => {
       await rag.deleteDocument(alphaDoc.docId);
       expect(await rag.listWikiNotes()).toHaveLength(1);
       expect((await rag.wikiGraph()).edges).toHaveLength(0);
+    } finally {
+      await rag.close();
+    }
+  });
+
+  it("compiles a generated note and replaces it on recompile", async () => {
+    const chatModel = new MockChatModel({
+      answer: () => "退款申请需要订单号和付款凭证。[来源: refund.md] 参见 [[退款政策]]。"
+    });
+    const rag = createTestRag({ chatModel });
+    try {
+      await rag.ingest({
+        filename: "refund.md",
+        mime: "text/markdown",
+        data: Buffer.from("# 退款政策\n\n退款需要订单号和付款凭证。")
+      });
+
+      const first = await rag.compileWiki("退款流程");
+      expect(first.note?.title).toBe("退款流程");
+      expect(first.note?.frontmatter.generated).toBe(true);
+      expect(first.sources).toContain("refund.md");
+      expect(first.note?.body).toContain("[来源: refund.md]");
+
+      const second = await rag.compileWiki("退款流程");
+      expect(second.docId).toBe(first.docId);
+      const generated = (await rag.listDocuments()).filter((document) =>
+        document.name.startsWith("Wiki · ")
+      );
+      expect(generated).toHaveLength(1);
     } finally {
       await rag.close();
     }

@@ -12,6 +12,7 @@ import { Retriever } from "./retriever.js";
 import { LlmQueryRewriter, resolveQueryRewrite } from "./rewrite.js";
 import { JiebaTokenizer, type ChineseTokenizer } from "./tokenizer.js";
 import { WikiService } from "./wiki.js";
+import { WikiCompiler } from "./wiki-compiler.js";
 import type {
   ChatBehaviorOptions,
   ChatInput,
@@ -85,6 +86,7 @@ export function createRagModule(options: RagModuleOptions): RagModule {
 
   const db = new BrainDatabase(options.dbPath, embedder.dimensions);
   const wiki = new WikiService(db);
+  const wikiCompiler = new WikiCompiler(db, chatModel, logger);
   const tokenizer: ChineseTokenizer = options.tokenizer ?? new JiebaTokenizer();
   const retriever = new Retriever(db, embedder, tokenizer, retrieval);
   const queryRewriter =
@@ -109,26 +111,25 @@ export function createRagModule(options: RagModuleOptions): RagModule {
     logger.info("backfilled FTS index", { chunks: backfilled });
   }
 
+  const ingestDeps = {
+    db,
+    embedder,
+    tokenizer,
+    pdfInspector,
+    pdfParser: options.pdfParser ?? null,
+    ocrProvider,
+    routeComplexPages,
+    ocrAllPages,
+    logger,
+    onScannedPages,
+    maxUploadBytes,
+    maxPdfPages,
+    chunking
+  };
+
   return {
     async ingest(input: IngestInput): Promise<IngestResult> {
-      return ingestDocument(
-        {
-          db,
-          embedder,
-          tokenizer,
-          pdfInspector,
-          pdfParser: options.pdfParser ?? null,
-          ocrProvider,
-          routeComplexPages,
-          ocrAllPages,
-          logger,
-          onScannedPages,
-          maxUploadBytes,
-          maxPdfPages,
-          chunking
-        },
-        input
-      );
+      return ingestDocument(ingestDeps, input);
     },
 
     async search(query: string, searchOptions?: SearchOptions): Promise<Source[]> {
@@ -182,6 +183,27 @@ export function createRagModule(options: RagModuleOptions): RagModule {
 
     async wikiGraph() {
       return wiki.graph();
+    },
+
+    async compileWiki(topic: string) {
+      const generated = await wikiCompiler.generate(topic);
+      const existing = db
+        .listDocuments()
+        .find((document) => document.name === generated.filename);
+      if (existing) db.deleteDocument(existing.id);
+
+      const result = await ingestDocument(ingestDeps, {
+        filename: generated.filename,
+        mime: "text/markdown",
+        data: Buffer.from(generated.markdown)
+      });
+      return {
+        docId: result.docId,
+        title: generated.title,
+        chunks: result.chunks,
+        sources: generated.sources,
+        note: wiki.get(result.docId)
+      };
     },
 
     async deleteDocument(docId: string) {

@@ -14,6 +14,8 @@ while the major version is `0`, minor releases may include breaking changes.
   note reader, and a force-directed local graph.
 - `npm run wiki:backfill` to create notes for Markdown files ingested before
   the Wiki tables existed.
+- Wiki Phase 2 MVP: generate source-grounded pages from existing documents
+  with the configured chat model, stable replacement, and RAG indexing.
 
 ### Fixed
 

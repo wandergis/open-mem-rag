@@ -374,7 +374,14 @@ export class BrainDatabase {
       listWikiNotes: this.db.prepare(
         "SELECT * FROM wiki_notes ORDER BY title COLLATE NOCASE ASC"
       ),
-      listWikiLinks: this.db.prepare("SELECT * FROM wiki_links")
+      listWikiLinks: this.db.prepare("SELECT * FROM wiki_links"),
+      sourceChunks: this.db.prepare(
+        `SELECT c.doc_id, c.text, d.name AS doc_name
+         FROM doc_chunks c
+         JOIN docs d ON d.id = c.doc_id
+         WHERE d.name NOT LIKE ?
+         ORDER BY d.created_at ASC, c.chunk_index ASC`
+      )
     };
   }
 
@@ -517,6 +524,29 @@ export class BrainDatabase {
       targetKey: row.target_key,
       label: row.label
     }));
+  }
+
+  getSourceChunks(
+    maxChars = 12_000,
+    excludePrefix = "Wiki · "
+  ): Array<{ docId: string; docName: string; text: string }> {
+    this.ensureOpen();
+    const rows = this.q.sourceChunks!.all(`${excludePrefix}%`) as Array<{
+      doc_id: string;
+      text: string;
+      doc_name: string;
+    }>;
+    const result: Array<{ docId: string; docName: string; text: string }> = [];
+    let used = 0;
+    for (const row of rows) {
+      const remaining = maxChars - used;
+      if (remaining <= 0) break;
+      const text = row.text.slice(0, remaining);
+      if (!text.trim()) continue;
+      result.push({ docId: row.doc_id, docName: row.doc_name, text });
+      used += text.length;
+    }
+    return result;
   }
 
   deleteDocument(docId: string): boolean {

@@ -7,11 +7,23 @@ import {
   type SimulationLinkDatum,
   type SimulationNodeDatum
 } from "d3-force";
-import { ArrowUpRight, Hash, Link2, Network, RefreshCw, Search, Sparkles } from "lucide-react";
+import {
+  ArrowUpRight,
+  Hash,
+  Link2,
+  Loader2,
+  Network,
+  RefreshCw,
+  Search,
+  Sparkles,
+  X
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
+  compileWiki,
   getWikiGraph,
   getWikiNote,
   listWikiNotes,
@@ -36,6 +48,10 @@ export function WikiView({ visible }: WikiViewProps) {
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [compileOpen, setCompileOpen] = useState(false);
+  const [compileTopic, setCompileTopic] = useState("");
+  const [compiling, setCompiling] = useState(false);
+  const [compileError, setCompileError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -99,9 +115,37 @@ export function WikiView({ visible }: WikiViewProps) {
     });
   }, [activeTag, notes, query]);
 
+  useEffect(() => {
+    if (!compileOpen) return;
+    const handler = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !compiling) setCompileOpen(false);
+    };
+    window.addEventListener("keydown", handler, true);
+    return () => window.removeEventListener("keydown", handler, true);
+  }, [compileOpen, compiling]);
+
   const select = (id: string) => {
     setSelectedId(id);
     setTab("note");
+  };
+
+  const compile = async () => {
+    const topic = compileTopic.trim();
+    if (topic.length < 2 || compiling) return;
+    setCompiling(true);
+    setCompileError(null);
+    try {
+      const result = await compileWiki(topic);
+      setCompileOpen(false);
+      setCompileTopic("");
+      await load();
+      setSelectedId(result.docId);
+      setTab("note");
+    } catch (caught) {
+      setCompileError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setCompiling(false);
+    }
   };
 
   const empty = !loading && notes.length === 0;
@@ -121,7 +165,18 @@ export function WikiView({ visible }: WikiViewProps) {
         </div>
         <div className="view-actions">
           <span className="wiki-count">{notes.length} 篇笔记</span>
-          <button type="button" className="btn ghost" onClick={() => void load()}>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              setCompileError(null);
+              setCompileOpen(true);
+            }}
+          >
+            <Sparkles size={14} />
+            生成笔记
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={() => void load()}>
             <RefreshCw size={14} />
             刷新
           </button>
@@ -221,7 +276,7 @@ export function WikiView({ visible }: WikiViewProps) {
             <div className="wiki-state">
               <strong>加载 Wiki 失败</strong>
               <span>{error}</span>
-              <button type="button" className="btn ghost" onClick={() => void load()}>
+              <button type="button" className="btn btn-ghost" onClick={() => void load()}>
                 重试
               </button>
             </div>
@@ -245,6 +300,83 @@ export function WikiView({ visible }: WikiViewProps) {
           )}
         </div>
       </div>
+
+      {compileOpen
+        ? createPortal(
+            <div
+              className="pdf-modal-backdrop"
+              onClick={() => {
+                if (!compiling) setCompileOpen(false);
+              }}
+            >
+              <form
+                className="wiki-compile-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="wiki-compile-title"
+                onClick={(event) => event.stopPropagation()}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void compile();
+                }}
+              >
+                <header className="pdf-modal-head">
+                  <div className="pdf-modal-title">
+                    <Sparkles size={15} />
+                    <span id="wiki-compile-title">用资料生成 Wiki 笔记</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label="关闭生成笔记"
+                    disabled={compiling}
+                    onClick={() => setCompileOpen(false)}
+                  >
+                    <X size={16} />
+                  </button>
+                </header>
+                <div className="wiki-compile-body">
+                  <label className="wiki-compile-label" htmlFor="wiki-topic">
+                    笔记主题
+                  </label>
+                  <input
+                    id="wiki-topic"
+                    name="topic"
+                    className="wiki-compile-input"
+                    value={compileTopic}
+                    onChange={(event) => setCompileTopic(event.target.value)}
+                    placeholder="例如：退款与发票的完整流程"
+                    maxLength={80}
+                    autoFocus
+                  />
+                  <p>
+                    会读取资料库中除 Wiki 生成页之外的文档，用当前对话模型写一篇带来源标注和双链的 Markdown 笔记。生成后仍会进入 RAG 索引。
+                  </p>
+                  {compileError ? <p className="wiki-compile-error">{compileError}</p> : null}
+                </div>
+                <footer className="wiki-compile-foot">
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    disabled={compiling}
+                    onClick={() => setCompileOpen(false)}
+                  >
+                    取消
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={compiling || compileTopic.trim().length < 2}
+                  >
+                    {compiling ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />}
+                    {compiling ? "正在编译…" : "生成"}
+                  </button>
+                </footer>
+              </form>
+            </div>,
+            document.body
+          )
+        : null}
     </section>
   );
 }

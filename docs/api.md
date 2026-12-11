@@ -290,6 +290,19 @@ GET /api/wiki/graph
 
 返回 `{ nodes, edges }`，边来自已解析的双链。删除文档时对应 Wiki 笔记和边会一起移除。
 
+### 生成 Wiki 笔记
+
+```http
+POST /api/wiki/compile
+Content-Type: application/json
+
+{ "topic": "退款流程" }
+```
+
+会读取资料库中除 `Wiki · ` 生成页之外的文档，调用对话模型生成一篇带 `sources` frontmatter、来源段落和 `[[双链]]` 的 Markdown 笔记，并重新写入 RAG 索引。相同主题再次生成会替换旧页面。
+
+响应包含 `docId`、`title`、`chunks`、`sources` 和新的 `note` 详情。
+
 ## 记忆
 
 ### 列表

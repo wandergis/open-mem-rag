@@ -1353,6 +1353,15 @@ pre {
   color: var(--seal);
 }
 
+.doc-generated {
+  padding: 3px 6px;
+  border: 1px solid color-mix(in oklch, var(--seal) 30%, var(--line));
+  color: var(--seal);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
 .doc-status {
   color: var(--jade);
   font-family: var(--font-mono);
@@ -2849,6 +2858,65 @@ kbd {
   font-weight: 600;
 }
 
+.wiki-compile-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(540px, 100%);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  box-shadow: 0 24px 80px color-mix(in oklch, var(--ink) 30%, transparent);
+}
+
+.wiki-compile-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+}
+
+.wiki-compile-label {
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.wiki-compile-input {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.wiki-compile-input:focus {
+  border-color: var(--seal);
+  outline: 0;
+}
+
+.wiki-compile-body p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+
+.wiki-compile-error {
+  color: var(--seal) !important;
+}
+
+.wiki-compile-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+}
+
 .wiki-state {
   display: flex;
   flex: 1;
@@ -2992,6 +3060,14 @@ kbd {
 
   .wiki-graph {
     min-height: 260px;
+  }
+
+  .wiki-compile-modal {
+    width: 100%;
+  }
+
+  .wiki-compile-input {
+    font-size: 16px;
   }
 
   .view-head {

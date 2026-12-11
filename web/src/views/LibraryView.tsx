@@ -338,6 +338,10 @@ export function LibraryView({
                       >
                         <Eye size={15} />
                       </button>
+                    ) : document.name.startsWith("Wiki · ") ? (
+                      <span className="doc-generated" title="由 Wiki 编译器生成，可在 Wiki 页查看">
+                        Wiki 生成
+                      </span>
                     ) : (
                       <button
                         type="button"
