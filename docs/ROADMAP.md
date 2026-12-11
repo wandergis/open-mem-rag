@@ -29,7 +29,7 @@
 - [x] 改写实体一致性校验：拒绝改换版本、添加未出现 SKU、丢失原问题数字的改写。
 - [x] 原文查看 PoC：原文件写入 `FILES_DIR`，资料库可打开 PDF 或 Markdown/TXT 预览；引用面板懒加载 EmbedPDF，按页跳转并搜索高亮片段；桌面和 375px 移动端已跑通。
 - [x] 可选 LiteParse/OCRia PDF 解析器：`PDF_PARSER=liteparse`、CLI 冒烟脚本、许可证和平台限制已写入文档；中文扫描件准确率对比待在支持 OCRia 的机器上完成。
-- [x] OpenDataLoader PDF spike：在 44 页真实中文白皮书上验证 fast 模式，阅读顺序、标题和页码优于 anydoc，44 页 3.6 秒；Chrome/Skia PDF 存在字符映射问题，扫描件需要 OCR 守卫。详见 [opendataloader-spike.md](opendataloader-spike.md)。
+- [x] OpenDataLoader PDF spike：12 份 PDF（9 份真实中文、632 页）复测；ODL 全部可解析，阅读顺序、标题和页码优于 anydoc，anydoc 有 3 份真实文档抛 `needsOcr`；Chrome/Skia 字符映射和空文本页需要守卫。详见 [opendataloader-spike.md](opendataloader-spike.md)。
 - [x] Wiki Phase 1：Markdown frontmatter、`[[双链]]`、反向链接、标签、只读笔记页和本地图谱。
 - [x] Wiki Phase 2：`source_notes` 原稿层、来源选择、预览/批准两步生成；`WikiCompiler` 从选中原稿生成带 `sources` 和来源段的页面；Markdown 编辑器原地重建索引并同步原稿；版本历史、行级 diff 和恢复；新建/删除撤销与改名别名保护。
 
@@ -131,7 +131,7 @@ RRF 之后重排，失败时保留原顺序。
 | 备份与迁移 | 每租户 schema 版本、`VACUUM INTO` 备份、恢复演练、静态加密 |
 | 部署 | Dockerfile、compose 示例（Ollama、llama-server、应用）、健康检查和资源限制 |
 | PDF 页面预览 | 引用跳转到原 PDF 页；需要页面图片或 PDF viewer，仍不引入 AGPL PDF 库 |
-| 可选 OpenDataLoader 解析器 | 真实 PDF 的阅读顺序和标题优于 anydoc，但依赖 Java，Chrome/Skia PDF 有字符映射问题；先用 20 份真实中文 PDF 复测，再决定是否接 `PDF_PARSER=opendataloader` |
+| 可选 OpenDataLoader 解析器 | Spike 结论为 go：真实 PDF 的页码和结构优于 anydoc，anydoc 有 3 份真实文档因 `needsOcr` 拒绝；实现 `PDF_PARSER=opendataloader`，默认关闭图片、按页检测空文本并接 OCR、H4–H6 降级；默认链路不变 |
 | OpenAPI | 为 HTTP API 生成规范文档，附 curl 示例 |
 
 ### OCR 的边界

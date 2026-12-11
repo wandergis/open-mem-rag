@@ -8,104 +8,149 @@
 
 ## 结论
 
-Fast 模式值得做成可选 `PDF_PARSER`，暂时不建议替换默认链路。
+Fast 模式可以作为可选 `PDF_PARSER`，暂时不替换默认链路。
 
-- 真实中文 PDF 上，阅读顺序、标题和页码明显优于 anydoc；44 页 3.6 秒，Apache-2.0。
-- Chrome/Skia 导出的 PDF 会出现 CJK 兼容字符和多余空格，属于上游 ToUnicode 映射问题。
-- 扫描件 fast 模式只输出图片，不抛 `OCR_REQUIRED`；接进现值链路前需要额外的空文本守卫。
-- Node SDK 需要 Java 11+，每次转换启动一个 JVM；对 Node 优先的部署是新增依赖。
-- Hybrid 模式未测。它需要 Python + Docling + 模型，等表格/公式需求明确后再单独评估。
-- 本次没有在 Linux 上跑 `pdf-inspector`，对比对象是 anydoc 兜底，不是完整原生 PDF 链路。
+- 9 份真实中文 PDF、632 页：ODL 全部处理成功，累计约 33 秒，约 0.05 秒/页；每份文档都有页码。
+- anydoc 在 3 份真实文档上直接抛 `needsOcr`：碳市场报告、计算机学报论文、人大统计检索课件。ODL 能从其中两份提取可用文本。
+- ODL 不是免 OCR 方案：人大课件 93 页里 65 页没有文本层，碳市场报告有 3 页，数字贸易报告有 10 页。需要按页检测空文本并交给 OCR。
+- 必须设置 `imageOutput: "off"`。China-US 白皮书默认输出 1609 个图片引用，chunk 从 550 降到 142，耗时从 16 秒降到 3.9 秒。
+- 标题会过检：粗体小标题常被标成 H4–H6，eximbank 年报 184 页里有 222 个 H6。接进 RAG 前建议只保留 H1–H3，其余降级为正文。
+- Chrome/Skia PDF 仍有 CJK 兼容字符问题；9 份真实 PDF 均为 0，两个 Chrome 样本分别有 8 和 64 个。
+- Hybrid 模式未测，复杂表格、公式和图片描述仍需要它或 PaddleOCR 链路。
+
+对比口径：关注页码、阅读顺序、标题、表格和空页处理，不评估 OCR 识别率和回答质量。anydoc 是更快的文本提取器，ODL 是版面解析器。
 
 ## 样本
 
-| 样本 | 生成方式 | 页数 | 覆盖点 |
-| --- | --- | --- | --- |
-| `real-text-zh.pdf` | Chrome/Skia 打印 | 1 | 现有 fixture，标题、表格、段落 |
-| `digital-zh.pdf` | Chrome/Skia 打印 | 3 | 多级标题、表格、双栏 |
-| `scan-zh.pdf` | 数字页转 JPEG 再包 PDF | 1 | 无文本层扫描件 |
-| `real-whitepaper.pdf` | Word/PDF 公开白皮书 | 44 | 真实中文长文档、目录、多级标题 |
+| 文档 | 页数 | 类型 |
+| --- | --- | --- |
+| `carbon-market-2025.pdf` | 47 | 生态环境部报告，图表多 |
+| `china-us-trade-white-paper.pdf` | 49 | 政府白皮书，段落为主 |
+| `cjc-blockchain-paper.pdf` | 20 | 计算机学报论文，双栏、公式 |
+| `covid-white-paper.pdf` | 69 | 政府白皮书 |
+| `digital-china-2025.pdf` | 52 | 数字中国发展报告 |
+| `digital-trade-2025.pdf` | 74 | 商务部报告，表格多 |
+| `eximbank-annual-2025.pdf` | 184 | 进出口银行年报，中英混排 |
+| `ruc-stats-guide.pdf` | 93 | 人大图书馆课件，大量图片页 |
+| `real-whitepaper.pdf` | 44 | 国务院白皮书，Word/PDF |
+| `digital-zh.pdf` | 3 | Chrome 打印，标题/表格/双栏 |
+| `real-text-zh.pdf` | 1 | Chrome 打印，现有 fixture |
+| `scan-zh.pdf` | 1 | 数字页转 JPEG，无文本层 |
 
-白皮书来源：<https://cn.chinadiplomacy.org.cn/pdf/A_Global_Community_of_Shared_Future:_China's_Proposals_and_Actions.pdf>
+来源：
+
+- 碳市场：<https://www.mee.gov.cn/ywgz/ydqhbh/wsqtkz/202509/W020250927515316322073.pdf>
+- 中美经贸：<http://images.mofcom.gov.cn/lgj/201906/20190605184244727.pdf>
+- 计算机学报：<http://cjc.ict.ac.cn/online/onlinepaper/wcx-2025218105947.pdf>
+- 抗疫白皮书：<http://tougao.chim.org.cn:81/uploadfile/zgwsxxglzz/20200624/%E6%8A%97%E5%87%BB%E6%96%B0%E5%86%A0%E8%82%BA%E7%82%8E%E7%96%AB%E6%83%85%E7%9A%84%E4%B8%AD%E5%9B%BD%E8%A1%8C%E5%8A%A8-%E7%99%BD%E7%9A%AE%E4%B9%A6.pdf>
+- 数字中国：<https://www.nda.gov.cn/sjj/ywpd/sjzg/0608/ff808081-9e81e847-019e-a7020a06-00a9.pdf>
+- 数字贸易：<https://cif.mofcom.gov.cn/cif/html/upload/20251013094931676_%E4%B8%AD%E5%9B%BD%E6%95%B0%E5%AD%97%E8%B4%B8%E6%98%93%E5%8F%91%E5%B1%95%E6%8A%A5%E5%91%8A2025.pdf>
+- 进出口银行：<http://www.eximbank.gov.cn/aboutExim/annals/2025_1232/202604/P020260430583547617706.pdf>
+- 人大课件：<https://lib.ruc.edu.cn/docs/2023-11/988d14e700f140f28a0361a1e3e27b6f.pdf>
+- 国务院白皮书：<https://cn.chinadiplomacy.org.cn/pdf/A_Global_Community_of_Shared_Future:_China's_Proposals_and_Actions.pdf>
 
 ## 结果
 
-| 样本 | OpenDataLoader fast | anydoc | 观察 |
-| --- | --- | --- | --- |
-| `real-text-zh.pdf` | 711 ms，8 个 CJK 兼容字符 | 23 ms，字符正常 | 表格结构都正确；ODL 标题层级更完整 |
-| `digital-zh.pdf` | 1149 ms，64 个 CJK 兼容字符 | 25 ms，字符正常 | ODL 双栏顺序正确；anydoc 左右栏逐行交错 |
-| `scan-zh.pdf` | 808 ms | 失败：`needsOcr page 1` | ODL 只输出图片引用，没有 OCR 错误 |
-| `real-whitepaper.pdf` | 3595 ms，22.5k 字符 | 138 ms，21.1k 字符 | ODL 识别 4 个 H1、页码 1–44；anydoc 0 个标题、无页码 |
+`imageOutput: "off"`，输出 Markdown + JSON，带页码标记。
 
-用仓库的 `normalizeMarkdown` + `chunkMarkdown` 处理两种输出：
+| 文档 | ODL 耗时 | ODL 字符 | ODL chunks | chunk 页码 | 空文本页 | anydoc |
+| --- | --- | --- | --- | --- | --- | --- |
+| 碳市场 | 2.7s | 22.9k | 82 | 1–47 | 3 | `needsOcr` |
+| 中美经贸 | 3.9s | 48.0k | 142 | 1–49 | 2 | 0.17s，段落被包成表格 |
+| 计算机学报 | 3.7s | 46.3k | 165 | 1–20 | 0 | `needsOcr` |
+| 抗疫白皮书 | 2.9s | 42.8k | 125 | 1–69 | 1 | 0.19s，0 个标题 |
+| 数字中国 | 2.8s | 29.6k | 90 | 1–52 | 2 | 0.22s，5 个标题 |
+| 数字贸易 | 5.5s | 60.3k | 190 | 1–73 | 10 | 0.49s，34 个标题 |
+| 进出口银行 | 7.3s | 316.5k | 903 | 1–184 | 1 | 0.64s，83 个标题 |
+| 人大课件 | 1.7s | 6.7k | 28 | 1–93 | 65 | `needsOcr` |
+| 国务院白皮书 | 2.3s | 22.0k | 75 | 1–44 | 0 | 0.13s，0 个标题 |
+| Chrome 数字版 | 1.1s | 1.1k | 9 | 1–3 | 0 | 26ms，0 个兼容字符 |
+| Chrome fixture | 0.7s | 216 | 4 | 1–1 | 0 | 7ms，0 个兼容字符 |
+| 扫描件 | 0.4s | 15 | 0 | 无 | 1 | `needsOcr` |
 
-| 输出 | chunks | 页码 | 带标题路径的 chunk | CJK 兼容字符 | 中文间空格 |
-| --- | --- | --- | --- | --- | --- |
-| 白皮书 ODL | 76 | 1–44 | 76 | 0 | 548 |
-| 白皮书 anydoc | 61 | 无 | 0 | 0 | 568 |
-| 数字版 ODL | 9 | 1–3 | 9 | 64 | 16 |
-| 数字版 anydoc | 9 | 无 | 9 | 0 | 17 |
+“空文本页”指该页去掉 Markdown 标记后少于 20 个字符。它们是封面、整页图表或纯图片扫描页，需要单独判断是否送 OCR。
 
-页码和标题路径是 ODL 的主要收益。白皮书 44 页全部保留页码，引用能落到具体页；anydoc 兜底路径没有页码。
+真实文档合计 632 页、约 33 秒。小文件 0.4–1.1 秒，主要是 JVM 启动；184 页年报 7.3 秒。
 
 ## 关键发现
 
-### 1. 真实 PDF 的版面分析明显更好
+### 1. 页码和结构是主要收益
 
-白皮书能识别 `一、`、`二、` 这类一级标题，正文阅读顺序正确。双栏样本里，ODL 先读完左栏再读右栏；anydoc 会按页面横坐标逐行读取，把左右栏句子交错在一起。
+ODL 每份文档都有 `<!-- page:N -->`，chunk 能落到具体页。anydoc 兜底路径没有页码，引用只能回到文档级。
 
-标题层级仍有缺口：`（一）`、`（二）` 这类小节没有被识别为标题，目录也被压成一段。对 RAG 来说，这比 anydoc 的 0 个标题好，但还不能当完整大纲用。
+标题数量通常也更多：
 
-### 2. Chrome/Skia PDF 是已知坑
+| 文档 | ODL 标题 | anydoc 标题 |
+| --- | --- | --- |
+| 国务院白皮书 | 4 | 0 |
+| 抗疫白皮书 | 3 | 0 |
+| 数字中国 | 22 | 5 |
+| 进出口银行 | 242 | 83 |
+| 计算机学报 | 100 | `needsOcr` |
 
-本次两个 Chrome/Skia 样本都出现了 `⻚`、`⻅`、`⻓` 这类 CJK Radicals Supplement 字符。`normalizeMarkdown` 的 NFKC 能修一部分，对 `U+2E80–U+2EFF` 这一段覆盖不全。空格也会在换行处膨胀。
+### 2. 标题会过检
 
-上游已有相关 issue：Chrome “Print to PDF” 的空格被写成 `U+0001`，`/ActualText` 被忽略（#977，2026-12-10）。我们的样本没有出现控制字符，但字符映射异常很可能来自同一类 ToUnicode 问题。现有 fixture 正好是 Chrome 生成的，所以单看它会高估问题；真实 Word/PDF 白皮书没有这个现象。
+ODL 会把粗体小标题和强调行标成 H4–H6：
 
-### 3. 扫描件需要额外守卫
+- 计算机学报：89 个 H4、7 个 H5、1 个 H6。
+- 进出口银行：222 个 H6。
+- 碳市场报告：49 个 H6。
 
-Fast 模式对纯图片页只输出：
+这些标题进入 `headingPath` 后会让切片路径变得很碎。建议只保留 H1–H3，H4–H6 降级为正文或段落前缀。
 
-```markdown
-![](imageFile1.png)
-```
+### 3. 表格质量因文档而异
 
-没有文本、没有错误。直接接入会走到 `EMPTY_DOCUMENT`，而不是我们想要的 `OCR_REQUIRED` 和页码。需要检测“只有图片引用”的输出并主动抛 `OcrRequiredError`。需要 OCR 时得上 hybrid + `--force-ocr`，本次没有验证。
+- 数字贸易报告：表头、数字、行结构都正确，139 行 pipe table。
+- 进出口银行：财务摘要被拆成纯文本行，结构丢失。
+- 中美经贸白皮书：anydoc 把大段正文包成 pipe table，ODL 输出干净段落。
+- 碳市场报告：只有 9 行表格，图表页多为图片。
 
-### 4. 中文换行空格需要后处理
+Fast 模式适合普通边框表；复杂表格、合并单元格和图表仍需要 hybrid 或视觉模型。
 
-ODL 默认把版面换行合并成空格，白皮书里有 548 处“汉字 空格 汉字”。anydoc 也有同样问题，568 处。这些空格会拆坏 jieba 关键词和短语匹配。
+### 4. 必须关闭图片输出
 
-`keepLineBreaks: true` 可以保留原始换行，但会把段落拆成硬换行，需要再做段落合并。`spaceRatio` 调到 0.45 会连“1. 产品概览”“199 元”里的空格一起删掉，不能直接用。
+默认 `imageOutput: "external"` 会把 PDF 里的图片全部写出来，并在 Markdown 里插入引用。China-US 白皮书的对比：
 
-### 5. JVM 启动成本可控，但依赖是真的
+| 配置 | 耗时 | 图片引用 | chunks |
+| --- | --- | --- | --- |
+| 默认 | 16.0s | 1609 | 550 |
+| `imageOutput: "off"` | 3.9s | 0 | 142 |
 
-小文件单次 0.7–1.1 秒，其中约 0.6 秒是 JVM 启动。44 页白皮书 3.6 秒，约 0.08 秒/页。批量转换三份样本 1.5 秒，因为共用一个 JVM。
+RAG 只需要文本，接适配器时默认关闭图片。
 
-入库是异步任务，这个延迟可以接受。部署上需要系统有 Java 11+，并且给 JVM 留内存预算；内存没有单独测量。
+### 5. 空文本页需要 OCR 守卫
 
-### 6. 表格只验证了简单边框表
+Fast 模式不会对纯图片页报错，只输出空页或图片引用。人大课件 93 页里 65 页没有文本，扫描件 1 页只有 15 个字符。直接接入会得到“成功但内容缺失”的文档。
 
-数字版里的 4×5 表格，ODL 和 anydoc 都输出正确的 pipe table。ODL 自己的 benchmark 里 fast 模式表格分只有 0.489，hybrid 才是 0.928；无边框、合并单元格和跨页表格需要 hybrid 再测。
+建议按页统计文本量，低于阈值（例如 20 字符）的页加入 `pagesNeedingOcr`，交给现有 OCR provider。这样能保留 ODL 的文本页和 anydoc 拒绝页，同时不静默丢页。
 
-## 集成判断
+### 6. Chrome/Skia 问题仍在
 
-建议做成可选适配器，触发条件是 20 份真实中文 PDF 的复测结果。
+两个 Chrome 样本分别有 8 和 64 个 `U+2E80–U+2FDF` 兼容字符，`normalizeMarkdown` 的 NFKC 修不全。9 份真实 PDF 为 0。上游 issue #977 报告了 Chrome “Print to PDF” 的 ToUnicode 和空格问题；按 `Producer: Skia/PDF` 路由到 anydoc 仍然是最稳的规避方式。
+
+### 7. 中文换行空格需要后处理
+
+所有真实文档都有“汉字 空格 汉字”，例如国务院白皮书 535 处、数字贸易 876 处。ODL 和 anydoc 都有这个问题。`keepLineBreaks: true` 可以保留原始换行，但需要再做段落合并；`spaceRatio` 调高会误删“1. 产品概览”“199 元”里的空格。
+
+## 集成建议
+
+现在可以进入可选适配器实现，默认链路保持不变。
 
 建议实现：
 
-- 新增 `PDF_PARSER=opendataloader`，通过 `@opendataloader/pdf` 的 `convertBytes` 或 `convert` 调用。
-- 输出 Markdown 时传 `markdownPageSeparator: "\n<!-- page:%page-number% -->\n"`，继续复用现有页码解析和切片。
-- 入库前用 PDFium 检查页数，沿用 `maxPdfPages`。
-- 检测只有图片引用的输出，抛 `OcrRequiredError(pages)`，交给现有 OCR provider。
-- 对 `Producer` 包含 `Skia/PDF` 的文件先走 anydoc，或者等上游修复 ToUnicode 映射。
-- Bbox 引用先不做。JSON 里每个元素都有 `page number` 和 `bounding box`，但要把 bbox 映射到 chunk，需要扩展 `Source` 和数据库结构，另开一项。
+- 新增 `PDF_PARSER=opendataloader`，通过 `@opendataloader/pdf` 调用。
+- `format: ["markdown", "json"]`，`markdownPageSeparator: "\n<!-- page:%page-number% -->\n"`，`imageOutput: "off"`。
+- 用 PDFium 先检查 `maxPdfPages`，再调用 ODL。
+- 从 JSON 按页统计文本量，空文本页抛 `OcrRequiredError(pages)` 或交给现有 OCR provider 合并。
+- H4–H6 降级为正文，避免 `headingPath` 过碎。
+- 对 `Producer` 包含 `Skia/PDF` 的文件继续走 anydoc。
+- Bbox 引用先不做。JSON 里有 `page number` 和 `bounding box`，但需要扩展 `Source` 和数据库结构。
 
-不建议现在做：
+暂时不做：
 
-- 不替换默认 `pdf-inspector + anydoc` 链路。
-- 不接 hybrid。除非 20 份样本里复杂表格明显失败，再拿 Docling hybrid 和 PaddleOCR-VL 做同表对比。
-- 不为了 Chrome PDF 写一套脆弱的字符映射表；优先按 Producer 路由到 anydoc。
+- 不替换默认 `pdf-inspector + anydoc`。
+- 不接 hybrid。人大课件和扫描件已经证明需要 OCR；复杂表格再单独对比 Docling hybrid 和 PaddleOCR-VL。
+- 不为 Chrome PDF 写字符映射表，按 Producer 路由更稳。
 
 ## 复现
 
@@ -119,29 +164,27 @@ WORKDIR /spike
 ```
 
 ```bash
-# 1. Node + Java 容器
 docker build -t odl-spike /tmp/odl-spike
 
-# 2. 安装 SDK
 docker run --rm -v /tmp/odl-spike:/spike -w /spike odl-spike \
   sh -lc 'npm init -y && npm install @opendataloader/pdf'
 
-# 3. 转换
 docker run --rm -v /tmp/odl-spike:/spike -w /spike odl-spike \
-  node run-odl.mjs
+  node run-corpus-odl.mjs
 ```
 
 核心调用：
 
 ```ts
-await convert("samples/real-whitepaper.pdf", {
-  outputDir: "out/odl",
+await convert(file, {
+  outputDir,
   format: ["markdown", "json"],
   markdownPageSeparator: "\n<!-- page:%page-number% -->\n",
+  imageOutput: "off",
   quiet: true
 });
 ```
 
 ## 决策
 
-Spike 结果：**conditional go**。先做 20 份真实 PDF 的复测，再决定是否合入可选适配器。默认链路保持现状。
+Spike 结果：**go for optional adapter**。9 份真实 PDF、632 页的结果足够支持接一个可选的 `opendataloader` 解析器；默认链路和 OCR 路由保持现状。
