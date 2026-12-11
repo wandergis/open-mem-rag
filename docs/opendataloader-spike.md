@@ -15,7 +15,7 @@ Fast 模式可以作为可选 `PDF_PARSER`，暂时不替换默认链路。
 - ODL 不是免 OCR 方案：人大课件 93 页里 65 页没有文本层，碳市场报告有 3 页，数字贸易报告有 10 页。需要按页检测空文本并交给 OCR。
 - 必须设置 `imageOutput: "off"`。China-US 白皮书默认输出 1609 个图片引用，chunk 从 550 降到 142，耗时从 16 秒降到 3.9 秒。
 - 标题会过检：粗体小标题常被标成 H4–H6，eximbank 年报 184 页里有 222 个 H6。接进 RAG 前建议只保留 H1–H3，其余降级为正文。
-- Chrome/Skia PDF 仍有 CJK 兼容字符问题；9 份真实 PDF 均为 0，两个 Chrome 样本分别有 8 和 64 个。
+- Chrome/Skia PDF 的 CJK 兼容字符可以用现有 PDFium 按页取文本修掉，实测 0 个；MuPDF 也能修，但 AGPL/commercial 许可不适合进核心。
 - Hybrid 模式未测，复杂表格、公式和图片描述仍需要它或 PaddleOCR 链路。
 
 对比口径：关注页码、阅读顺序、标题、表格和空页处理，不评估 OCR 识别率和回答质量。anydoc 是更快的文本提取器，ODL 是版面解析器。
@@ -132,6 +132,56 @@ Fast 模式不会对纯图片页报错，只输出空页或图片引用。人大
 
 所有真实文档都有“汉字 空格 汉字”，例如国务院白皮书 535 处、数字贸易 876 处。ODL 和 anydoc 都有这个问题。`keepLineBreaks: true` 可以保留原始换行，但需要再做段落合并；`spaceRatio` 调高会误删“1. 产品概览”“199 元”里的空格。
 
+## 改进措施
+
+这些问题不需要换解析器才能处理。按成本排序：
+
+### P0：在现有依赖内解决
+
+1. **关闭图片输出**：适配器默认 `imageOutput: "off"`。图片只影响耗时和 Markdown 噪声，RAG 不需要。
+2. **Chrome/Skia 走 PDFium**：用已有的 `@hyzyla/pdfium`（MIT wrapper，PDFium BSD）按页 `getText()`，加 `<!-- page:N -->`。实测两个 Chrome 样本 0 个兼容字符，1 页 39ms、3 页 64ms、44 页 249ms。
+3. **空文本页守卫**：用 PDFium 按页取文本，少于 20 字符的页加入 `pagesNeedingOcr`。人大课件 65/93 页、数字贸易 10/74 页、碳市场 3/47 页会被识别出来，不再静默丢页。
+4. **标题降级**：只保留 H1–H3，H4–H6 改成正文或粗体前缀。也可以读 JSON 的 `heading level` 和字号，合并连续的短标题。
+5. **中文行合并**：ODL 用 `keepLineBreaks: true` 输出原始换行，再做 CJK-aware 拼接：两侧都是汉字/中文标点时直接连接，两侧是英文/数字时保留空格。白皮书前 5 页实测可以得到干净段落，中文间空格消失。
+6. **按批转换**：入库队列一次交给 `convert(files[])`，共用 JVM；小文件单次 0.4–1.1 秒主要是启动开销。
+
+### P1：需要额外对比
+
+1. **表格**：先试 `tableMethod: "cluster"`。eximbank 财务摘要能恢复顶部两行表，但完整表格仍不够；复杂表格继续用 ODL hybrid 或 PaddleOCR PP-StructureV3。两者应在同一批表格页上比较。
+2. **Bbox 引用**：ODL JSON 已有 `page number` 和 `bounding box`。要把 bbox 落到 chunk，需要扩展 `Source` 和数据库结构，单独做。
+3. **标题层级**：tagged PDF 可以试 `useStructTree`；本次样本没有收益，保持默认启发式。
+
+### MuPDF 要不要上
+
+PyMuPDF 2.2 实测：
+
+- Chrome 样本 0 个兼容字符。
+- 数字贸易 13 张表，eximbank 47 张表，财务摘要能还原成 11×4。
+- 表格检测比 ODL fast 强；文本提取同样能修 Chrome 字符。
+
+问题是许可证：PyMuPDF 是 **AGPL-3.0 或 Artifex 商业许可**。项目当前明确避免 AGPL/GPL，所以它不能进核心依赖，也不能作为默认解析器。
+
+MIT 的 `pdfplumber` 也试了：数字贸易 13 张表正常，eximbank 财务摘要被拆成 1 行表，暂不作为表格方案。
+
+如果确实需要 MuPDF 的表格能力，建议作为外部可选组件：
+
+- `PDF_PARSER=mupdf`，由集成方自行安装并承担 AGPL/商业许可。
+- 只处理表格密集的文档，不进入默认链路。
+- 更优先的方案还是 PDFium + ODL + PaddleOCR，三者都在现有许可证边界内。
+
+PDFium 的实测：
+
+| 文档 | 页数 | 文本提取耗时 | 兼容字符 |
+| --- | --- | --- | --- |
+| 碳市场报告 | 47 | 1.1s | 0 |
+| 计算机学报 | 20 | 0.42s | 0 |
+| 数字贸易 | 74 | 0.51s | 0 |
+| 进出口银行 | 184 | 2.5s | 0 |
+| Chrome 数字版 | 3 | 64ms | 0 |
+| Chrome fixture | 1 | 39ms | 0 |
+
+PDFium 没有标题、表格和 bbox，适合做文本兜底、页码和空页检测；结构仍由 ODL 提供。
+
 ## 集成建议
 
 现在可以进入可选适配器实现，默认链路保持不变。
@@ -139,11 +189,13 @@ Fast 模式不会对纯图片页报错，只输出空页或图片引用。人大
 建议实现：
 
 - 新增 `PDF_PARSER=opendataloader`，通过 `@opendataloader/pdf` 调用。
-- `format: ["markdown", "json"]`，`markdownPageSeparator: "\n<!-- page:%page-number% -->\n"`，`imageOutput: "off"`。
+- `format: ["markdown", "json"]`，`markdownPageSeparator: "\n<!-- page:%page-number% -->\n"`，`imageOutput: "off"`，`keepLineBreaks: true`。
 - 用 PDFium 先检查 `maxPdfPages`，再调用 ODL。
-- 从 JSON 按页统计文本量，空文本页抛 `OcrRequiredError(pages)` 或交给现有 OCR provider 合并。
+- 用 PDFium 按页统计文本量，空文本页抛 `OcrRequiredError(pages)` 或交给现有 OCR provider 合并。
+- 对 `Producer` 包含 `Skia/PDF` 的文件走 PDFium 文本兜底；需要表格结构时再走 anydoc。
 - H4–H6 降级为正文，避免 `headingPath` 过碎。
-- 对 `Producer` 包含 `Skia/PDF` 的文件继续走 anydoc。
+- 中文行用 CJK-aware 规则合并，保留表格、标题和列表块。
+- 入库队列批量调用 `convert(files[])`，摊薄 JVM 启动。
 - Bbox 引用先不做。JSON 里有 `page number` 和 `bounding box`，但需要扩展 `Source` 和数据库结构。
 
 暂时不做：

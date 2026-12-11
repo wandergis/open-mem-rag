@@ -131,7 +131,7 @@ RRF 之后重排，失败时保留原顺序。
 | 备份与迁移 | 每租户 schema 版本、`VACUUM INTO` 备份、恢复演练、静态加密 |
 | 部署 | Dockerfile、compose 示例（Ollama、llama-server、应用）、健康检查和资源限制 |
 | PDF 页面预览 | 引用跳转到原 PDF 页；需要页面图片或 PDF viewer，仍不引入 AGPL PDF 库 |
-| 可选 OpenDataLoader 解析器 | Spike 结论为 go：真实 PDF 的页码和结构优于 anydoc，anydoc 有 3 份真实文档因 `needsOcr` 拒绝；实现 `PDF_PARSER=opendataloader`，默认关闭图片、按页检测空文本并接 OCR、H4–H6 降级；默认链路不变 |
+| 可选 OpenDataLoader 解析器 | Spike 结论为 go：真实 PDF 的页码和结构优于 anydoc，anydoc 有 3 份真实文档因 `needsOcr` 拒绝；实现 `PDF_PARSER=opendataloader`，默认关闭图片、PDFium 兜底 Chrome/空页、按页接 OCR、H4–H6 降级和 CJK 行合并；默认链路不变 |
 | OpenAPI | 为 HTTP API 生成规范文档，附 curl 示例 |
 
 ### OCR 的边界
