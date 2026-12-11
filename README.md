@@ -1,8 +1,8 @@
 # Open Mem RAG
 
-把一摞中文 PDF 丢进去，问它问题。
+可嵌入 Node.js 的本地 RAG 与长期记忆模块，自带 React 工作台。
 
-Open Mem RAG 是一个能嵌进 Node.js 服务的本地知识库：中文文档解析、混合检索、带页码的引用、长期记忆和 Wiki 都在本机跑完。数据留在 SQLite 与文件目录里，自带一个可以直接用的工作台，也能只作为 `createRagModule()` 接入你现有的产品。
+面向中文文档：PDF、Office、EPUB、CSV、Markdown、TXT 入库，混合检索、引用问答、长期记忆和 Wiki 共用一套本地索引。数据落在 SQLite 与本地文件目录，核心模块不依赖 Web 框架。
 
 > 状态：`0.x`。核心模块和 API 已经可用，但接口、存储结构和默认 embedding 配置在 `1.0` 前仍可能调整。
 
@@ -14,19 +14,16 @@ Open Mem RAG 是一个能嵌进 Node.js 服务的本地知识库：中文文档�
 
 ## 为什么做这个
 
-做知识库，时间大多花在文档上。中文 PDF 有扫描页、跨页表格、丢失的标题层级，还有“A-102”这种被分词器拆坏的型号。多轮对话里，用户的偏好又容易混进资料引用，回答看起来有依据，依据却来自上一轮聊天。
+- **本地优先**：文档、向量、会话和记忆都在本机 SQLite 与 Ollama 中，适合私有部署。一个实例对应一个知识库或租户，`dbPath` 由调用方传入。
+- **PDF 分层处理**：`pdf-inspector` 做页级分类和 Markdown 提取；扫描页与复杂版面按页路由到 classic OCR 或 PaddleOCR-VL，未配置 OCR 时返回 `OCR_REQUIRED` 和页码。
+- **中文混合检索**：bge-small-zh / bge-m3 向量负责语义召回，jieba + FTS5 负责型号、编号和专有词，RRF 融合两路结果。默认 512 维，CPU 可跑。
+- **引用问答**：引用包含文档、页码、标题路径、片段和召回分数；原文件保存在 `FILES_DIR`，可在内置查看器中按页定位。
+- **长期记忆**：mem0 OSS 或内置 lightweight 后端按 `userId` 隔离；资料与记忆分轨召回，偏好不会混进引用。
+- **Wiki**：Markdown 双链、反向链接、标签、图谱、原稿和 LLM 生成页；笔记与问答共用索引，支持编辑、50 版历史和撤销删除。
+- **追问改写**：多轮追问复用当前对话模型改写成独立检索问题，超时或失败回退原问题，不新增模型服务。
+- **可嵌入**：核心入口是 `createRagModule()`；Hono 与 React 只是示例适配器，认证、租户和配额由集成方实现。
 
-这个项目从一台普通机器出发：
-
-- **一台机器就够**：默认 512 维中文 embedding 在 CPU 上跑，Ollama 提供本地对话；数据留在本地目录，备份就是拷文件夹。
-- **中文文档先处理干净**：标题面包屑、表格保护、页码标记，加上关键词与向量混合召回。扫描页缺少 OCR 时返回具体页码，不猜内容。
-- **资料和记忆分开**：引用面板只放文档片段，偏好单独进长期记忆。回答凭什么，用户看得见。
-- **Wiki 和问答共用一套索引**：双链、原稿、编辑历史、LLM 生成页都在同一个知识库里，改完马上影响检索。
-- **能嵌进现有产品**：核心是模块，Hono 和 React 只是示例。认证、租户和配额留在你的应用。
-
-支持 PDF、Office、EPUB、CSV、Markdown、TXT。仓库里带 40 条多轮追问评估集，以及 2 vCPU 机器上的入库和 OCR 实测数据，改检索或提示词后可以直接复跑。
-
-## 它长什么样
+## 界面
 
 <table>
   <tr>
@@ -39,18 +36,18 @@ Open Mem RAG 是一个能嵌进 Node.js 服务的本地知识库：中文文档�
   </tr>
 </table>
 
-## 五分钟跑起来
+## 快速开始
 
-需要 Node.js 22+ 和 [Ollama](https://ollama.com)。对话也可以换成任意 OpenAI 兼容网关。
+环境要求：
+
+- Node.js 22+
+- [Ollama](https://ollama.com)，用于默认 embedding 和本地对话
+- 可选：任意 OpenAI 兼容网关，例如 vLLM、LM Studio、Magpie
 
 ```bash
 ollama pull quentinz/bge-small-zh-v1.5
 ollama pull qwen2.5:7b
-```
 
-`bge-small-zh-v1.5` 是 CPU 友好的 512 维默认示例；`qwen2.5:7b` 用于本地对话。质量优先或有多余算力时，可换用 `bge-m3`（1024 维）。
-
-```bash
 git clone https://github.com/wandergis/open-mem-rag.git
 cd open-mem-rag
 
@@ -63,9 +60,9 @@ npm run dev
 
 打开 <http://localhost:3000>。
 
-模型网关、向量维度、OCR sidecar、LiteParse 和全部环境变量见 [配置](docs/configuration.md)。
+默认使用 512 维 `bge-small-zh-v1.5`。质量优先时改用 `bge-m3` + `EMBED_DIM=1024`，并换一个 `DB_PATH`。OpenAI 网关、OCR sidecar、LiteParse 和全部环境变量见 [配置](docs/configuration.md)。
 
-## 嵌入你的服务
+## 模块用法
 
 ```ts
 import { createRagModule, OllamaEmbedder, OllamaChatModel } from "open-mem-rag";
@@ -85,7 +82,7 @@ for await (const event of rag.chat({ query: "退款政策是什么？", userId: 
 await rag.close();
 ```
 
-一个实例对应一个逻辑租户或知识库。认证、配额和连接池由集成方负责。仓库尚未发布到 npm；先执行 `npm run build`，再通过本地路径或 `npm link` 引入。完整参数、Wiki 接口和自定义适配器见 [模块用法](docs/usage.md)。
+仓库尚未发布到 npm；先执行 `npm run build`，再通过本地路径或 `npm link` 引入。完整参数、事件类型、Wiki 接口和自定义适配器见 [模块用法](docs/usage.md)。
 
 ## 架构
 
@@ -101,7 +98,17 @@ flowchart LR
   Answer -.偏好写入.-> Memory[(长期记忆)]
 ```
 
-示例服务只是一个 HTTP 适配器，核心模块不依赖 Web 框架。PDF 路由、OCR 分流、数据模型和记忆链路的细节见 [架构与数据模型](docs/architecture.md)。
+示例服务只是 HTTP 适配器。PDF 路由、OCR 分流、数据模型和记忆链路见 [架构与数据模型](docs/architecture.md)。
+
+## 检索评估
+
+| 配置 | Recall@6 | MRR | NDCG@6 | Phrase |
+| --- | --- | --- | --- | --- |
+| HashEmbedder + 混合检索（CI） | 97.2% | 95.4% | 95.4% | 87.2% |
+| bge-small-zh-v1.5 + 混合检索（默认） | 97.9% | 94.7% | 95.7% | 100% |
+| bge-m3 + 混合检索 | 97.9% | 96.8% | 97.3% | 97.9% |
+
+47 条中文查询，覆盖语义、型号、表格和多跳。多轮追问集 40 条：原问题 `97.5 / 84.6 / 87.9`，auto 改写后 `100 / 98.8 / 99.1`（Recall / MRR / NDCG）。指标定义、用例和 2 vCPU 实测见 [检索评估](docs/evaluation.md)。
 
 ## 文档
 
