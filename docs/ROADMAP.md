@@ -69,6 +69,12 @@
 - LiteParse 的 Tesseract 回退只用于冒烟；中文扫描件继续用 PaddleOCR classic，复杂版面用 VL。
 - PaddleOCR-VL Q4 真机验收仍受 GPU、模型文件和网络限制；接口和 mock 链路已通。
 - Classic OCR 的公式识别默认关闭，等 GPU 或 VL 路径可用后再评估。
+- GPU 能力已预留接口：
+  - `PdfParser` 可接 MinerU 或其他整份 PDF 解析器，不绑定具体模型。
+  - `OcrProvider` / `OcrRouter` 可按页接 classic、VL 或新后端。
+  - VL sidecar 已暴露 `USE_CHART_RECOGNITION`、`USE_SEAL_RECOGNITION`，可直接打开图表和印章识别。
+  - 跨页表格还缺一个整份 PDF 的 sidecar 入口：后续增加 `/parse`，内部调用 `pipeline.predict(pdf)` + `restructure_pages(merge_tables=True)`，再接回现有页码和 Markdown。
+  - 有 GPU 后先用同一批中文扫描件、表格、公式和印章页对比 PaddleOCR-VL、MinerU，再决定是否引入第二解析器。
 
 ### 评估指标
 
