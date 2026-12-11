@@ -30,6 +30,7 @@ npm run build
 | `npm start` | 运行 `dist/server.js` |
 | `npm run smoke:magpie` | Magpie LLM 冒烟，HashEmbedder |
 | `npm run smoke:liteparse` | LiteParse/OCRia 解析单个 PDF，打印耗时与预览 |
+| `npm run wiki:backfill` | 从已保存的 Markdown 原文补建 Wiki 笔记和双链 |
 | `npm run smoke:full` | bge-m3 + Magpie + mem0 完整 E2E |
 
 ## 测试结构

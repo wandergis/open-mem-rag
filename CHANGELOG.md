@@ -12,6 +12,8 @@ while the major version is `0`, minor releases may include breaking changes.
 - Jade theme as the default workspace theme.
 - Wiki Phase 1: Markdown frontmatter, `[[wikilinks]]`, backlinks, tags,
   note reader, and a force-directed local graph.
+- `npm run wiki:backfill` to create notes for Markdown files ingested before
+  the Wiki tables existed.
 
 ### Fixed
 

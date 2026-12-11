@@ -35,7 +35,7 @@
 - 查询改写：`auto` 模式只在有历史且像追问时调用对话模型，改写结果仅用于检索；原始问题保留在会话里，失败时回退原文。
 - 对话：SSE 流式输出、引用编号、资料片段与召回分数、停止与重试。
 - 原文查看：上传的原文件按 `FILES_DIR` 保存；资料库可直接打开 PDF（EmbedPDF 懒加载）或 Markdown/TXT 预览，引用面板还能按页码跳转并搜索高亮命中片段。
-- Wiki：Markdown frontmatter、`[[双链]]`、反向链接、标签筛选和本地图谱；带双链的笔记会同时进入 RAG 索引。
+- Wiki：Markdown frontmatter、`[[双链]]`、反向链接、标签筛选和本地图谱；带双链的笔记会同时进入 RAG 索引。升级前已入库的 Markdown 可以运行 `npm run wiki:backfill` 补建笔记。
 - 记忆：`mem0ai/oss` 默认，支持独立 embedding/LLM 网关、按 `userId` 隔离。
 - 适配器：Ollama Embedder、Ollama Chat、OpenAI 兼容 Chat（Magpie、vLLM、LM Studio）。
 - 可选：`memoryBackend: "lightweight"` 使用内置表，便于离线测试。
