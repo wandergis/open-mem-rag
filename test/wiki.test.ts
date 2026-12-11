@@ -107,6 +107,19 @@ describe("wiki notes", () => {
     }
   });
 
+  it("keeps only the latest 50 revisions per note", async () => {
+    const rag = createTestRag();
+    try {
+      const note = await rag.createWikiNote("历史测试");
+      for (let index = 0; index < 52; index++) {
+        await rag.updateWikiNote(note.docId, `---\ntitle: 历史测试\n---\n\n# 历史测试\n\n版本 ${index}。`);
+      }
+      expect(await rag.listWikiRevisions(note.docId)).toHaveLength(50);
+    } finally {
+      await rag.close();
+    }
+  });
+
   it("creates notes and preserves inbound links after a rename", async () => {
     const rag = createTestRag();
     try {

@@ -347,7 +347,7 @@ Markdown 文件除了进入普通切片和向量索引，还会额外写入 `wik
 - 生成分两步：`/api/wiki/compile` 只返回草稿，`/api/wiki/apply` 才写入切片、向量和 FTS；相同主题会替换同名 `Wiki · ` 文档。
 - 原稿和生成页都排除出编译源，避免递归。
 - Wiki 编辑器保存时保留原 `docId`，在同一事务里替换 `doc_chunks`、`vec_chunks` 和 `fts_chunks`，再把新 Markdown 写回 `wiki_notes` / `source_notes`；标题和双链随之更新。
-- 每次编辑前把上一版写入 `wiki_revisions`，恢复历史版本会先快照当前版本，再走同一套更新流程。
+- 每次编辑前把上一版写入 `wiki_revisions`，恢复历史版本会先快照当前版本，再走同一套更新流程。每个笔记保留最近 50 版。
 - 新建笔记走普通 Markdown 入库；删除沿用文档删除并由前端延迟 5 秒，撤销时服务端数据尚未删除。
 - 标题变化时把旧标题和旧 slug 追加到 `aliases`，已有双链通过别名词表继续解析，不做全库链接重写。
 

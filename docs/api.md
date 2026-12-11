@@ -311,7 +311,7 @@ GET /api/wiki/:id/revisions
 GET /api/wiki/:id/revisions/:revisionId
 ```
 
-列表返回 `id`、`title`、`chars`、`createdAt`；详情额外返回完整 `markdown`。恢复版本会走同一条编辑流程，并先把当前版本写入历史。
+列表返回 `id`、`title`、`chars`、`createdAt`；详情额外返回完整 `markdown`。每个笔记只保留最近 50 个版本。恢复版本会走同一条编辑流程，并先把当前版本写入历史。
 
 ### 图谱
 

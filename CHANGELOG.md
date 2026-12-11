@@ -20,7 +20,7 @@ while the major version is `0`, minor releases may include breaking changes.
   and two-step compile preview/apply.
 - Wiki Markdown editor with preview, Cmd/Ctrl+S save, in-place reindexing, and
   source-note synchronization.
-- Wiki revision history with line diff and restore.
+- Wiki revision history with line diff, restore, and a 50-version cap per note.
 - Wiki create/delete with undo, plus automatic old-title aliases so renames
   do not break inbound links.
 

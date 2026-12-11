@@ -445,6 +445,12 @@ export class BrainDatabase {
       getWikiRevision: this.db.prepare(
         "SELECT id, doc_id, title, markdown, created_at FROM wiki_revisions WHERE doc_id = ? AND id = ?"
       ),
+      pruneWikiRevisions: this.db.prepare(
+        `DELETE FROM wiki_revisions
+         WHERE doc_id = ? AND id NOT IN (
+           SELECT id FROM wiki_revisions WHERE doc_id = ? ORDER BY id DESC LIMIT ?
+         )`
+      ),
       sourceChunks: this.db.prepare(
         `SELECT c.doc_id, c.text, d.name AS doc_name
          FROM doc_chunks c
@@ -664,6 +670,7 @@ export class BrainDatabase {
   addWikiRevision(docId: string, title: string, markdown: string): void {
     this.ensureOpen();
     this.q.insertWikiRevision!.run(docId, title, markdown, now());
+    this.q.pruneWikiRevisions!.run(docId, docId, 50);
   }
 
   listWikiRevisions(docId: string): WikiRevisionSummary[] {
