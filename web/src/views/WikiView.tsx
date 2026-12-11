@@ -163,23 +163,25 @@ export function WikiView({ visible }: WikiViewProps) {
             Markdown 笔记、双链和反向链接。上传带 [[链接]] 的 Markdown，就会出现在这里。
           </p>
         </div>
-        <div className="view-actions">
+        <div className="head-actions wiki-actions">
           <span className="wiki-count">{notes.length} 篇笔记</span>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => {
-              setCompileError(null);
-              setCompileOpen(true);
-            }}
-          >
-            <Sparkles size={14} />
-            生成笔记
-          </button>
-          <button type="button" className="btn btn-ghost" onClick={() => void load()}>
-            <RefreshCw size={14} />
-            刷新
-          </button>
+          <div className="wiki-action-buttons">
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => {
+                setCompileError(null);
+                setCompileOpen(true);
+              }}
+            >
+              <Sparkles size={14} />
+              生成笔记
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={() => void load()}>
+              <RefreshCw size={14} />
+              刷新
+            </button>
+          </div>
         </div>
       </header>
 
