@@ -9,6 +9,14 @@ while the major version is `0`, minor releases may include breaking changes.
 
 - Optional LiteParse/OCRia-nano PDF parser behind `PDF_PARSER=liteparse`,
   with a CLI smoke script and license/platform notes.
+- Optional OpenDataLoader PDF parser behind `PDF_PARSER=opendataloader`:
+  image-free Markdown, page markers, H4–H6 demotion, CJK line merging,
+  PDFium fallback for Skia/PDF files, and page-level OCR routing.
+- Optional MuPDF/PyMuPDF parser behind `PDF_PARSER=mupdf`: page text and
+  table extraction through an external Python dependency (AGPL-3.0 or
+  commercial; not bundled).
+- Page-level OCR merging for optional PDF parsers via `pagesNeedingOcr` and
+  `ON_SCANNED_PAGES=ocr`.
 - Jade theme as the default workspace theme.
 - Wiki Phase 1: Markdown frontmatter, `[[wikilinks]]`, backlinks, tags,
   note reader, and a force-directed local graph.

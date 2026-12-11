@@ -36,6 +36,12 @@ reference integrations, not a hardened multi-tenant deployment.
   Apache-2.0, but OCRia weights use a separate modified OpenRAIL license with
   commercial thresholds and a competing-product restriction. The weights are
   not distributed with this repository.
+- The optional OpenDataLoader parser is Apache-2.0 and requires a separately
+  installed Java 11+ runtime.
+- The optional MuPDF/PyMuPDF parser is licensed AGPL-3.0 or Artifex commercial.
+  It is not bundled with this repository. If you expose it as a network
+  service, review AGPL obligations or obtain a commercial license before
+  enabling `PDF_PARSER=mupdf`.
 
 ## Dependency overrides
 
@@ -67,6 +73,8 @@ The project itself is MIT. Runtime dependencies use compatible licenses:
 | `hono` | MIT |
 | `@embedpdf/*` | Apache-2.0 (PDFium BSD) |
 | LiteParse | Apache-2.0 |
+| OpenDataLoader | Apache-2.0 (Java runtime separate) |
+| PyMuPDF / MuPDF | AGPL-3.0 or Artifex commercial (optional, not bundled) |
 
 OCRia-nano model weights are not distributed with this repository and use a
 separate modified OpenRAIL license, covered under Scope above.

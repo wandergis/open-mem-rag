@@ -71,7 +71,7 @@ sidecars/paddleocr-vl/ PaddleOCR-VL sidecar for llama-server
 - `MEM0_TELEMETRY` is forced off.
 - `memoryBackend: "lightweight"` exists for offline tests and deployments without mem0.
 - Hybrid retrieval uses `jieba-wasm` only for FTS5. Chunking and embeddings stay character/model based.
-- Wiki is Markdown-backed (`wiki_notes` / `wiki_links`) and cascades with source documents. Phase 2 generation goes through `WikiCompiler`, reuses `ChatModel`, keeps `sources`/`generated` frontmatter, and excludes `Wiki · ` pages from its source context.
+- Wiki is Markdown-backed (`wiki_notes` / `wiki_links`) and cascades with source documents. Phase 2 generation goes through `WikiCompiler`, reuses `ChatModel`, keeps `sources`/`generated` frontmatter, and excludes `Wiki ·` pages from its source context.
 - Keep generated pages replace-by-name deterministic; do not create duplicate pages for the same topic.
 - Wiki compilation reads `source_notes`, not ad-hoc chunks. Keep `/api/wiki/compile` preview-only and write through `/api/wiki/apply`.
 - Wiki edits must keep the original `docId`, replace chunks/vectors/FTS in one transaction, and refresh `wiki_notes` plus `source_notes`.
@@ -83,8 +83,10 @@ sidecars/paddleocr-vl/ PaddleOCR-VL sidecar for llama-server
 - Retrieval and memory recall use the rewritten query; message history, UI, and auto-memory keep the original query. `sources.rewrite` reports a rewrite when it happened.
 - Keep `fts_chunks.rowid` aligned with `doc_chunks.id`; update FTS in the same transaction as chunks and vectors.
 - `HYBRID_SEARCH=false` must degrade to vector-only retrieval.
-- OCR stays behind `OcrProvider`. Node must not load OCR models. `@hyzyla/pdfium` WASM is used only for page counting in `ocrAllPages`.
+- OCR stays behind `OcrProvider`. Node must not load OCR models. `@hyzyla/pdfium` WASM is used for page counting, Skia/PDF text fallback, and page-level text checks.
 - LiteParse is an optional external CLI (`PDF_PARSER=liteparse`). Do not vendor OCRia weights: LiteParse code is Apache-2.0, but OCRia weights use a separate modified OpenRAIL license.
+- OpenDataLoader is an optional external Java SDK (`PDF_PARSER=opendataloader`, Apache-2.0). Keep it out of default dependencies; load it lazily and fail with a clear install message.
+- MuPDF/PyMuPDF is an optional external Python dependency (`PDF_PARSER=mupdf`, AGPL-3.0 or Artifex commercial). Do not bundle it or make it a default; surface the license in docs and warnings.
 - Original uploads are stored by the example Hono layer in `FILES_DIR/<docId>` (legacy PDFs may be `<docId>.pdf`). Keep the file endpoint behind integration-level auth; do not serve `data/files` as a public static directory.
 - PDF viewing is lazy-loaded (`PdfCitationViewer`). Keep EmbedPDF out of the initial bundle; Markdown/TXT use the text viewer; other formats fall back to download.
 - `ocrAllPages` requires `onScannedPages="ocr"` and bypasses pdf-inspector classification.

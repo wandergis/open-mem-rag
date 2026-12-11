@@ -18,6 +18,19 @@ export {
 } from "./core/ocr.js";
 export { RagError, OcrRequiredError } from "./core/errors.js";
 export { LiteParseParser, parseLiteParseJson } from "./adapters/liteparse.js";
+export { OpenDataLoaderParser } from "./adapters/opendataloader.js";
+export { MuPdfParser } from "./adapters/mupdf.js";
+export {
+  cleanTableBreaks,
+  demoteDeepHeadings,
+  findLowTextPages,
+  mergeCjkLines,
+  pagesToMarkdown,
+  preparePdfMarkdown,
+  preparePdfPages,
+  splitMarkdownPages
+} from "./core/pdf-markdown.js";
+export { extractPdfiumText, getPdfPageCount, isSkiaPdf } from "./core/pdfium.js";
 export { OllamaChatModel, OllamaEmbedder } from "./adapters/ollama.js";
 export { OpenAIChatModel } from "./adapters/openai.js";
 export type * from "./core/types.js";

@@ -134,7 +134,7 @@ Fast 模式不会对纯图片页报错，只输出空页或图片引用。人大
 
 ## 改进措施
 
-这些问题不需要换解析器才能处理。按成本排序：
+P0 已实现，P1 留作后续。按成本排序：
 
 ### P0：在现有依赖内解决
 
@@ -143,13 +143,13 @@ Fast 模式不会对纯图片页报错，只输出空页或图片引用。人大
 3. **空文本页守卫**：用 PDFium 按页取文本，少于 20 字符的页加入 `pagesNeedingOcr`。人大课件 65/93 页、数字贸易 10/74 页、碳市场 3/47 页会被识别出来，不再静默丢页。
 4. **标题降级**：只保留 H1–H3，H4–H6 改成正文或粗体前缀。也可以读 JSON 的 `heading level` 和字号，合并连续的短标题。
 5. **中文行合并**：ODL 用 `keepLineBreaks: true` 输出原始换行，再做 CJK-aware 拼接：两侧都是汉字/中文标点时直接连接，两侧是英文/数字时保留空格。白皮书前 5 页实测可以得到干净段落，中文间空格消失。
-6. **按批转换**：入库队列一次交给 `convert(files[])`，共用 JVM；小文件单次 0.4–1.1 秒主要是启动开销。
 
 ### P1：需要额外对比
 
-1. **表格**：先试 `tableMethod: "cluster"`。eximbank 财务摘要能恢复顶部两行表，但完整表格仍不够；复杂表格继续用 ODL hybrid 或 PaddleOCR PP-StructureV3。两者应在同一批表格页上比较。
-2. **Bbox 引用**：ODL JSON 已有 `page number` 和 `bounding box`。要把 bbox 落到 chunk，需要扩展 `Source` 和数据库结构，单独做。
-3. **标题层级**：tagged PDF 可以试 `useStructTree`；本次样本没有收益，保持默认启发式。
+1. **批量转换**：入库队列一次交给 `convert(files[])`，共用 JVM；当前示例服务仍按请求转换，单文件 0.4–1.1 秒主要是启动开销。
+2. **表格**：先试 `tableMethod: "cluster"`。eximbank 财务摘要能恢复顶部两行表，但完整表格仍不够；复杂表格继续用 ODL hybrid 或 PaddleOCR PP-StructureV3。两者应在同一批表格页上比较。
+3. **Bbox 引用**：ODL JSON 已有 `page number` 和 `bounding box`。要把 bbox 落到 chunk，需要扩展 `Source` 和数据库结构，单独做。
+4. **标题层级**：tagged PDF 可以试 `useStructTree`；本次样本没有收益，保持默认启发式。
 
 ### MuPDF 要不要上
 
@@ -195,8 +195,8 @@ PDFium 没有标题、表格和 bbox，适合做文本兜底、页码和空页�
 - 对 `Producer` 包含 `Skia/PDF` 的文件走 PDFium 文本兜底；需要表格结构时再走 anydoc。
 - H4–H6 降级为正文，避免 `headingPath` 过碎。
 - 中文行用 CJK-aware 规则合并，保留表格、标题和列表块。
-- 入库队列批量调用 `convert(files[])`，摊薄 JVM 启动。
 - Bbox 引用先不做。JSON 里有 `page number` 和 `bounding box`，但需要扩展 `Source` 和数据库结构。
+- 后续：入库队列批量调用 `convert(files[])` 摊薄 JVM 启动；当前仍按文件转换。
 
 暂时不做：
 
@@ -233,10 +233,15 @@ await convert(file, {
   format: ["markdown", "json"],
   markdownPageSeparator: "\n<!-- page:%page-number% -->\n",
   imageOutput: "off",
+  keepLineBreaks: true,
   quiet: true
 });
 ```
 
 ## 决策
 
-Spike 结果：**go for optional adapter**。9 份真实 PDF、632 页的结果足够支持接一个可选的 `opendataloader` 解析器；默认链路和 OCR 路由保持现状。
+已实现为可选的 `PDF_PARSER=opendataloader` 和 `PDF_PARSER=mupdf`：
+
+- OpenDataLoader：关闭图片、保留页码、H4–H6 降级、CJK 行合并、Skia/PDF 走 PDFium、空文本页交给 OCR。
+- MuPDF/PyMuPDF：外部 Python 依赖，按页文本和表格；AGPL/商业许可，不随仓库分发。
+- 默认链路和 OCR 路由保持现状。9 份真实 PDF、632 页的结果支持这个范围。

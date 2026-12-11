@@ -60,7 +60,9 @@ npm run dev
 
 打开 <http://localhost:3000>。
 
-默认使用 512 维 `bge-small-zh-v1.5`。质量优先时改用 `bge-m3` + `EMBED_DIM=1024`，并换一个 `DB_PATH`。OpenAI 网关、OCR sidecar、LiteParse 和全部环境变量见 [配置](docs/configuration.md)。
+默认使用 512 维 `bge-small-zh-v1.5`。质量优先时改用 `bge-m3` + `EMBED_DIM=1024`，并换一个 `DB_PATH`。OpenAI 网关、OCR sidecar 和全部环境变量见 [配置](docs/configuration.md)。
+
+默认 PDF 链路是 `pdf-inspector + anydoc`。需要更强版面分析时可选 `PDF_PARSER=opendataloader`（Java 11+ 和 `@opendataloader/pdf`）或 `PDF_PARSER=mupdf`（Python + PyMuPDF，AGPL/商业许可）；扫描件仍走 OCR sidecar。
 
 ## 模块用法
 
@@ -123,6 +125,7 @@ flowchart LR
 ## 限制
 
 - 扫描件 OCR 需要单独部署 sidecar；未部署时返回 `OCR_REQUIRED` 和页码。
+- `PDF_PARSER=opendataloader` 需要 Java 11+ 和额外 npm 包；`PDF_PARSER=mupdf` 需要 Python + PyMuPDF，许可证为 AGPL-3.0 或商业许可。
 - 不做多租户连接池、认证、计费、审计；这些属于集成方。
 - SQLite 单实例；多副本需要按租户分片或替换共享存储。
 - 示例上传会读入内存，任务状态存在进程内；生产需要持久队列和流式上传。

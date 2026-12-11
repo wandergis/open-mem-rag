@@ -43,6 +43,7 @@ interface LiteParseEnvelope extends LiteParseJsonResult {
  * license and are not bundled here. Install the CLI and pull the model first.
  */
 export class LiteParseParser implements PdfParser {
+  readonly name = "liteparse";
   private readonly bin: string;
   private readonly ocrBackend: LiteParseOcrBackend;
   private readonly timeoutMs: number;

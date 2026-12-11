@@ -6,6 +6,11 @@ import { mapAnyDocError, OcrRequiredError, RagError } from "./errors.js";
 import { sha256 } from "./hash.js";
 import type { Logger } from "./logger.js";
 import { normalizeMarkdown } from "./normalize.js";
+import {
+  findLowTextPages,
+  pagesToMarkdown,
+  splitMarkdownPages
+} from "./pdf-markdown.js";
 import { getPdfPageCount } from "./pdfium.js";
 import { isWikiFilename, parseWikiNote } from "./wiki.js";
 import type { ChineseTokenizer } from "./tokenizer.js";
@@ -104,11 +109,15 @@ export async function ingestDocument(
       throw new RagError("UNSUPPORTED_FORMAT", `unsupported document format: ${name}`);
     }
     sourceParser =
-      format === "pdf" ? (deps.pdfParser ? "liteparse" : "pdf-inspector") : "anydoc";
+      format === "pdf"
+        ? deps.pdfParser
+          ? (deps.pdfParser.name ?? "pdf-parser")
+          : "pdf-inspector"
+        : "anydoc";
     extracted =
       format === "pdf"
         ? deps.pdfParser
-          ? await extractWithParser(deps.pdfParser, data, name, deps.maxPdfPages)
+          ? await extractWithParser(deps, deps.pdfParser, data, name, deps.maxPdfPages)
           : await extractPdf(deps, data, format)
         : await extractNonPdf(data, format, logger);
   }
@@ -210,6 +219,7 @@ export async function ingestDocument(
 }
 
 async function extractWithParser(
+  deps: IngestDependencies,
   parser: PdfParser,
   data: Buffer,
   name: string,
@@ -230,11 +240,95 @@ async function extractWithParser(
       `${name} has ${parsed.pageCount} pages; limit is ${maxPages}`
     );
   }
+
+  const pages = parsed.pages?.length
+    ? [...parsed.pages].sort((a, b) => a.pageNo - b.pageNo)
+    : splitMarkdownPages(parsed.markdown);
+  const lowPages = [...new Set(parsed.pagesNeedingOcr ?? findLowTextPages(pages))].sort(
+    (a, b) => a - b
+  );
+  let markdown = parsed.pages?.length ? pagesToMarkdown(pages) : parsed.markdown;
+  let skippedPages = [...(parsed.skippedPages ?? [])];
+  const warnings = [...(parsed.warnings ?? [])];
+
+  if (lowPages.length > 0) {
+    if (deps.onScannedPages === "reject") {
+      throw new OcrRequiredError(lowPages);
+    }
+
+    if (deps.onScannedPages === "ocr") {
+      if (!deps.ocrProvider) {
+        throw new RagError(
+          "OCR_REQUIRED",
+          "PDF needs OCR but no OCR provider is configured",
+          { pages: lowPages }
+        );
+      }
+
+      const signals: OcrPageSignal[] = lowPages.map((pageNo) => ({
+        pageNo,
+        needsOcr: true,
+        textQuality: "low"
+      }));
+      let results: OcrPageResult[];
+      try {
+        results = await deps.ocrProvider.ocrPages({
+          pdf: data,
+          pages: lowPages,
+          signals
+        });
+      } catch (error) {
+        if (error instanceof RagError) throw error;
+        throw new RagError(
+          "OCR_FAILED",
+          error instanceof Error ? error.message : String(error)
+        );
+      }
+
+      const byPage = new Map(results.map((result) => [result.pageNo, result]));
+      for (const pageNo of lowPages) {
+        if (!byPage.has(pageNo)) {
+          throw new RagError("OCR_FAILED", `OCR returned no content for page ${pageNo}`, {
+            pages: [pageNo]
+          });
+        }
+      }
+
+      const merged = new Map(pages.map((page) => [page.pageNo, page]));
+      for (const pageNo of lowPages) {
+        const ocr = byPage.get(pageNo)!;
+        const pageMarkdown = normalizeMarkdown(ocr.markdown);
+        if (!pageMarkdown) {
+          throw new RagError("OCR_FAILED", `OCR returned empty content for page ${pageNo}`, {
+            pages: [pageNo]
+          });
+        }
+        merged.set(pageNo, { pageNo, markdown: pageMarkdown });
+      }
+
+      markdown = pagesToMarkdown([...merged.values()]);
+      const providers = [...new Set(results.map((result) => result.provider))];
+      if (providers.length > 0) {
+        warnings.push(`OCR: ${providers.join(", ")}`);
+      }
+      skippedPages = [];
+    } else {
+      skippedPages = [...new Set([...skippedPages, ...lowPages])].sort((a, b) => a - b);
+      markdown = pagesToMarkdown(pages.filter((page) => !lowPages.includes(page.pageNo)));
+      warnings.push(`skipped scanned pages: ${lowPages.join(", ")}`);
+    }
+  }
+
+  if (!markdown.trim()) {
+    if (lowPages.length > 0) throw new OcrRequiredError(lowPages);
+    throw new RagError("EMPTY_DOCUMENT", `no text could be extracted from ${name}`);
+  }
+
   return {
-    markdown: parsed.markdown,
+    markdown,
     pageCount: parsed.pageCount ?? totalPages,
-    skippedPages: parsed.skippedPages ?? [],
-    warnings: parsed.warnings ?? []
+    skippedPages,
+    warnings
   };
 }
 

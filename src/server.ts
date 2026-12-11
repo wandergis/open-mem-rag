@@ -2,11 +2,13 @@ import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { createHonoApp } from "./adapters/hono.js";
 import { LiteParseParser } from "./adapters/liteparse.js";
+import { MuPdfParser } from "./adapters/mupdf.js";
 import { OllamaChatModel, OllamaEmbedder } from "./adapters/ollama.js";
 import { OpenAIChatModel } from "./adapters/openai.js";
+import { OpenDataLoaderParser } from "./adapters/opendataloader.js";
 import { createPdfInspector } from "./core/pdf.js";
 import { createRagModule } from "./core/rag.js";
-import type { PublicConfig, QueryRewriteMode } from "./core/types.js";
+import type { PdfParser, PublicConfig, QueryRewriteMode } from "./core/types.js";
 
 try {
   // Node 22 can load .env directly; ignore when the file is absent.
@@ -71,28 +73,67 @@ const chatModel =
 const memoryBackend =
   process.env.MEMORY_BACKEND === "lightweight" ? "lightweight" : "mem0";
 const memoryEnabled = process.env.MEMORY_ENABLED !== "false";
-const onScannedPages =
-  process.env.ON_SCANNED_PAGES === "skip"
-    ? "skip"
-    : process.env.ON_SCANNED_PAGES === "ocr"
-      ? "ocr"
-      : "reject";
 const ocrAllPages = process.env.OCR_ALL_PAGES === "true";
 const pdfInspector = createPdfInspector();
-const pdfParserMode = process.env.PDF_PARSER === "liteparse" ? "liteparse" : "native";
+const requestedPdfParser = process.env.PDF_PARSER ?? "native";
+const pdfParserMode = (["native", "liteparse", "opendataloader", "mupdf"] as const).includes(
+  requestedPdfParser as "native" | "liteparse" | "opendataloader" | "mupdf"
+)
+  ? (requestedPdfParser as "native" | "liteparse" | "opendataloader" | "mupdf")
+  : "native";
+if (requestedPdfParser !== pdfParserMode) {
+  console.warn(
+    `[warn] Unknown PDF_PARSER="${requestedPdfParser}"; using native. Expected native, liteparse, opendataloader, or mupdf.`
+  );
+}
+const configuredOnScannedPages = process.env.ON_SCANNED_PAGES;
+const onScannedPages =
+  configuredOnScannedPages === "skip"
+    ? "skip"
+    : configuredOnScannedPages === "ocr"
+      ? "ocr"
+      : configuredOnScannedPages === "reject"
+        ? "reject"
+        : pdfParserMode === "native"
+          ? "reject"
+          : "skip";
+if (!configuredOnScannedPages && pdfParserMode !== "native") {
+  console.warn(
+    "[warn] PDF_PARSER is set; defaulting ON_SCANNED_PAGES to skip. Set ON_SCANNED_PAGES=ocr to OCR pages without text."
+  );
+}
 const liteparseBackend =
   process.env.LITEPARSE_OCR_BACKEND === "tesseract" ? "tesseract" : "ocria-nano";
-const pdfParser =
-  pdfParserMode === "liteparse"
-    ? new LiteParseParser({
-        bin: process.env.LITEPARSE_BIN || "lit",
-        ocrBackend: liteparseBackend,
-        timeoutMs: Number(process.env.LITEPARSE_TIMEOUT_MS ?? 300_000)
-      })
-    : null;
+let pdfParser: PdfParser | null = null;
+if (pdfParserMode === "liteparse") {
+  pdfParser = new LiteParseParser({
+    bin: process.env.LITEPARSE_BIN || "lit",
+    ocrBackend: liteparseBackend,
+    timeoutMs: Number(process.env.LITEPARSE_TIMEOUT_MS ?? 300_000)
+  });
+} else if (pdfParserMode === "opendataloader") {
+  pdfParser = new OpenDataLoaderParser();
+  console.warn(
+    "[warn] PDF_PARSER=opendataloader requires Java 11+ and @opendataloader/pdf; install both separately."
+  );
+} else if (pdfParserMode === "mupdf") {
+  pdfParser = new MuPdfParser({
+    pythonBin: process.env.MUPDF_PYTHON || "python3",
+    tables: process.env.MUPDF_TABLES !== "false",
+    timeoutMs: Number(process.env.MUPDF_TIMEOUT_MS ?? 300_000)
+  });
+  console.warn(
+    "[warn] PDF_PARSER=mupdf uses PyMuPDF (AGPL-3.0 or commercial). It is an optional external dependency and is not bundled."
+  );
+}
 if (pdfParser && liteparseBackend === "tesseract") {
   console.warn(
     "[warn] LiteParse is using Tesseract; for Chinese scans and tables prefer OCR_PROVIDER=classic (PaddleOCR PP-StructureV3) or OCRia-nano on a supported platform."
+  );
+}
+if (pdfParser && ocrAllPages) {
+  console.warn(
+    "[warn] OCR_ALL_PAGES is ignored when PDF_PARSER is set; the PDF parser handles the whole document and reports pages that need OCR."
   );
 }
 const ocrProviderMode = ["auto", "classic", "vl", "none"].includes(

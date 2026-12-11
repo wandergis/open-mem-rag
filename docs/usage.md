@@ -112,6 +112,27 @@ await rag.forget({ userId: "user-1", memoryId: memories[0]?.id });
 
 完全离线或测试时用 `memoryBackend: "lightweight"`，配合 `HashEmbedder` 和 `MockChatModel` 不需要任何模型服务。
 
+## 可选 PDF 解析器
+
+默认 PDF 链路是 `pdf-inspector + anydoc`。需要更强的版面分析时，可以注入整份 PDF 解析器：
+
+```ts
+import {
+  createRagModule,
+  OpenDataLoaderParser,
+  MuPdfParser
+} from "open-mem-rag";
+
+const opendataloader = new OpenDataLoaderParser();
+const mupdf = new MuPdfParser({ tables: true });
+```
+
+- `OpenDataLoaderParser`：需要 `npm install @opendataloader/pdf` 和 Java 11+。保留页码、标题和阅读顺序；图片输出关闭；Chrome/Skia PDF 自动走 PDFium 文本兜底；空文本页会标记为需要 OCR。
+- `MuPdfParser`：需要 Python 3 和 `pip install pymupdf`。保留页码，可用 `find_tables()` 提取表格；PyMuPDF 是 AGPL-3.0 或 Artifex 商业许可，属于外部依赖，不随仓库分发。
+- 两者都会把少于 20 个可见字符的页放进 `pagesNeedingOcr`；配合 `onScannedPages: "ocr"` 和 `OcrProvider`，会按页 OCR 后合并。`reject` 抛 `OCR_REQUIRED`，`skip` 丢掉空页。
+
+`PDF_PARSER=opendataloader|mupdf` 是示例服务的环境变量入口；作为模块使用时直接注入 `pdfParser`。完整配置见 [配置](configuration.md)。
+
 ## OpenAI 兼容网关
 
 任何实现 `/v1/chat/completions` 流式响应的服务都可以替换对话模型，例如 vLLM、LM Studio 或自建网关：

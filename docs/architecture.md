@@ -50,7 +50,7 @@ flowchart TB
 | `core/db.ts` | SQLite WAL、`sqlite-vec`、表结构与查询 |
 | `core/ingest.ts` | 格式路由、PDF 扫描页策略、全页 OCR 合并、去重、入库 |
 | `core/pdf.ts` | 懒加载 `pdf-inspector`，平台不可用时返回 `null` |
-| `core/pdfium.ts` | `@hyzyla/pdfium` WASM 页数读取，供 `OCR_ALL_PAGES` 使用 |
+| `core/pdfium.ts` | PDFium WASM 页数、按页文本、Skia/PDF 识别 |
 | `core/ocr.ts` | OCR provider、HTTP sidecar 客户端、classic/VL 路由、并发队列与回退 |
 | `core/errors.ts` | `RagError` 错误码与默认消息 |
 | `core/normalize.ts` | 去除 `<u>`、合并拆分标题、清理空白 |
@@ -65,6 +65,9 @@ flowchart TB
 | `core/chat.ts` | 双轨召回、Prompt 拼装、SSE 事件、引用校验 |
 | `adapters/ollama.ts` | Ollama embedder 与 `/api/chat` |
 | `adapters/liteparse.ts` | 可选 LiteParse CLI PDF 解析器（OCRia/Tesseract），输出带页码的 Markdown |
+| `adapters/opendataloader.ts` | 可选 OpenDataLoader 解析器：关闭图片、页码、标题降级、CJK 行合并、Skia/PDF 走 PDFium、空页 OCR |
+| `adapters/mupdf.ts` | 可选 MuPDF/PyMuPDF 解析器：按页文本与表格，外部 Python 依赖，AGPL/商业许可 |
+| `core/pdf-markdown.ts` | 页面拆分、CJK 行合并、H4–H6 降级、空文本页检测 |
 | `adapters/openai.ts` | OpenAI 兼容 `/v1/chat/completions`，接 Magpie/vLLM/LM Studio |
 | `adapters/hono.ts` | 示例 HTTP 路由、任务状态、记忆管理、原始文件存储与下载 |
 
@@ -213,6 +216,24 @@ PDF 页
 ```
 
 Node 侧仍使用 `HttpOcrProvider`，只是 `OCR_VL_URL` 指向 8082。复杂表格、公式和双栏由 `RoutingOcrProvider` 路由到 VL。
+
+## 可选整份 PDF 解析器
+
+`PDF_PARSER=native` 之外，示例服务支持三种整份 PDF 解析器：
+
+| 模式 | 实现 | 适用 |
+| --- | --- | --- |
+| `liteparse` | `LiteParseParser`，外部 CLI | OCRia-nano 可用的平台，快速扫描件 |
+| `opendataloader` | `OpenDataLoaderParser`，Java SDK | 数字版 PDF 的版面、标题、页码和表格 |
+| `mupdf` | `MuPdfParser`，Python + PyMuPDF | 需要 MuPDF 表格检测，接受 AGPL/商业许可 |
+
+解析器返回 `pages` 和 `pagesNeedingOcr` 时，`ingest.ts` 会按页处理：
+
+- `ON_SCANNED_PAGES=reject`：直接抛 `OCR_REQUIRED` 和页码。
+- `ON_SCANNED_PAGES=skip`：丢掉空文本页，保留其余页。
+- `ON_SCANNED_PAGES=ocr`：把空文本页交给 `OcrProvider`，再按页码合并。
+
+OpenDataLoader 和 MuPDF 都会做 H4–H6 降级、CJK 行合并和空页检测。OpenDataLoader 遇到 `Producer: Skia/PDF` 时优先用 PDFium 提取文本，避开 Chrome 打印件的 ToUnicode 问题；MuPDF/PyMuPDF 也能修正这类字符，但属于外部 AGPL/商业依赖。
 
 ## 切片
 

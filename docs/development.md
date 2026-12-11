@@ -61,6 +61,11 @@ scripts/       # 冒烟测试、完整 E2E、Wiki 回填
 | `test/rewrite.test.ts` | 追问识别、改写调用、超时/错误回退、输出清洗 |
 | `test/ocr.test.ts` | OCR 路由、classic/VL 回退、HTTP provider 并发、全页 OCR、入库合并 |
 | `test/liteparse.test.ts` | LiteParse JSON 映射、CLI 调用、注入 PDF parser 入库 |
+| `test/opendataloader.test.ts` | OpenDataLoader 选项、PDFium 兜底、标题降级、空页检测 |
+| `test/mupdf.test.ts` | MuPDF JSON 映射、表格开关、空页检测 |
+| `test/pdf-markdown.test.ts` | 页面拆分、CJK 行合并、H4–H6 降级、表格换行清理 |
+| `test/pdfium-text.test.ts` | Skia/PDF 识别、PDFium 按页文本、CJK 兼容字符 |
+| `test/parser-ocr.test.ts` | 解析器空文本页的 reject/skip/OCR 合并 |
 | `test/wiki.test.ts` | frontmatter、标签、双链、反向链接、图谱、删除级联、LLM 生成页替换 |
 | `test/api.test.ts` | 上传任务、SSE、413、配置与记忆接口 |
 | `test/ollama.test.ts` | `/api/embed` 批处理、`/api/chat` NDJSON |

@@ -19,10 +19,13 @@
 | `APP_VERSION` | `0.11.0` | `/api/config` 里展示的版本 |
 | `FILES_DIR` | `./data/files` | 原始文件存储目录，供资料库和引用查看器使用 |
 | `LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error` |
-| `PDF_PARSER` | `native` | `native` 或 `liteparse` |
+| `PDF_PARSER` | `native` | `native`、`liteparse`、`opendataloader` 或 `mupdf` |
 | `LITEPARSE_BIN` | `lit` | LiteParse CLI 路径 |
 | `LITEPARSE_OCR_BACKEND` | `ocria-nano` | `ocria-nano`；`tesseract` 仅作回退/诊断 |
 | `LITEPARSE_TIMEOUT_MS` | `300000` | 整份 PDF 的 LiteParse 超时 |
+| `MUPDF_PYTHON` | `python3` | 安装 PyMuPDF 的 Python 可执行文件 |
+| `MUPDF_TABLES` | `true` | 用 PyMuPDF `find_tables()` 提取表格 |
+| `MUPDF_TIMEOUT_MS` | `300000` | 整份 PDF 的 MuPDF 超时 |
 | `ON_SCANNED_PAGES` | `reject` | `reject`、`skip` 或 `ocr` |
 | `OCR_ALL_PAGES` | `false` | 全页 OCR，跳过原生 PDF 分类；页数用 PDFium WASM 读取 |
 
@@ -45,6 +48,8 @@
 
 `OCR_ALL_PAGES=true` 时不使用 `pdf-inspector` 分类，直接用 `@hyzyla/pdfium` 的 WASM 页数把整本 PDF 送入 OCR。Node 需要 22+。
 
+使用 `PDF_PARSER=liteparse|opendataloader|mupdf` 且未设置 `ON_SCANNED_PAGES` 时，默认 `skip`，避免空白封面或整页图表让整份文档被拒；需要识别无文本页时显式设置 `ocr`。
+
 ### LiteParse / OCRia
 
 `PDF_PARSER=liteparse` 会让整份 PDF 走外部 LiteParse CLI，跳过 pdf-inspector 和 OCR provider 路由。先安装 CLI 并拉取模型：
@@ -60,6 +65,47 @@ PDF_PARSER=liteparse
 - 高精度表格/公式仍建议保持 `PDF_PARSER=native` 并走 PaddleOCR-VL。
 
 classic sidecar 在 `sidecars/classic-ocr/`，使用 PaddleOCR PP-StructureV3，默认单 worker 和 `MAX_CONCURRENCY=1`。Node 侧 `OCR_CLASSIC_CONCURRENCY` 控制出站队列，sidecar 内 `MAX_CONCURRENCY` 控制推理并发。
+
+### OpenDataLoader
+
+`PDF_PARSER=opendataloader` 使用 OpenDataLoader 做版面分析。它是可选外部依赖，不随仓库安装：
+
+```bash
+npm install @opendataloader/pdf
+# 另需系统 Java 11+
+PDF_PARSER=opendataloader
+```
+
+行为：
+
+- 关闭图片输出，保留页码、阅读顺序和标题。
+- 标题只保留 H1–H3，H4–H6 降级为正文，避免切片标题路径过碎。
+- 中文硬换行会合并，表格和列表保持原样。
+- `Producer: Skia/PDF` 的 Chrome 打印件走 PDFium 文本兜底，避免 CJK 兼容字符；需要表格结构时可改用 `PDF_PARSER=native`（anydoc，代价是没有页码）或 `PDF_PARSER=mupdf`（AGPL/商业依赖）。
+- 小于 20 个可见字符的页会标记为需要 OCR，交给 `ON_SCANNED_PAGES` 和现有 OCR provider 处理。
+- 入库时按文件单独转换；批量队列可以共用 JVM，但当前示例服务按请求转换。
+
+许可证：OpenDataLoader 代码 Apache-2.0；Java 运行时另装。
+
+### MuPDF / PyMuPDF
+
+`PDF_PARSER=mupdf` 通过 Python 调用 PyMuPDF，保留页码并可用 `find_tables()` 提取表格：
+
+```bash
+pip install pymupdf
+PDF_PARSER=mupdf
+MUPDF_PYTHON=python3
+MUPDF_TABLES=true
+```
+
+行为：
+
+- 每页提取文本和表格，表格会从正文块中移除后追加为 pipe table。
+- 中文硬换行会合并；空文本页标记为需要 OCR。
+- `MUPDF_TABLES=false` 可关闭表格检测，适合只需要快速文本的文档。
+- 184 页年报开启表格检测约 60 秒；普通文本页会快很多。
+
+许可证：PyMuPDF 是 **AGPL-3.0 或 Artifex 商业许可**，不属于本仓库的 MIT 许可，也不随仓库分发。用于网络服务前请确认 AGPL 义务，或购买商业许可。
 
 ### 向量
 

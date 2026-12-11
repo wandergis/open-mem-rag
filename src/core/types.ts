@@ -393,15 +393,26 @@ export interface PdfParseRequest {
   signal?: AbortSignal;
 }
 
+export interface PdfParsedPage {
+  pageNo: number;
+  markdown: string;
+}
+
 export interface PdfParseResult {
   markdown: string;
   pageCount: number | null;
+  /** Page-level Markdown used for OCR merging and page-aware post-processing. */
+  pages?: PdfParsedPage[];
+  /** 1-indexed pages with no usable text layer. */
+  pagesNeedingOcr?: number[];
   skippedPages?: number[];
   warnings?: string[];
 }
 
-/** Optional full-document PDF parser such as LiteParse. */
+/** Optional full-document PDF parser such as LiteParse, OpenDataLoader, or MuPDF. */
 export interface PdfParser {
+  /** Short parser label used in source-note metadata and /api/config. */
+  readonly name?: string;
   parse(request: PdfParseRequest): Promise<PdfParseResult>;
 }
 
