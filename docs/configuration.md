@@ -21,7 +21,7 @@
 | `LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error` |
 | `PDF_PARSER` | `native` | `native` 或 `liteparse` |
 | `LITEPARSE_BIN` | `lit` | LiteParse CLI 路径 |
-| `LITEPARSE_OCR_BACKEND` | `ocria-nano` | `ocria-nano` 或 `tesseract` |
+| `LITEPARSE_OCR_BACKEND` | `ocria-nano` | `ocria-nano`；`tesseract` 仅作回退/诊断 |
 | `LITEPARSE_TIMEOUT_MS` | `300000` | 整份 PDF 的 LiteParse 超时 |
 | `ON_SCANNED_PAGES` | `reject` | `reject`、`skip` 或 `ocr` |
 | `OCR_ALL_PAGES` | `false` | 全页 OCR，跳过原生 PDF 分类；页数用 PDFium WASM 读取 |

@@ -66,6 +66,7 @@
 
 - LiteParse/OCRia-nano 已接为可选 `PDF_PARSER=liteparse`；下一步在 Linux/Apple Silicon 上用中文扫描件、表格和公式页对比 PaddleOCR-VL，记录准确率、耗时和内存。
 - OCRia 权重是修改版 OpenRAIL，超过收入/融资阈值或用于竞争产品需要商业许可；保持外部安装，不随仓库分发。
+- LiteParse 的 Tesseract 回退只用于冒烟；中文扫描件继续用 PaddleOCR classic，复杂版面用 VL。
 - PaddleOCR-VL Q4 真机验收仍受 GPU、模型文件和网络限制；接口和 mock 链路已通。
 - Classic OCR 的公式识别默认关闭，等 GPU 或 VL 路径可用后再评估。
 

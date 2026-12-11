@@ -166,6 +166,8 @@ LITEPARSE_OCR_BACKEND=ocria-nano
 
 这时 PDF 会整体交给 LiteParse，跳过 pdf-inspector 和 OCR provider 路由。想继续用 PaddleOCR-VL 处理复杂版面时保持 `PDF_PARSER=native`。
 
+LiteParse 的 Tesseract 回退只适合无模型环境做冒烟，中文扫描件和表格不要用它。质量优先的中文 CPU 路径是 `PDF_PARSER=native` + `OCR_PROVIDER=classic`（PaddleOCR PP-StructureV3）；复杂版面再切 `OCR_PROVIDER=vl`。
+
 许可证需要单独注意：LiteParse 代码是 Apache-2.0，OCRia 权重是修改版 OpenRAIL，超过收入/融资阈值或用于竞争的文档解析产品需要商业许可；权重不随本仓库分发。当前 LiteParse 2.23 在 Intel macOS 上没有 OCRia 的 ONNX Runtime 构建，`lit models pull ocria-nano` 会失败，Linux、Apple Silicon 和 Windows 可用。可以先在目标机器上跑：
 
 ```bash

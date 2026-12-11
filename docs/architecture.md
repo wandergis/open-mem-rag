@@ -336,7 +336,7 @@ Jieba 只服务 FTS，不参与切片和 embedding。切片继续使用字符、
 
 `PDF_PARSER=liteparse` 时，`PdfParser` 会在原生 PDF 路径之前接管整份文档：写入临时文件，调用 `lit parse --format json`，再把每页 `markdown`/`text` 合成 `<!-- page:N -->` Markdown。它跳过 pdf-inspector 和 OCR provider 路由，适合 CPU 上快速处理扫描件和表格。
 
-LiteParse 代码是 Apache-2.0；OCRia-nano 权重是独立 OpenRAIL 许可，不随仓库分发。Intel macOS 当前没有 OCRia 的 ONNX Runtime 构建。高精度表格/公式仍使用 PaddleOCR-VL。
+LiteParse 代码是 Apache-2.0；OCRia-nano 权重是独立 OpenRAIL 许可，不随仓库分发。Intel macOS 当前没有 OCRia 的 ONNX Runtime 构建。高精度中文扫描件仍使用 PaddleOCR classic；表格/公式再走 PaddleOCR-VL。LiteParse 的 Tesseract 回退只用于冒烟。
 
 ## 查询改写
 

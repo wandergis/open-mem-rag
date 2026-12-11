@@ -16,6 +16,8 @@ while the major version is `0`, minor releases may include breaking changes.
 - Reject rewrites that merge the previous question into a topic switch.
 - Stop the answer model from incorrectly correcting earlier grounded answers
   when the current turn has different sources.
+- Warn when LiteParse is configured with Tesseract; Chinese scans should keep
+  using PaddleOCR classic.
 
 ## 0.11.0 - 2026-12-11
 

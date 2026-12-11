@@ -80,15 +80,21 @@ const onScannedPages =
 const ocrAllPages = process.env.OCR_ALL_PAGES === "true";
 const pdfInspector = createPdfInspector();
 const pdfParserMode = process.env.PDF_PARSER === "liteparse" ? "liteparse" : "native";
+const liteparseBackend =
+  process.env.LITEPARSE_OCR_BACKEND === "tesseract" ? "tesseract" : "ocria-nano";
 const pdfParser =
   pdfParserMode === "liteparse"
     ? new LiteParseParser({
         bin: process.env.LITEPARSE_BIN || "lit",
-        ocrBackend:
-          process.env.LITEPARSE_OCR_BACKEND === "tesseract" ? "tesseract" : "ocria-nano",
+        ocrBackend: liteparseBackend,
         timeoutMs: Number(process.env.LITEPARSE_TIMEOUT_MS ?? 300_000)
       })
     : null;
+if (pdfParser && liteparseBackend === "tesseract") {
+  console.warn(
+    "[warn] LiteParse is using Tesseract; for Chinese scans and tables prefer OCR_PROVIDER=classic (PaddleOCR PP-StructureV3) or OCRia-nano on a supported platform."
+  );
+}
 const ocrProviderMode = ["auto", "classic", "vl", "none"].includes(
   String(process.env.OCR_PROVIDER ?? "none")
 )
