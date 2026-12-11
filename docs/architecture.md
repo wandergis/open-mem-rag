@@ -317,9 +317,9 @@ const [sourcesResult, memoriesResult] = await Promise.allSettled([
 2. 用 `jieba-wasm` 的搜索模式分词，拼成 FTS5 的 `OR` 查询，取同样数量的关键词候选。
 3. 用 RRF 融合：
 
-```text
-rrf(chunk) = 1 / (rrfK + vectorRank) + 1 / (rrfK + ftsRank)
-```
+    ```text
+    rrf(chunk) = 1 / (rrfK + vectorRank) + 1 / (rrfK + ftsRank)
+    ```
 
 4. 按 RRF 分数排序，截断到 `topK`。
 
@@ -344,7 +344,7 @@ Markdown 文件除了进入普通切片和向量索引，还会额外写入 `wik
 - 反向链接和图表由 `WikiService` 在读取时计算，Phase 1 不做增量缓存。
 - 笔记删除时依赖 SQLite 外键级联删除对应 Wiki 行。
 - WikiCompiler 复用同一个 ChatModel，读取选中的 `source_notes` 生成 Markdown 草稿；生成页带 `generated: true`、`sources` 和来源列表。
-- 生成分两步：`/api/wiki/compile` 只返回草稿，`/api/wiki/apply` 才写入切片、向量和 FTS；相同主题会替换同名 `Wiki · ` 文档。
+- 生成分两步：`/api/wiki/compile` 只返回草稿，`/api/wiki/apply` 才写入切片、向量和 FTS；相同主题会替换同名 `Wiki ·` 文档。
 - 原稿和生成页都排除出编译源，避免递归。
 - Wiki 编辑器保存时保留原 `docId`，在同一事务里替换 `doc_chunks`、`vec_chunks` 和 `fts_chunks`，再把新 Markdown 写回 `wiki_notes` / `source_notes`；标题和双链随之更新。
 - 每次编辑前把上一版写入 `wiki_revisions`，恢复历史版本会先快照当前版本，再走同一套更新流程。每个笔记保留最近 50 版。

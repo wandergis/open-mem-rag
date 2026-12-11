@@ -31,8 +31,8 @@
     <td width="50%"><img src="docs/assets/ui-wiki.png" alt="Wiki 双链与图谱" /><br /><sub>Wiki：双链、反向链接、图谱与生成页</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/assets/ui-chat-dark.png" alt="墨黑主题" /><br /><sub>墨黑主题</sub></td>
-    <td width="50%"><img src="docs/assets/ui-mobile.png" alt="移动端" /><br /><sub>移动端：底部导航与引用面板</sub></td>
+    <td width="50%" align="center"><img src="docs/assets/ui-chat-dark.png" alt="墨黑主题" /><br /><sub>墨黑主题</sub></td>
+    <td width="50%" align="center"><img src="docs/assets/ui-mobile.png" alt="移动端" width="220" /><br /><sub>移动端：底部导航与引用面板</sub></td>
   </tr>
 </table>
 
