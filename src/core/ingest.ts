@@ -7,6 +7,7 @@ import { sha256 } from "./hash.js";
 import type { Logger } from "./logger.js";
 import { normalizeMarkdown } from "./normalize.js";
 import { getPdfPageCount } from "./pdfium.js";
+import { isWikiFilename, parseWikiNote } from "./wiki.js";
 import type { ChineseTokenizer } from "./tokenizer.js";
 import type {
   Chunk,
@@ -67,6 +68,10 @@ export async function ingestDocument(
   const hash = sha256(data);
   const existing = db.getDocByHash(hash);
   if (existing) {
+    if (isWikiFilename(name) && !db.getWikiNote(existing.id)) {
+      const parsed = parseWikiNote(existing.id, name, extractPlainText(data, name).markdown);
+      db.upsertWikiNote(parsed.note, parsed.links);
+    }
     return {
       docId: existing.id,
       name: existing.name,
@@ -158,6 +163,11 @@ export async function ingestDocument(
     vectors,
     ftsTexts
   );
+
+  if (isWikiFilename(name)) {
+    const parsed = parseWikiNote(docId, name, extracted.markdown);
+    db.upsertWikiNote(parsed.note, parsed.links);
+  }
 
   logger.info("document ingested", {
     docId,

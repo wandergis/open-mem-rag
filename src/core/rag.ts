@@ -11,6 +11,7 @@ import { createPdfInspector } from "./pdf.js";
 import { Retriever } from "./retriever.js";
 import { LlmQueryRewriter, resolveQueryRewrite } from "./rewrite.js";
 import { JiebaTokenizer, type ChineseTokenizer } from "./tokenizer.js";
+import { WikiService } from "./wiki.js";
 import type {
   ChatBehaviorOptions,
   ChatInput,
@@ -83,6 +84,7 @@ export function createRagModule(options: RagModuleOptions): RagModule {
   }
 
   const db = new BrainDatabase(options.dbPath, embedder.dimensions);
+  const wiki = new WikiService(db);
   const tokenizer: ChineseTokenizer = options.tokenizer ?? new JiebaTokenizer();
   const retriever = new Retriever(db, embedder, tokenizer, retrieval);
   const queryRewriter =
@@ -167,6 +169,19 @@ export function createRagModule(options: RagModuleOptions): RagModule {
 
     async listDocuments() {
       return db.listDocuments();
+    },
+
+    async listWikiNotes() {
+      return wiki.list();
+    },
+
+    async getWikiNote(docId: string) {
+      if (!docId?.trim()) throw new RagError("INVALID_INPUT", "docId is required");
+      return wiki.get(docId);
+    },
+
+    async wikiGraph() {
+      return wiki.graph();
     },
 
     async deleteDocument(docId: string) {

@@ -56,6 +56,7 @@ flowchart TB
 | `core/chunker.ts` | 标题面包屑、表格保护、递归切分、重叠 |
 | `core/retriever.ts` | query embedding + vector KNN + FTS + RRF |
 | `core/rewrite.ts` | 追问改写，复用 ChatModel，超时或失败回退原问题 |
+| `core/wiki.ts` | Markdown frontmatter/双链/标签解析，Wiki 列表、详情和图谱 |
 | `core/tokenizer.ts` | jieba-wasm 中文分词，供 FTS5 使用 |
 | `core/memory.ts` | 内置 lightweight 记忆后端 |
 | `core/mem0.ts` | mem0 OSS 适配器，embedding/LLM 可分离 |
@@ -331,6 +332,16 @@ rrf(chunk) = 1 / (rrfK + vectorRank) + 1 / (rrfK + ftsRank)
 - `HYBRID_SEARCH=false` 退回纯向量检索。
 
 Jieba 只服务 FTS，不参与切片和 embedding。切片继续使用字符、标题和中文标点；bge-m3 直接处理原文。
+
+## Wiki 双链
+
+Markdown 文件除了进入普通切片和向量索引，还会额外写入 `wiki_notes` / `wiki_links`：
+
+- `wiki_notes` 保存标题、slug、frontmatter、标签、别名和原始 Markdown 正文。
+- `wiki_links` 保存 `source_doc_id -> target_key`，目标按标题、slug 和别名在读取时解析；目标不存在时保留为红色链接。
+- 反向链接和图表由 `WikiService` 在读取时计算，Phase 1 不做增量缓存。
+- 笔记删除时依赖 SQLite 外键级联删除对应 Wiki 行。
+- Wiki 是只读展示层，正文仍来自 Markdown 文档；LLM 自动编写/更新页面属于 Phase 2。
 
 ## 可选 LiteParse 解析器
 

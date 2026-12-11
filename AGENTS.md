@@ -71,6 +71,7 @@ sidecars/paddleocr-vl/ PaddleOCR-VL sidecar for llama-server
 - `MEM0_TELEMETRY` is forced off.
 - `memoryBackend: "lightweight"` exists for offline tests and deployments without mem0.
 - Hybrid retrieval uses `jieba-wasm` only for FTS5. Chunking and embeddings stay character/model based.
+- Wiki Phase 1 is read-only and Markdown-backed (`wiki_notes` / `wiki_links`). Do not add LLM page generation until Phase 2; keep note deletion cascading with the source document.
 - Query rewrite must reuse `ChatModel`; do not add a second model service for it. `auto` mode only runs for likely follow-ups with history.
 - Query rewrite is fail-open: timeout, model error, or empty output must fall back to the original query and log a warning.
 - Keep `checkRewriteConsistency` in the rewrite path: reject changed editions, new SKUs, and dropped numbers.

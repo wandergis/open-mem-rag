@@ -2,6 +2,7 @@ import {
   Brain,
   LibraryBig,
   MessageSquareText,
+  Network,
   Palette,
   Plus,
   RefreshCw,
@@ -24,6 +25,7 @@ import { ChatView } from "./views/ChatView";
 import { LibraryView } from "./views/LibraryView";
 import { MemoryView } from "./views/MemoryView";
 import { SettingsView } from "./views/SettingsView";
+import { WikiView } from "./views/WikiView";
 
 function usePersistentState<T>(
   key: string,
@@ -200,6 +202,14 @@ export function App() {
       run: () => setView("library")
     },
     {
+      id: "wiki",
+      label: "打开 Wiki",
+      hint: "Markdown 笔记、双链与知识图谱",
+      icon: <Network size={16} />,
+      keywords: "wiki obsidian 双链 图谱 笔记",
+      run: () => setView("wiki")
+    },
+    {
       id: "memory",
       label: "打开记忆",
       hint: "查看当前用户的长期偏好",
@@ -289,6 +299,8 @@ export function App() {
           onDocumentHidden={setDocumentHidden}
           notify={notify}
         />
+
+        <WikiView visible={view === "wiki"} />
 
         {view === "memory" ? <MemoryView userId={userId} notify={notify} /> : null}
 

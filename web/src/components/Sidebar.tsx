@@ -3,6 +3,7 @@ import {
   Command,
   LibraryBig,
   MessageSquareText,
+  Network,
   Palette,
   SlidersHorizontal
 } from "lucide-react";
@@ -10,11 +11,12 @@ import type { PublicConfig } from "../api";
 import { themeOption, type Theme } from "../theme";
 import { cx } from "../util";
 
-export type View = "chat" | "library" | "memory" | "settings";
+export type View = "chat" | "library" | "wiki" | "memory" | "settings";
 
 const NAV: Array<{ id: View; label: string; icon: typeof MessageSquareText }> = [
   { id: "chat", label: "对话", icon: MessageSquareText },
   { id: "library", label: "资料库", icon: LibraryBig },
+  { id: "wiki", label: "Wiki", icon: Network },
   { id: "memory", label: "记忆", icon: Brain },
   { id: "settings", label: "设置", icon: SlidersHorizontal }
 ];

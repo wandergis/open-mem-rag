@@ -278,6 +278,65 @@ export interface OcrProvider {
   ocrPages(request: OcrRequest): Promise<OcrPageResult[]>;
 }
 
+export interface WikiNoteSummary {
+  docId: string;
+  title: string;
+  slug: string;
+  tags: string[];
+  updatedAt: string;
+  backlinkCount: number;
+}
+
+export interface WikiNoteLink {
+  target: string;
+  label: string;
+  targetDocId: string | null;
+}
+
+export interface WikiNoteDetail extends WikiNoteSummary {
+  body: string;
+  aliases: string[];
+  frontmatter: Record<string, unknown>;
+  links: WikiNoteLink[];
+  backlinks: WikiNoteSummary[];
+}
+
+export interface WikiGraphNode {
+  id: string;
+  title: string;
+  slug: string;
+  tags: string[];
+}
+
+export interface WikiGraphEdge {
+  source: string;
+  target: string;
+  label?: string;
+}
+
+export interface WikiGraph {
+  nodes: WikiGraphNode[];
+  edges: WikiGraphEdge[];
+}
+
+export interface WikiNoteRecord {
+  docId: string;
+  title: string;
+  titleKey: string;
+  slug: string;
+  body: string;
+  tags: string[];
+  aliases: string[];
+  frontmatter: Record<string, unknown>;
+  updatedAt: string;
+}
+
+export interface WikiLinkRecord {
+  sourceDocId: string;
+  targetKey: string;
+  label: string;
+}
+
 export interface PdfParseRequest {
   data: Buffer;
   filename: string;
@@ -362,6 +421,9 @@ export interface RagModule {
   listMemories(input: { userId: string; topK?: number }): Promise<MemoryItem[]>;
   forget(input: { userId: string; memoryId?: string | number }): Promise<number>;
   listDocuments(): Promise<DocumentInfo[]>;
+  listWikiNotes(): Promise<WikiNoteSummary[]>;
+  getWikiNote(docId: string): Promise<WikiNoteDetail | null>;
+  wikiGraph(): Promise<WikiGraph>;
   deleteDocument(docId: string): Promise<boolean>;
   close(): Promise<void>;
 }

@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { normalizeWikiKey, parseWikiNote } from "../src/core/wiki.js";
+import { createTestRag } from "./helpers.js";
+
+const alpha = `---
+title: Alpha Note
+tags: [project, research]
+aliases: [A]
+---
+# Alpha
+
+This links to [[Beta Note|beta page]].
+
+#project
+`;
+
+const beta = `# Beta Note
+
+Back to [[Alpha Note]].
+`;
+
+describe("wiki notes", () => {
+  it("parses frontmatter, tags, aliases, and wiki links", () => {
+    const parsed = parseWikiNote("doc-alpha", "alpha.md", alpha);
+    expect(parsed.note.title).toBe("Alpha Note");
+    expect(parsed.note.tags).toEqual(["project", "research"]);
+    expect(parsed.note.aliases).toEqual(["A"]);
+    expect(parsed.note.body).not.toContain("title: Alpha Note");
+    expect(parsed.links).toEqual([{ targetKey: "beta note", label: "beta page" }]);
+    expect(normalizeWikiKey("Beta Note.md")).toBe("beta note");
+  });
+
+  it("builds backlinks and a graph from ingested Markdown", async () => {
+    const rag = createTestRag();
+    try {
+      const alphaDoc = await rag.ingest({
+        filename: "alpha.md",
+        mime: "text/markdown",
+        data: Buffer.from(alpha)
+      });
+      const betaDoc = await rag.ingest({
+        filename: "beta.md",
+        mime: "text/markdown",
+        data: Buffer.from(beta)
+      });
+
+      const notes = await rag.listWikiNotes();
+      expect(notes).toHaveLength(2);
+      const betaSummary = notes.find((note) => note.docId === betaDoc.docId);
+      expect(betaSummary?.backlinkCount).toBe(1);
+
+      const alphaNote = await rag.getWikiNote(alphaDoc.docId);
+      expect(alphaNote?.title).toBe("Alpha Note");
+      expect(alphaNote?.links[0]?.targetDocId).toBe(betaDoc.docId);
+
+      const betaNote = await rag.getWikiNote(betaDoc.docId);
+      expect(betaNote?.backlinks.map((item) => item.title)).toContain("Alpha Note");
+
+      const graph = await rag.wikiGraph();
+      expect(graph.nodes).toHaveLength(2);
+      expect(graph.edges).toEqual(
+        expect.arrayContaining([
+          { source: alphaDoc.docId, target: betaDoc.docId, label: "beta page" },
+          { source: betaDoc.docId, target: alphaDoc.docId, label: "Alpha Note" }
+        ])
+      );
+
+      await rag.deleteDocument(alphaDoc.docId);
+      expect(await rag.listWikiNotes()).toHaveLength(1);
+      expect((await rag.wikiGraph()).edges).toHaveLength(0);
+    } finally {
+      await rag.close();
+    }
+  });
+});

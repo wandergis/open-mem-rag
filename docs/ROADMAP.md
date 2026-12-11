@@ -29,6 +29,7 @@
 - [x] 改写实体一致性校验：拒绝改换版本、添加未出现 SKU、丢失原问题数字的改写。
 - [x] 原文查看 PoC：原文件写入 `FILES_DIR`，资料库可打开 PDF 或 Markdown/TXT 预览；引用面板懒加载 EmbedPDF，按页跳转并搜索高亮片段；桌面和 375px 移动端已跑通。
 - [x] 可选 LiteParse/OCRia PDF 解析器：`PDF_PARSER=liteparse`、CLI 冒烟脚本、许可证和平台限制已写入文档；中文扫描件准确率对比待在支持 OCRia 的机器上完成。
+- [x] Wiki Phase 1：Markdown frontmatter、`[[双链]]`、反向链接、标签、只读笔记页和本地图谱；LLM 自动编译页面留到 Phase 2。
 
 ## P0：下一轮优先
 

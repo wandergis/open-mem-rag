@@ -26,6 +26,47 @@ export interface DocumentInfo {
   fileAvailable?: boolean;
 }
 
+export interface WikiNoteSummary {
+  docId: string;
+  title: string;
+  slug: string;
+  tags: string[];
+  updatedAt: string;
+  backlinkCount: number;
+}
+
+export interface WikiNoteLink {
+  target: string;
+  label: string;
+  targetDocId: string | null;
+}
+
+export interface WikiNoteDetail extends WikiNoteSummary {
+  body: string;
+  aliases: string[];
+  frontmatter: Record<string, unknown>;
+  links: WikiNoteLink[];
+  backlinks: WikiNoteSummary[];
+}
+
+export interface WikiGraphNode {
+  id: string;
+  title: string;
+  slug: string;
+  tags: string[];
+}
+
+export interface WikiGraphEdge {
+  source: string;
+  target: string;
+  label?: string;
+}
+
+export interface WikiGraph {
+  nodes: WikiGraphNode[];
+  edges: WikiGraphEdge[];
+}
+
 export interface Source {
   index: number;
   chunkId: number;
@@ -137,6 +178,19 @@ export async function checkHealth(): Promise<boolean> {
 export async function listDocuments(): Promise<DocumentInfo[]> {
   const data = await json<{ documents: DocumentInfo[] }>(await fetch("/api/documents"));
   return data.documents;
+}
+
+export async function listWikiNotes(): Promise<WikiNoteSummary[]> {
+  const data = await json<{ notes: WikiNoteSummary[] }>(await fetch("/api/wiki"));
+  return data.notes;
+}
+
+export async function getWikiNote(id: string): Promise<WikiNoteDetail> {
+  return json<WikiNoteDetail>(await fetch(`/api/wiki/${encodeURIComponent(id)}`));
+}
+
+export async function getWikiGraph(): Promise<WikiGraph> {
+  return json<WikiGraph>(await fetch("/api/wiki/graph"));
 }
 
 export async function deleteDocument(id: string): Promise<void> {

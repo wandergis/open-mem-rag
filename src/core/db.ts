@@ -2,7 +2,14 @@ import Database from "better-sqlite3";
 import * as sqliteVec from "sqlite-vec";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import type { ChatRole, DocumentInfo, MemoryItem, Source } from "./types.js";
+import type {
+  ChatRole,
+  DocumentInfo,
+  MemoryItem,
+  Source,
+  WikiLinkRecord,
+  WikiNoteRecord
+} from "./types.js";
 
 type Statement = Database.Statement<unknown[], unknown>;
 
@@ -15,6 +22,52 @@ export interface DocRow {
   page_count: number | null;
   status: string;
   created_at: string;
+}
+
+export interface WikiNoteRow {
+  doc_id: string;
+  title: string;
+  title_key: string;
+  slug: string;
+  body: string;
+  tags_json: string;
+  aliases_json: string;
+  frontmatter_json: string;
+  updated_at: string;
+}
+
+function wikiNoteFromRow(row: WikiNoteRow): WikiNoteRecord {
+  return {
+    docId: row.doc_id,
+    title: row.title,
+    titleKey: row.title_key,
+    slug: row.slug,
+    body: row.body,
+    tags: parseJsonArray(row.tags_json),
+    aliases: parseJsonArray(row.aliases_json),
+    frontmatter: parseJsonObject(row.frontmatter_json),
+    updatedAt: row.updated_at
+  };
+}
+
+function parseJsonArray(value: string): string[] {
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function parseJsonObject(value: string): Record<string, unknown> {
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
 }
 
 export interface MessageRow {
@@ -119,6 +172,28 @@ function schemaSql(dimensions: number): string {
       search_text,
       tokenize = 'unicode61'
     );
+
+    CREATE TABLE IF NOT EXISTS wiki_notes (
+      doc_id TEXT PRIMARY KEY REFERENCES docs(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      title_key TEXT NOT NULL,
+      slug TEXT NOT NULL,
+      body TEXT NOT NULL,
+      tags_json TEXT NOT NULL,
+      aliases_json TEXT NOT NULL,
+      frontmatter_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_wiki_notes_title_key ON wiki_notes(title_key);
+    CREATE INDEX IF NOT EXISTS idx_wiki_notes_slug ON wiki_notes(slug);
+
+    CREATE TABLE IF NOT EXISTS wiki_links (
+      source_doc_id TEXT NOT NULL REFERENCES docs(id) ON DELETE CASCADE,
+      target_key TEXT NOT NULL,
+      label TEXT NOT NULL,
+      PRIMARY KEY(source_doc_id, target_key)
+    );
+    CREATE INDEX IF NOT EXISTS idx_wiki_links_target_key ON wiki_links(target_key);
   `;
 }
 
@@ -277,7 +352,29 @@ export class BrainDatabase {
          JOIN memories m ON m.id = v.memory_id
          WHERE v.embedding MATCH ? AND k = ? AND v.user_id = ?
          ORDER BY v.distance`
-      )
+      ),
+      upsertWikiNote: this.db.prepare(
+        `INSERT INTO wiki_notes(doc_id, title, title_key, slug, body, tags_json, aliases_json, frontmatter_json, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(doc_id) DO UPDATE SET
+           title = excluded.title,
+           title_key = excluded.title_key,
+           slug = excluded.slug,
+           body = excluded.body,
+           tags_json = excluded.tags_json,
+           aliases_json = excluded.aliases_json,
+           frontmatter_json = excluded.frontmatter_json,
+           updated_at = excluded.updated_at`
+      ),
+      deleteWikiLinks: this.db.prepare("DELETE FROM wiki_links WHERE source_doc_id = ?"),
+      insertWikiLink: this.db.prepare(
+        "INSERT INTO wiki_links(source_doc_id, target_key, label) VALUES (?, ?, ?)"
+      ),
+      getWikiNote: this.db.prepare("SELECT * FROM wiki_notes WHERE doc_id = ?"),
+      listWikiNotes: this.db.prepare(
+        "SELECT * FROM wiki_notes ORDER BY title COLLATE NOCASE ASC"
+      ),
+      listWikiLinks: this.db.prepare("SELECT * FROM wiki_links")
     };
   }
 
@@ -370,6 +467,55 @@ export class BrainDatabase {
       status: row.status,
       chunkCount: Number(row.chunk_count),
       createdAt: row.created_at
+    }));
+  }
+
+  upsertWikiNote(
+    note: WikiNoteRecord,
+    links: Array<{ targetKey: string; label: string }>
+  ): void {
+    this.ensureOpen();
+    const transaction = this.db.transaction(() => {
+      this.q.upsertWikiNote!.run(
+        note.docId,
+        note.title,
+        note.titleKey,
+        note.slug,
+        note.body,
+        JSON.stringify(note.tags),
+        JSON.stringify(note.aliases),
+        JSON.stringify(note.frontmatter),
+        note.updatedAt
+      );
+      this.q.deleteWikiLinks!.run(note.docId);
+      for (const link of links) {
+        this.q.insertWikiLink!.run(note.docId, link.targetKey, link.label);
+      }
+    });
+    transaction();
+  }
+
+  getWikiNote(docId: string): WikiNoteRecord | null {
+    this.ensureOpen();
+    const row = this.q.getWikiNote!.get(docId) as WikiNoteRow | undefined;
+    return row ? wikiNoteFromRow(row) : null;
+  }
+
+  listWikiNotes(): WikiNoteRecord[] {
+    this.ensureOpen();
+    return (this.q.listWikiNotes!.all() as WikiNoteRow[]).map(wikiNoteFromRow);
+  }
+
+  listWikiLinks(): WikiLinkRecord[] {
+    this.ensureOpen();
+    return (this.q.listWikiLinks!.all() as Array<{
+      source_doc_id: string;
+      target_key: string;
+      label: string;
+    }>).map((row) => ({
+      sourceDocId: row.source_doc_id,
+      targetKey: row.target_key,
+      label: row.label
     }));
   }
 

@@ -140,6 +140,47 @@ describe("Hono adapter", () => {
     }
   });
 
+  it("serves wiki notes, details, and graph", async () => {
+    const rag = createTestRag();
+    const app = createHonoApp(rag, { logger: silentLogger });
+    const upload = async (name: string, content: string) => {
+      const form = new FormData();
+      form.append("file", new File([content], name, { type: "text/markdown" }));
+      const response = await app.request("/api/documents/ingest", {
+        method: "POST",
+        body: form
+      });
+      const { taskId } = (await response.json()) as { taskId: string };
+      return (await waitForTask(app, taskId)).result as { docId: string };
+    };
+
+    try {
+      const alpha = await upload("alpha.md", "# Alpha\n\nSee [[Beta]].");
+      await upload("beta.md", "# Beta\n\nBack to [[Alpha]].");
+
+      const list = (await (await app.request("/api/wiki")).json()) as {
+        notes: Array<{ docId: string; backlinkCount: number }>;
+      };
+      expect(list.notes).toHaveLength(2);
+      expect(list.notes.find((note) => note.docId === alpha.docId)?.backlinkCount).toBe(1);
+
+      const detail = await app.request(`/api/wiki/${alpha.docId}`);
+      expect(detail.status).toBe(200);
+      expect(((await detail.json()) as { links: unknown[] }).links).toHaveLength(1);
+
+      const graph = (await (await app.request("/api/wiki/graph")).json()) as {
+        nodes: unknown[];
+        edges: unknown[];
+      };
+      expect(graph.nodes).toHaveLength(2);
+      expect(graph.edges).toHaveLength(2);
+
+      expect((await app.request("/api/wiki/missing")).status).toBe(404);
+    } finally {
+      await rag.close();
+    }
+  });
+
   it("streams chat SSE events", async () => {
     const rag = createTestRag();
     const app = createHonoApp(rag, { logger: silentLogger });

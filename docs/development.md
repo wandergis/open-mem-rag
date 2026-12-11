@@ -43,6 +43,7 @@ npm run build
 | `test/rewrite.test.ts` | 追问识别、改写调用、超时/错误回退、输出清洗 |
 | `test/ocr.test.ts` | OCR 路由、classic/VL 回退、HTTP provider 并发、全页 OCR、入库合并 |
 | `test/liteparse.test.ts` | LiteParse JSON 映射、CLI 调用、注入 PDF parser 入库 |
+| `test/wiki.test.ts` | frontmatter、标签、双链、反向链接、图谱、删除级联 |
 | `test/api.test.ts` | 上传任务、SSE、413、配置与记忆接口 |
 | `test/ollama.test.ts` | `/api/embed` 批处理、`/api/chat` NDJSON |
 | `test/openai.test.ts` | SSE content 解析、reasoning 忽略、参数 |
@@ -189,11 +190,12 @@ Sidecar 的 Markdown 表格转换测试不加载 PaddleOCR。真实 OCR 模型�
 6. 完成一轮问答后追问“那物流呢？”，确认引用面板显示改写后的检索词；单轮问题不显示。
 7. 说一句偏好，确认记忆标签出现，刷新后仍在。
 8. 关闭记忆，再提问，确认不召回 mem0。
-9. 检查 375px 宽度：底部导航、引用浮层、提示词按钮、设置页无横向溢出。
-10. 切换纸白、墨黑、青瓷、炭火四套主题，刷新后保持。
-11. 按 `⌘K` 打开命令面板，用方向键选择、Enter 执行、Esc 关闭。
-12. 删除文档和记忆，确认列表立即更新，撤销后恢复。
-13. 检查控制台无报错。
+9. 上传两篇带 `[[双链]]` 的 Markdown，打开 Wiki：确认笔记、反向链接和图谱节点可跳转。
+10. 检查 375px 宽度：底部导航、Wiki、引用浮层、提示词按钮、设置页无横向溢出。
+11. 切换纸白、墨黑、青瓷、炭火四套主题，刷新后保持。
+12. 按 `⌘K` 打开命令面板，用方向键选择、Enter 执行、Esc 关闭。
+13. 删除文档和记忆，确认列表立即更新，撤销后恢复。
+14. 检查控制台无报错。
 
 ## 调试
 

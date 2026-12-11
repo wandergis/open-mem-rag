@@ -10,6 +10,8 @@ while the major version is `0`, minor releases may include breaking changes.
 - Optional LiteParse/OCRia-nano PDF parser behind `PDF_PARSER=liteparse`,
   with a CLI smoke script and license/platform notes.
 - Jade theme as the default workspace theme.
+- Wiki Phase 1: Markdown frontmatter, `[[wikilinks]]`, backlinks, tags,
+  note reader, and a force-directed local graph.
 
 ### Fixed
 

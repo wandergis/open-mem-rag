@@ -225,6 +225,20 @@ export function createHonoApp(
     });
   });
 
+  app.get("/api/wiki", async (c) => {
+    return c.json({ notes: await rag.listWikiNotes() });
+  });
+
+  app.get("/api/wiki/graph", async (c) => {
+    return c.json(await rag.wikiGraph());
+  });
+
+  app.get("/api/wiki/:id", async (c) => {
+    const note = await rag.getWikiNote(c.req.param("id"));
+    if (!note) return c.json({ error: "note not found" }, 404);
+    return c.json(note);
+  });
+
   app.get("/api/documents/:id/file", async (c) => {
     if (!filesDir) return c.json({ error: "file not found" }, 404);
     const id = c.req.param("id");

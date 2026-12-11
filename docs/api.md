@@ -252,6 +252,44 @@ curl -N -X POST http://localhost:3000/api/chat \
   -d '{"query":"退款政策是什么？","sessionId":"s1","userId":"demo-user"}'
 ```
 
+## Wiki
+
+Markdown 笔记上传后会自动建立 Wiki 索引。支持 frontmatter：
+
+```yaml
+---
+title: 退款政策
+tags: [客服, 政策]
+aliases: [退款]
+---
+```
+
+正文中的 `[[物流时效]]` 和 `[[物流时效|配送]]` 会生成双链。
+
+### 笔记列表
+
+```http
+GET /api/wiki
+```
+
+返回 `notes`，包含 `docId`、`title`、`slug`、`tags`、`updatedAt`、`backlinkCount`。
+
+### 笔记详情
+
+```http
+GET /api/wiki/:id
+```
+
+返回 `body`、`aliases`、`frontmatter`、`links` 和 `backlinks`。`links[].targetDocId` 为 `null` 表示目标笔记尚未创建。
+
+### 图谱
+
+```http
+GET /api/wiki/graph
+```
+
+返回 `{ nodes, edges }`，边来自已解析的双链。删除文档时对应 Wiki 笔记和边会一起移除。
+
 ## 记忆
 
 ### 列表
