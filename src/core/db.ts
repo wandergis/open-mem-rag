@@ -340,6 +340,9 @@ export class BrainDatabase {
       deleteChunkVector: this.db.prepare("DELETE FROM vec_chunks WHERE chunk_id = ?"),
       deleteChunksByDoc: this.db.prepare("DELETE FROM doc_chunks WHERE doc_id = ?"),
       deleteDoc: this.db.prepare("DELETE FROM docs WHERE id = ?"),
+      updateDocContent: this.db.prepare(
+        "UPDATE docs SET size = ?, hash = ?, page_count = ?, updated_at = ? WHERE id = ?"
+      ),
       listDocs: this.db.prepare(
         `SELECT d.*, (SELECT COUNT(*) FROM doc_chunks c WHERE c.doc_id = d.id) AS chunk_count
          FROM docs d ORDER BY d.created_at DESC`
@@ -489,6 +492,57 @@ export class BrainDatabase {
     });
 
     return transaction();
+  }
+
+  replaceDocument(
+    docId: string,
+    doc: { size: number; hash: string; pageCount: number | null },
+    chunks: ChunkInsert[],
+    vectors: Float32Array[],
+    ftsTexts: string[]
+  ): void {
+    this.ensureOpen();
+    if (chunks.length !== vectors.length || chunks.length !== ftsTexts.length) {
+      throw new Error("chunks, vectors and ftsTexts must have the same length");
+    }
+
+    const transaction = this.db.transaction(() => {
+      const existing = this.q.chunkIdsByDoc!.all(docId) as Array<{ id: number }>;
+      for (const row of existing) {
+        this.q.deleteFts!.run(row.id);
+        this.q.deleteChunkVector!.run(BigInt(row.id));
+      }
+      this.q.deleteChunksByDoc!.run(docId);
+
+      const timestamp = now();
+      const updated = this.q.updateDocContent!.run(
+        doc.size,
+        doc.hash,
+        doc.pageCount,
+        timestamp,
+        docId
+      );
+      if (updated.changes === 0) throw new Error("document not found");
+
+      for (let index = 0; index < chunks.length; index++) {
+        const chunk = chunks[index]!;
+        const result = this.q.insertChunk!.run(
+          chunk.docId,
+          chunk.pageNo,
+          chunk.chunkIndex,
+          chunk.headingPath,
+          chunk.text,
+          chunk.embedText,
+          chunk.hash,
+          chunk.tokenCount,
+          timestamp
+        );
+        const chunkId = Number(result.lastInsertRowid);
+        this.q.insertChunkVector!.run(BigInt(chunkId), vectorBuffer(vectors[index]!));
+        this.q.insertFts!.run(chunkId, ftsTexts[index] ?? "");
+      }
+    });
+    transaction();
   }
 
   getDocByHash(hash: string): DocRow | undefined {

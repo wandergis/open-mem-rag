@@ -30,7 +30,7 @@
 - [x] 原文查看 PoC：原文件写入 `FILES_DIR`，资料库可打开 PDF 或 Markdown/TXT 预览；引用面板懒加载 EmbedPDF，按页跳转并搜索高亮片段；桌面和 375px 移动端已跑通。
 - [x] 可选 LiteParse/OCRia PDF 解析器：`PDF_PARSER=liteparse`、CLI 冒烟脚本、许可证和平台限制已写入文档；中文扫描件准确率对比待在支持 OCRia 的机器上完成。
 - [x] Wiki Phase 1：Markdown frontmatter、`[[双链]]`、反向链接、标签、只读笔记页和本地图谱。
-- [x] Wiki Phase 2 MVP：`source_notes` 原稿层、来源选择、预览/批准两步生成；`WikiCompiler` 从选中原稿生成带 `sources` 和来源段的页面，相同主题替换旧页并重新进入 RAG 索引；Markdown 编辑器和版本历史仍待做。
+- [x] Wiki Phase 2：`source_notes` 原稿层、来源选择、预览/批准两步生成；`WikiCompiler` 从选中原稿生成带 `sources` 和来源段的页面；Markdown 编辑器原地重建索引并同步原稿。版本历史仍待做。
 
 ## P0：下一轮优先
 

@@ -74,6 +74,31 @@ describe("wiki notes", () => {
     }
   });
 
+  it("edits a note in place and reindexes its chunks", async () => {
+    const rag = createTestRag();
+    try {
+      const doc = await rag.ingest({
+        filename: "alpha.md",
+        mime: "text/markdown",
+        data: Buffer.from("# Alpha\n\n旧内容。")
+      });
+      const updated = await rag.updateWikiNote(
+        doc.docId,
+        "# Alpha\n\n新的退款资格说明。\n\n关联 [[Beta]]。"
+      );
+      expect(updated.body).toContain("新的退款资格说明");
+      expect(updated.markdown).toContain("# Alpha");
+
+      const sources = await rag.search("新的退款资格说明", { topK: 3 });
+      expect(sources.some((source) => source.docId === doc.docId)).toBe(true);
+      const sourceNote = await rag.getSourceNote(doc.docId);
+      expect(sourceNote?.parser).toBe("manual");
+      expect(sourceNote?.markdown).toContain("新的退款资格说明");
+    } finally {
+      await rag.close();
+    }
+  });
+
   it("compiles a generated note and replaces it on recompile", async () => {
     const chatModel = new MockChatModel({
       answer: () => "退款申请需要订单号和付款凭证。[来源: refund.md] 参见 [[退款政策]]。"

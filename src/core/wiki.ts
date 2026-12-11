@@ -1,5 +1,5 @@
 import { extname } from "node:path";
-import { parse as parseYaml } from "yaml";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import type { BrainDatabase } from "./db.js";
 import type {
   WikiGraph,
@@ -110,6 +110,7 @@ export class WikiService {
     return {
       ...summary(note, counts.get(note.docId) ?? 0),
       body: note.body,
+      markdown: composeWikiMarkdown(note),
       aliases: note.aliases,
       frontmatter: note.frontmatter,
       links: outgoing,
@@ -147,6 +148,11 @@ export class WikiService {
       edges
     };
   }
+}
+
+export function composeWikiMarkdown(note: WikiNoteRecord): string {
+  if (Object.keys(note.frontmatter).length === 0) return note.body;
+  return `---\n${stringifyYaml(note.frontmatter).trimEnd()}\n---\n\n${note.body}`;
 }
 
 function summary(note: WikiNoteRecord, backlinkCount: number): WikiNoteSummary {

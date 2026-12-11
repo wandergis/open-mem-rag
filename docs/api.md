@@ -280,7 +280,18 @@ GET /api/wiki
 GET /api/wiki/:id
 ```
 
-返回 `body`、`aliases`、`frontmatter`、`links` 和 `backlinks`。`links[].targetDocId` 为 `null` 表示目标笔记尚未创建。
+返回 `body`、`markdown`、`aliases`、`frontmatter`、`links` 和 `backlinks`。`links[].targetDocId` 为 `null` 表示目标笔记尚未创建。`markdown` 包含 frontmatter，可直接编辑。
+
+### 编辑笔记
+
+```http
+PUT /api/wiki/:id
+Content-Type: application/json
+
+{ "markdown": "---\ntitle: ...\n---\n\n# ..." }
+```
+
+保存后原地替换切片、向量和 FTS，保留原 `docId`；标题、标签、双链和原稿会同步更新。
 
 ### 图谱
 

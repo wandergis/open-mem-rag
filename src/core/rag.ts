@@ -1,8 +1,10 @@
 import { chat } from "./chat.js";
-import { resolveChunkOptions } from "./chunker.js";
+import { chunkMarkdown, resolveChunkOptions } from "./chunker.js";
 import { BrainDatabase } from "./db.js";
 import { RagError } from "./errors.js";
+import { sha256 } from "./hash.js";
 import { ingestDocument } from "./ingest.js";
+import { normalizeMarkdown } from "./normalize.js";
 import { consoleLogger, type Logger } from "./logger.js";
 import { createMem0MemoryStore } from "./mem0.js";
 import { MemoryStore } from "./memory.js";
@@ -11,7 +13,7 @@ import { createPdfInspector } from "./pdf.js";
 import { Retriever } from "./retriever.js";
 import { LlmQueryRewriter, resolveQueryRewrite } from "./rewrite.js";
 import { JiebaTokenizer, type ChineseTokenizer } from "./tokenizer.js";
-import { WikiService } from "./wiki.js";
+import { parseWikiNote, WikiService } from "./wiki.js";
 import { WikiCompiler, wikiFilename } from "./wiki-compiler.js";
 import type {
   ChatBehaviorOptions,
@@ -184,6 +186,84 @@ export function createRagModule(options: RagModuleOptions): RagModule {
 
     async wikiGraph() {
       return wiki.graph();
+    },
+
+    async updateWikiNote(docId: string, markdown: string) {
+      if (!docId?.trim()) throw new RagError("INVALID_INPUT", "docId is required");
+      if (!markdown?.trim()) throw new RagError("INVALID_INPUT", "markdown is required");
+      if (markdown.length > 100_000) {
+        throw new RagError("INVALID_INPUT", "markdown is too large");
+      }
+      const document = db.getDocById(docId);
+      if (!document) throw new RagError("NOT_FOUND", "document not found");
+      if (!db.getWikiNote(docId)) throw new RagError("NOT_FOUND", "wiki note not found");
+
+      const parsed = parseWikiNote(docId, document.name, markdown);
+      const body = normalizeMarkdown(parsed.note.body);
+      if (!body.trim()) throw new RagError("EMPTY_DOCUMENT", "wiki note is empty");
+      const chunks = chunkMarkdown(document.name, body, resolveChunkOptions(chunking));
+      if (chunks.length === 0) {
+        throw new RagError("EMPTY_DOCUMENT", "wiki note produced no chunks");
+      }
+
+      let vectors: Float32Array[];
+      try {
+        vectors = await embedder.embedBatch(chunks.map((chunk) => chunk.embedText));
+      } catch (error) {
+        throw new RagError(
+          "EMBEDDING_FAILED",
+          error instanceof Error ? error.message : String(error)
+        );
+      }
+      if (vectors.length !== chunks.length) {
+        throw new RagError("EMBEDDING_FAILED", "embedder returned a mismatched number of vectors");
+      }
+
+      const chunkInserts = chunks.map((chunk) => ({
+        docId,
+        pageNo: chunk.pageNo,
+        chunkIndex: chunk.index,
+        headingPath: chunk.headingPath,
+        text: chunk.text,
+        embedText: chunk.embedText,
+        hash: sha256(chunk.text),
+        tokenCount: Math.ceil(chunk.text.length / 1.5)
+      }));
+      const ftsTexts = chunks.map((chunk) =>
+        tokenizer
+          .tokenize([chunk.headingPath ?? "", chunk.text].filter(Boolean).join("\n"))
+          .join(" ")
+      );
+
+      try {
+        db.replaceDocument(
+          docId,
+          {
+            size: Buffer.byteLength(markdown),
+            hash: sha256(Buffer.from(markdown)),
+            pageCount: document.page_count
+          },
+          chunkInserts,
+          vectors,
+          ftsTexts
+        );
+      } catch (error) {
+        throw new RagError(
+          "INVALID_INPUT",
+          error instanceof Error ? error.message : String(error)
+        );
+      }
+
+      db.upsertWikiNote(parsed.note, parsed.links);
+      db.upsertSourceNote({
+        docId,
+        markdown,
+        parser: "manual",
+        pageCount: document.page_count
+      });
+      const updated = wiki.get(docId);
+      if (!updated) throw new RagError("NOT_FOUND", "wiki note not found");
+      return updated;
     },
 
     async listSourceNotes() {

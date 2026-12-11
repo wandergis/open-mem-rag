@@ -43,6 +43,7 @@ export interface WikiNoteLink {
 
 export interface WikiNoteDetail extends WikiNoteSummary {
   body: string;
+  markdown: string;
   aliases: string[];
   frontmatter: Record<string, unknown>;
   links: WikiNoteLink[];
@@ -218,6 +219,19 @@ export async function getWikiNote(id: string): Promise<WikiNoteDetail> {
 
 export async function getWikiGraph(): Promise<WikiGraph> {
   return json<WikiGraph>(await fetch("/api/wiki/graph"));
+}
+
+export async function updateWikiNote(
+  id: string,
+  markdown: string
+): Promise<WikiNoteDetail> {
+  return json<WikiNoteDetail>(
+    await fetch(`/api/wiki/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ markdown })
+    })
+  );
 }
 
 export async function listSourceNotes(): Promise<SourceNoteSummary[]> {

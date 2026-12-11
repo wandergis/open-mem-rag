@@ -18,6 +18,8 @@ while the major version is `0`, minor releases may include breaking changes.
   with the configured chat model, stable replacement, and RAG indexing.
 - Source-note layer (`source_notes`) for normalized Markdown, source picker,
   and two-step compile preview/apply.
+- Wiki Markdown editor with preview, Cmd/Ctrl+S save, in-place reindexing, and
+  source-note synchronization.
 
 ### Fixed
 

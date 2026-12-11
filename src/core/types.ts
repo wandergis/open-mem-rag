@@ -295,6 +295,7 @@ export interface WikiNoteLink {
 
 export interface WikiNoteDetail extends WikiNoteSummary {
   body: string;
+  markdown: string;
   aliases: string[];
   frontmatter: Record<string, unknown>;
   links: WikiNoteLink[];
@@ -460,6 +461,7 @@ export interface RagModule {
   listWikiNotes(): Promise<WikiNoteSummary[]>;
   getWikiNote(docId: string): Promise<WikiNoteDetail | null>;
   wikiGraph(): Promise<WikiGraph>;
+  updateWikiNote(docId: string, markdown: string): Promise<WikiNoteDetail>;
   listSourceNotes(): Promise<SourceNoteSummary[]>;
   getSourceNote(docId: string): Promise<SourceNote | null>;
   previewWiki(topic: string, sourceDocIds?: string[]): Promise<WikiCompileDraft>;

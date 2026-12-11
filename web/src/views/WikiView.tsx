@@ -30,6 +30,7 @@ import {
   listSourceNotes,
   listWikiNotes,
   previewWiki,
+  updateWikiNote,
   type SourceNote,
   type SourceNoteSummary,
   type WikiCompileDraft,
@@ -63,6 +64,10 @@ export function WikiView({ visible }: WikiViewProps) {
   const [compileDraft, setCompileDraft] = useState<WikiCompileDraft | null>(null);
   const [compiling, setCompiling] = useState(false);
   const [compileError, setCompileError] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [editorMarkdown, setEditorMarkdown] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -104,6 +109,7 @@ export function WikiView({ visible }: WikiViewProps) {
     }
     let cancelled = false;
     setNote(null);
+    setEditing(false);
     void getWikiNote(selectedId)
       .then((next) => {
         if (!cancelled) setNote(next);
@@ -164,6 +170,23 @@ export function WikiView({ visible }: WikiViewProps) {
   const select = (id: string) => {
     setSelectedId(id);
     setTab("note");
+    setEditing(false);
+  };
+
+  const saveNote = async (markdown: string) => {
+    if (!note || saving) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const updated = await updateWikiNote(note.docId, markdown);
+      setNote(updated);
+      setEditing(false);
+      await load();
+    } catch (caught) {
+      setSaveError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const compile = async () => {
@@ -361,8 +384,30 @@ export function WikiView({ visible }: WikiViewProps) {
             />
           ) : tab === "graph" ? (
             <WikiGraphView graph={graph} selectedId={selectedId} onSelect={select} />
+          ) : note && editing ? (
+            <WikiEditor
+              note={note}
+              markdown={editorMarkdown}
+              saving={saving}
+              error={saveError}
+              onChange={setEditorMarkdown}
+              onCancel={() => {
+                setEditing(false);
+                setSaveError(null);
+              }}
+              onSave={() => void saveNote(editorMarkdown)}
+            />
           ) : note ? (
-            <NoteReader note={note} onSelect={select} onTag={setActiveTag} />
+            <NoteReader
+              note={note}
+              onSelect={select}
+              onTag={setActiveTag}
+              onEdit={() => {
+                setEditorMarkdown(note.markdown);
+                setSaveError(null);
+                setEditing(true);
+              }}
+            />
           ) : (
             <div className="wiki-state">
               <Network size={20} />
@@ -562,14 +607,93 @@ function SourceNotesView({
   );
 }
 
+function WikiEditor({
+  note,
+  markdown,
+  saving,
+  error,
+  onChange,
+  onCancel,
+  onSave
+}: {
+  note: WikiNoteDetail;
+  markdown: string;
+  saving: boolean;
+  error: string | null;
+  onChange: (value: string) => void;
+  onCancel: () => void;
+  onSave: () => void;
+}) {
+  const dirty = markdown !== note.markdown;
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        if (dirty && !saving) onSave();
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [dirty, onSave, saving]);
+
+  return (
+    <div className="wiki-editor">
+      <header className="wiki-editor-head">
+        <div>
+          <div className="wiki-note-kicker">
+            <span>编辑 · {note.slug}</span>
+            <span>{dirty ? "未保存" : "已同步"}</span>
+          </div>
+          <h2>{note.title}</h2>
+        </div>
+        <div className="wiki-editor-actions">
+          <button type="button" className="btn btn-ghost btn-small" onClick={onCancel}>
+            取消
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary btn-small"
+            disabled={!dirty || saving}
+            onClick={onSave}
+          >
+            {saving ? <Loader2 size={13} className="spin" /> : null}
+            {saving ? "保存中…" : "保存"}
+          </button>
+        </div>
+      </header>
+      {error ? <p className="wiki-compile-error">{error}</p> : null}
+      <div className="wiki-editor-panes">
+        <textarea
+          className="wiki-editor-input"
+          value={markdown}
+          onChange={(event) => onChange(event.target.value)}
+          spellCheck={false}
+          aria-label="Wiki Markdown 编辑器"
+        />
+        <div className="markdown wiki-editor-preview">
+          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+            {stripFrontmatter(markdown)}
+          </ReactMarkdown>
+        </div>
+      </div>
+      <p className="wiki-editor-hint">
+        <kbd>⌘S</kbd> 保存 · 支持 frontmatter、`[[双链]]` 和标准 Markdown
+      </p>
+    </div>
+  );
+}
+
 function NoteReader({
   note,
   onSelect,
-  onTag
+  onTag,
+  onEdit
 }: {
   note: WikiNoteDetail;
   onSelect: (id: string) => void;
   onTag: (tag: string) => void;
+  onEdit: () => void;
 }) {
   return (
     <article className="wiki-note-view">
@@ -578,7 +702,12 @@ function NoteReader({
           <span>{note.slug}</span>
           <span>{formatDate(note.updatedAt)}</span>
         </div>
-        <h2>{note.title}</h2>
+        <div className="wiki-note-title-row">
+          <h2>{note.title}</h2>
+          <button type="button" className="btn btn-ghost btn-small" onClick={onEdit}>
+            编辑
+          </button>
+        </div>
         {note.tags.length > 0 ? (
           <div className="wiki-note-tag-row">
             {note.tags.map((tag) => (

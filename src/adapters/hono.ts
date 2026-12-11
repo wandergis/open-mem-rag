@@ -239,6 +239,18 @@ export function createHonoApp(
     return c.json(note);
   });
 
+  app.put("/api/wiki/:id", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const parsed = z.object({ markdown: z.string().min(1).max(100_000) }).safeParse(body);
+    if (!parsed.success) {
+      return c.json(
+        { error: { code: "INVALID_INPUT", message: "markdown is invalid" } },
+        400
+      );
+    }
+    return c.json(await rag.updateWikiNote(c.req.param("id"), parsed.data.markdown));
+  });
+
   app.get("/api/sources", async (c) => {
     return c.json({ sources: await rag.listSourceNotes() });
   });
