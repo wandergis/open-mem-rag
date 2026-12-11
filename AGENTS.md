@@ -50,7 +50,7 @@ src/core/ocr.ts        OCR provider, HTTP sidecar client, classic/VL routing
 src/core/memory.ts     lightweight memory backend
 src/core/mem0.ts       mem0 OSS adapter
 src/core/chat.ts       dual recall, prompt, SSE, citations
-src/adapters/          ollama, openai, hono
+src/adapters/          ollama, openai, hono, liteparse
 src/server.ts          example HTTP server
 web/src/               React workspace
 eval/                  Chinese retrieval evaluation
@@ -78,6 +78,7 @@ sidecars/paddleocr-vl/ PaddleOCR-VL sidecar for llama-server
 - Keep `fts_chunks.rowid` aligned with `doc_chunks.id`; update FTS in the same transaction as chunks and vectors.
 - `HYBRID_SEARCH=false` must degrade to vector-only retrieval.
 - OCR stays behind `OcrProvider`. Node must not load OCR models. `@hyzyla/pdfium` WASM is used only for page counting in `ocrAllPages`.
+- LiteParse is an optional external CLI (`PDF_PARSER=liteparse`). Do not vendor OCRia weights: LiteParse code is Apache-2.0, but OCRia weights use a separate modified OpenRAIL license.
 - Original uploads are stored by the example Hono layer in `FILES_DIR/<docId>` (legacy PDFs may be `<docId>.pdf`). Keep the file endpoint behind integration-level auth; do not serve `data/files` as a public static directory.
 - PDF viewing is lazy-loaded (`PdfCitationViewer`). Keep EmbedPDF out of the initial bundle; Markdown/TXT use the text viewer; other formats fall back to download.
 - `ocrAllPages` requires `onScannedPages="ocr"` and bypasses pdf-inspector classification.

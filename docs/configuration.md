@@ -19,6 +19,10 @@
 | `APP_VERSION` | `0.11.0` | `/api/config` 里展示的版本 |
 | `FILES_DIR` | `./data/files` | 原始文件存储目录，供资料库和引用查看器使用 |
 | `LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error` |
+| `PDF_PARSER` | `native` | `native` 或 `liteparse` |
+| `LITEPARSE_BIN` | `lit` | LiteParse CLI 路径 |
+| `LITEPARSE_OCR_BACKEND` | `ocria-nano` | `ocria-nano` 或 `tesseract` |
+| `LITEPARSE_TIMEOUT_MS` | `300000` | 整份 PDF 的 LiteParse 超时 |
 | `ON_SCANNED_PAGES` | `reject` | `reject`、`skip` 或 `ocr` |
 | `OCR_ALL_PAGES` | `false` | 全页 OCR，跳过原生 PDF 分类；页数用 PDFium WASM 读取 |
 
@@ -40,6 +44,20 @@
 `auto` 会按页路由：简单扫描页走 classic，表格、公式和复杂版面走 VL。没有 sidecar 时保持 `none`。
 
 `OCR_ALL_PAGES=true` 时不使用 `pdf-inspector` 分类，直接用 `@hyzyla/pdfium` 的 WASM 页数把整本 PDF 送入 OCR。Node 需要 22+。
+
+### LiteParse / OCRia
+
+`PDF_PARSER=liteparse` 会让整份 PDF 走外部 LiteParse CLI，跳过 pdf-inspector 和 OCR provider 路由。先安装 CLI 并拉取模型：
+
+```bash
+npm install -g @llamaindex/liteparse
+lit models pull ocria-nano
+PDF_PARSER=liteparse
+```
+
+- LiteParse 代码是 Apache-2.0；OCRia-nano 权重是修改版 OpenRAIL，年收入/融资超过 200 万美元或用于竞争的文档解析产品需要商业许可。
+- 权重不随仓库分发；Intel macOS 当前没有 OCRia 的 ONNX Runtime 构建，Linux、Apple Silicon 和 Windows 可用。
+- 高精度表格/公式仍建议保持 `PDF_PARSER=native` 并走 PaddleOCR-VL。
 
 classic sidecar 在 `sidecars/classic-ocr/`，使用 PaddleOCR PP-StructureV3，默认单 worker 和 `MAX_CONCURRENCY=1`。Node 侧 `OCR_CLASSIC_CONCURRENCY` 控制出站队列，sidecar 内 `MAX_CONCURRENCY` 控制推理并发。
 
@@ -233,6 +251,7 @@ createRagModule({
   "memory": { "backend": "mem0", "enabled": true, "infer": true },
   "pdf": {
     "inspector": false,
+    "parser": "native",
     "onScannedPages": "reject",
     "ocr": "none",
     "ocrAllPages": false

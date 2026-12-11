@@ -28,6 +28,7 @@
 - [x] 多轮改写评估：40 条带历史追问，对比原问、人工改写和真实改写；bge-m3 + Magpie 下 auto 改写把 recall/MRR/NDCG 从 97.5/84.6/87.9 提升到 100/98.8/99.1，平均改写耗时约 1.1 秒。
 - [x] 改写实体一致性校验：拒绝改换版本、添加未出现 SKU、丢失原问题数字的改写。
 - [x] 原文查看 PoC：原文件写入 `FILES_DIR`，资料库可打开 PDF 或 Markdown/TXT 预览；引用面板懒加载 EmbedPDF，按页跳转并搜索高亮片段；桌面和 375px 移动端已跑通。
+- [x] 可选 LiteParse/OCRia PDF 解析器：`PDF_PARSER=liteparse`、CLI 冒烟脚本、许可证和平台限制已写入文档；中文扫描件准确率对比待在支持 OCRia 的机器上完成。
 
 ## P0：下一轮优先
 
@@ -63,6 +64,8 @@
 
 **OCR**
 
+- LiteParse/OCRia-nano 已接为可选 `PDF_PARSER=liteparse`；下一步在 Linux/Apple Silicon 上用中文扫描件、表格和公式页对比 PaddleOCR-VL，记录准确率、耗时和内存。
+- OCRia 权重是修改版 OpenRAIL，超过收入/融资阈值或用于竞争产品需要商业许可；保持外部安装，不随仓库分发。
 - PaddleOCR-VL Q4 真机验收仍受 GPU、模型文件和网络限制；接口和 mock 链路已通。
 - Classic OCR 的公式识别默认关闭，等 GPU 或 VL 路径可用后再评估。
 

@@ -29,6 +29,7 @@ npm run build
 | `npm run build` | 编译 `src` 到 `dist` |
 | `npm start` | 运行 `dist/server.js` |
 | `npm run smoke:magpie` | Magpie LLM 冒烟，HashEmbedder |
+| `npm run smoke:liteparse` | LiteParse/OCRia 解析单个 PDF，打印耗时与预览 |
 | `npm run smoke:full` | bge-m3 + Magpie + mem0 完整 E2E |
 
 ## 测试结构
@@ -41,6 +42,7 @@ npm run build
 | `test/hybrid.test.ts` | 混合检索、FTS 元数据、关闭混合、老库回填 |
 | `test/rewrite.test.ts` | 追问识别、改写调用、超时/错误回退、输出清洗 |
 | `test/ocr.test.ts` | OCR 路由、classic/VL 回退、HTTP provider 并发、全页 OCR、入库合并 |
+| `test/liteparse.test.ts` | LiteParse JSON 映射、CLI 调用、注入 PDF parser 入库 |
 | `test/api.test.ts` | 上传任务、SSE、413、配置与记忆接口 |
 | `test/ollama.test.ts` | `/api/embed` 批处理、`/api/chat` NDJSON |
 | `test/openai.test.ts` | SSE content 解析、reasoning 忽略、参数 |

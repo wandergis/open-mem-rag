@@ -190,7 +190,13 @@ export function SettingsView({
                   />
                   <Row
                     label="PDF 解析"
-                    value={config.pdf.inspector ? "pdf-inspector" : "anydoc fallback"}
+                    value={
+                      config.pdf.parser === "liteparse"
+                        ? "LiteParse / OCRia"
+                        : config.pdf.inspector
+                          ? "pdf-inspector"
+                          : "anydoc fallback"
+                    }
                   />
                   <Row label="OCR" value={config.pdf.ocr} />
                   <Row

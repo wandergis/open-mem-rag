@@ -3,6 +3,20 @@
 All notable changes are documented here. The project uses semantic versioning;
 while the major version is `0`, minor releases may include breaking changes.
 
+## Unreleased
+
+### Added
+
+- Optional LiteParse/OCRia-nano PDF parser behind `PDF_PARSER=liteparse`,
+  with a CLI smoke script and license/platform notes.
+- Jade theme as the default workspace theme.
+
+### Fixed
+
+- Reject rewrites that merge the previous question into a topic switch.
+- Stop the answer model from incorrectly correcting earlier grounded answers
+  when the current turn has different sources.
+
 ## 0.11.0 - 2026-12-11
 
 ### Added

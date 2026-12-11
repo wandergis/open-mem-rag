@@ -12,7 +12,13 @@ const publicConfig: PublicConfig = {
   chat: { provider: "openai", model: "test-model" },
   embedding: { provider: "ollama", model: "bge-m3", dimensions: 1024 },
   memory: { backend: "lightweight", enabled: true, infer: false },
-  pdf: { inspector: false, onScannedPages: "reject", ocr: "none", ocrAllPages: false },
+  pdf: {
+    inspector: false,
+    parser: "native",
+    onScannedPages: "reject",
+    ocr: "none",
+    ocrAllPages: false
+  },
   limits: { maxUploadBytes: 1024 * 1024, maxPdfPages: 20 },
   retrieval: { topK: 6, maxDistance: 0.9, hybrid: true },
   queryRewrite: { mode: "off", timeoutMs: 2000 },

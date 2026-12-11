@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { createHonoApp } from "./adapters/hono.js";
+import { LiteParseParser } from "./adapters/liteparse.js";
 import { OllamaChatModel, OllamaEmbedder } from "./adapters/ollama.js";
 import { OpenAIChatModel } from "./adapters/openai.js";
 import { createPdfInspector } from "./core/pdf.js";
@@ -78,6 +79,16 @@ const onScannedPages =
       : "reject";
 const ocrAllPages = process.env.OCR_ALL_PAGES === "true";
 const pdfInspector = createPdfInspector();
+const pdfParserMode = process.env.PDF_PARSER === "liteparse" ? "liteparse" : "native";
+const pdfParser =
+  pdfParserMode === "liteparse"
+    ? new LiteParseParser({
+        bin: process.env.LITEPARSE_BIN || "lit",
+        ocrBackend:
+          process.env.LITEPARSE_OCR_BACKEND === "tesseract" ? "tesseract" : "ocria-nano",
+        timeoutMs: Number(process.env.LITEPARSE_TIMEOUT_MS ?? 300_000)
+      })
+    : null;
 const ocrProviderMode = ["auto", "classic", "vl", "none"].includes(
   String(process.env.OCR_PROVIDER ?? "none")
 )
@@ -123,6 +134,7 @@ const rag = createRagModule({
   embedder,
   chatModel,
   pdfInspector,
+  pdfParser,
   onScannedPages,
   ocrAllPages,
   ocr,
@@ -178,6 +190,7 @@ const publicConfig: PublicConfig = {
   },
   pdf: {
     inspector: Boolean(pdfInspector),
+    parser: pdfParserMode,
     onScannedPages,
     ocr: ocrProviderMode,
     ocrAllPages

@@ -48,7 +48,7 @@ const defaultConfig: PublicConfig = {
   chat: { provider: "unknown", model: "unknown" },
   embedding: { provider: "unknown", model: "unknown", dimensions: 0 },
   memory: { backend: "unknown", enabled: true },
-  pdf: { inspector: false, onScannedPages: "reject", ocr: "none", ocrAllPages: false },
+  pdf: { inspector: false, parser: "native", onScannedPages: "reject", ocr: "none", ocrAllPages: false },
   limits: { maxUploadBytes: 50 * 1024 * 1024, maxPdfPages: 300 },
   retrieval: { topK: 6, maxDistance: 0.8, hybrid: true },
   queryRewrite: { mode: "off", timeoutMs: 3000 },

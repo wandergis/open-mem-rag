@@ -115,6 +115,7 @@ export function createRagModule(options: RagModuleOptions): RagModule {
           embedder,
           tokenizer,
           pdfInspector,
+          pdfParser: options.pdfParser ?? null,
           ocrProvider,
           routeComplexPages,
           ocrAllPages,

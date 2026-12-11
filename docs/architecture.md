@@ -61,6 +61,7 @@ flowchart TB
 | `core/mem0.ts` | mem0 OSS 适配器，embedding/LLM 可分离 |
 | `core/chat.ts` | 双轨召回、Prompt 拼装、SSE 事件、引用校验 |
 | `adapters/ollama.ts` | Ollama embedder 与 `/api/chat` |
+| `adapters/liteparse.ts` | 可选 LiteParse CLI PDF 解析器（OCRia/Tesseract），输出带页码的 Markdown |
 | `adapters/openai.ts` | OpenAI 兼容 `/v1/chat/completions`，接 Magpie/vLLM/LM Studio |
 | `adapters/hono.ts` | 示例 HTTP 路由、任务状态、记忆管理、原始文件存储与下载 |
 
@@ -330,6 +331,12 @@ rrf(chunk) = 1 / (rrfK + vectorRank) + 1 / (rrfK + ftsRank)
 - `HYBRID_SEARCH=false` 退回纯向量检索。
 
 Jieba 只服务 FTS，不参与切片和 embedding。切片继续使用字符、标题和中文标点；bge-m3 直接处理原文。
+
+## 可选 LiteParse 解析器
+
+`PDF_PARSER=liteparse` 时，`PdfParser` 会在原生 PDF 路径之前接管整份文档：写入临时文件，调用 `lit parse --format json`，再把每页 `markdown`/`text` 合成 `<!-- page:N -->` Markdown。它跳过 pdf-inspector 和 OCR provider 路由，适合 CPU 上快速处理扫描件和表格。
+
+LiteParse 代码是 Apache-2.0；OCRia-nano 权重是独立 OpenRAIL 许可，不随仓库分发。Intel macOS 当前没有 OCRia 的 ONNX Runtime 构建。高精度表格/公式仍使用 PaddleOCR-VL。
 
 ## 查询改写
 

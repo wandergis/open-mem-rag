@@ -32,6 +32,10 @@ reference integrations, not a hardened multi-tenant deployment.
 - Uploaded documents and retrieved chunks are untrusted input. Prompt
   injection can influence model output; keep tool permissions and data access
   outside the model.
+- The optional LiteParse/OCRia parser is an external installation. Its code is
+  Apache-2.0, but OCRia weights use a separate modified OpenRAIL license with
+  commercial thresholds and a competing-product restriction. The weights are
+  not distributed with this repository.
 
 ## Dependency overrides
 

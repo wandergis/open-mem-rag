@@ -278,6 +278,25 @@ export interface OcrProvider {
   ocrPages(request: OcrRequest): Promise<OcrPageResult[]>;
 }
 
+export interface PdfParseRequest {
+  data: Buffer;
+  filename: string;
+  maxPages: number;
+  signal?: AbortSignal;
+}
+
+export interface PdfParseResult {
+  markdown: string;
+  pageCount: number | null;
+  skippedPages?: number[];
+  warnings?: string[];
+}
+
+/** Optional full-document PDF parser such as LiteParse. */
+export interface PdfParser {
+  parse(request: PdfParseRequest): Promise<PdfParseResult>;
+}
+
 export type OcrRouter = (signal: OcrPageSignal) => OcrRoute;
 
 export interface OcrConfig {
@@ -310,6 +329,8 @@ export interface RagModuleOptions {
   /** OCR every page and skip native PDF extraction. Requires onScannedPages="ocr". */
   ocrAllPages?: boolean;
   ocrProvider?: OcrProvider;
+  /** Optional full-document PDF parser; bypasses pdf-inspector and OCR routing. */
+  pdfParser?: PdfParser | null;
   ocr?: OcrConfig;
   /** Jieba tokenizer for FTS5; defaults to the built-in tokenizer. */
   tokenizer?: ChineseTokenizer;
@@ -352,6 +373,7 @@ export interface PublicConfig {
   memory: { backend: string; enabled: boolean; infer?: boolean };
   pdf: {
     inspector: boolean;
+    parser: string;
     onScannedPages: string;
     ocr: string;
     ocrAllPages: boolean;

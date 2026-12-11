@@ -17,6 +17,7 @@ export {
   createOcrProvider
 } from "./core/ocr.js";
 export { RagError, OcrRequiredError } from "./core/errors.js";
+export { LiteParseParser, parseLiteParseJson } from "./adapters/liteparse.js";
 export { OllamaChatModel, OllamaEmbedder } from "./adapters/ollama.js";
 export { OpenAIChatModel } from "./adapters/openai.js";
 export type * from "./core/types.js";

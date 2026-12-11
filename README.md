@@ -153,6 +153,25 @@ OCR_PROVIDER=classic
 
 页数由 `@hyzyla/pdfium` 的 WASM 版本读取，适合 macOS x64 等没有 `pdf-inspector` 原生包的平台。Node 版本要求 22+。
 
+### 可选：LiteParse / OCRia CPU 快速路径
+
+[LiteParse](https://github.com/run-llama/liteparse) 是另一个 PDF 解析器，可以用 32M 参数的 OCRia-nano 在 CPU 上处理扫描件、表格和版面：
+
+```bash
+npm install -g @llamaindex/liteparse
+lit models pull ocria-nano
+PDF_PARSER=liteparse
+LITEPARSE_OCR_BACKEND=ocria-nano
+```
+
+这时 PDF 会整体交给 LiteParse，跳过 pdf-inspector 和 OCR provider 路由。想继续用 PaddleOCR-VL 处理复杂版面时保持 `PDF_PARSER=native`。
+
+许可证需要单独注意：LiteParse 代码是 Apache-2.0，OCRia 权重是修改版 OpenRAIL，超过收入/融资阈值或用于竞争的文档解析产品需要商业许可；权重不随本仓库分发。当前 LiteParse 2.23 在 Intel macOS 上没有 OCRia 的 ONNX Runtime 构建，`lit models pull ocria-nano` 会失败，Linux、Apple Silicon 和 Windows 可用。可以先在目标机器上跑：
+
+```bash
+npm run smoke:liteparse -- path/to/chinese-scan.pdf
+```
+
 在 2 vCPU/7.8 GB 的测试环境里，classic OCR 热请求约 44 到 54 秒/页，内存约 3.3 GB；公式识别默认关闭，当前 CPU 配置不适合开启。
 
 ### 前端开发
@@ -354,4 +373,4 @@ scripts/       # Magpie 冒烟与完整 E2E
 
 [MIT](LICENSE)
 
-主要依赖许可证：anydoc MIT、pdf-inspector MIT、jieba-wasm MIT、@hyzyla/pdfium MIT（PDFium BSD）、mem0ai Apache-2.0、sqlite-vec MIT OR Apache-2.0、Hono MIT、EmbedPDF Apache-2.0（PDFium BSD）。模型权重按其各自许可证使用。
+主要依赖许可证：anydoc MIT、pdf-inspector MIT、jieba-wasm MIT、@hyzyla/pdfium MIT（PDFium BSD）、mem0ai Apache-2.0、sqlite-vec MIT OR Apache-2.0、Hono MIT、EmbedPDF Apache-2.0（PDFium BSD）、LiteParse Apache-2.0。OCRia-nano 权重使用独立的修改版 OpenRAIL，不属于 MIT，也不随仓库分发；模型权重按其各自许可证使用。

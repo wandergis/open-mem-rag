@@ -17,7 +17,8 @@ import type {
   OcrPageResult,
   OcrPageSignal,
   OcrProvider,
-  PdfInspector
+  PdfInspector,
+  PdfParser
 } from "./types.js";
 
 type AnyDocFormat = NonNullable<ReturnType<typeof formatFromBytes>>;
@@ -27,6 +28,7 @@ export interface IngestDependencies {
   embedder: Embedder;
   tokenizer: ChineseTokenizer;
   pdfInspector: PdfInspector | null;
+  pdfParser: PdfParser | null;
   ocrProvider: OcrProvider | null;
   routeComplexPages: boolean;
   ocrAllPages: boolean;
@@ -86,7 +88,9 @@ export async function ingestDocument(
     }
     extracted =
       format === "pdf"
-        ? await extractPdf(deps, data, format)
+        ? deps.pdfParser
+          ? await extractWithParser(deps.pdfParser, data, name, deps.maxPdfPages)
+          : await extractPdf(deps, data, format)
         : await extractNonPdf(data, format, logger);
   }
 
@@ -171,6 +175,35 @@ export async function ingestDocument(
     warnings: extracted.warnings,
     skippedPages: extracted.skippedPages,
     deduped: false
+  };
+}
+
+async function extractWithParser(
+  parser: PdfParser,
+  data: Buffer,
+  name: string,
+  maxPages: number
+): Promise<ExtractedDocument> {
+  const totalPages = await getPdfPageCount(data).catch(() => null);
+  if (totalPages && totalPages > maxPages) {
+    throw new RagError(
+      "TOO_MANY_PAGES",
+      `${name} has ${totalPages} pages; limit is ${maxPages}`
+    );
+  }
+
+  const parsed = await parser.parse({ data, filename: name, maxPages });
+  if (parsed.pageCount && parsed.pageCount > maxPages) {
+    throw new RagError(
+      "TOO_MANY_PAGES",
+      `${name} has ${parsed.pageCount} pages; limit is ${maxPages}`
+    );
+  }
+  return {
+    markdown: parsed.markdown,
+    pageCount: parsed.pageCount ?? totalPages,
+    skippedPages: parsed.skippedPages ?? [],
+    warnings: parsed.warnings ?? []
   };
 }
 
