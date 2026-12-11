@@ -8,6 +8,8 @@ import type {
   MemoryItem,
   Source,
   SourceNoteRecord,
+  WikiRevision,
+  WikiRevisionSummary,
   SourceNoteSummary,
   WikiLinkRecord,
   WikiNoteRecord
@@ -217,6 +219,15 @@ function schemaSql(dimensions: number): string {
     CREATE INDEX IF NOT EXISTS idx_wiki_notes_title_key ON wiki_notes(title_key);
     CREATE INDEX IF NOT EXISTS idx_wiki_notes_slug ON wiki_notes(slug);
 
+    CREATE TABLE IF NOT EXISTS wiki_revisions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      doc_id TEXT NOT NULL REFERENCES docs(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      markdown TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_wiki_revisions_doc_id ON wiki_revisions(doc_id, id);
+
     CREATE TABLE IF NOT EXISTS wiki_links (
       source_doc_id TEXT NOT NULL REFERENCES docs(id) ON DELETE CASCADE,
       target_key TEXT NOT NULL,
@@ -425,6 +436,15 @@ export class BrainDatabase {
         "SELECT * FROM wiki_notes ORDER BY title COLLATE NOCASE ASC"
       ),
       listWikiLinks: this.db.prepare("SELECT * FROM wiki_links"),
+      insertWikiRevision: this.db.prepare(
+        "INSERT INTO wiki_revisions(doc_id, title, markdown, created_at) VALUES (?, ?, ?, ?)"
+      ),
+      listWikiRevisions: this.db.prepare(
+        "SELECT id, doc_id, title, markdown, created_at FROM wiki_revisions WHERE doc_id = ? ORDER BY id DESC"
+      ),
+      getWikiRevision: this.db.prepare(
+        "SELECT id, doc_id, title, markdown, created_at FROM wiki_revisions WHERE doc_id = ? AND id = ?"
+      ),
       sourceChunks: this.db.prepare(
         `SELECT c.doc_id, c.text, d.name AS doc_name
          FROM doc_chunks c
@@ -639,6 +659,53 @@ export class BrainDatabase {
       }
     });
     transaction();
+  }
+
+  addWikiRevision(docId: string, title: string, markdown: string): void {
+    this.ensureOpen();
+    this.q.insertWikiRevision!.run(docId, title, markdown, now());
+  }
+
+  listWikiRevisions(docId: string): WikiRevisionSummary[] {
+    this.ensureOpen();
+    return (
+      this.q.listWikiRevisions!.all(docId) as Array<{
+        id: number;
+        doc_id: string;
+        title: string;
+        markdown: string;
+        created_at: string;
+      }>
+    ).map((row) => ({
+      id: Number(row.id),
+      docId: row.doc_id,
+      title: row.title,
+      chars: row.markdown.length,
+      createdAt: row.created_at
+    }));
+  }
+
+  getWikiRevision(docId: string, revisionId: number): WikiRevision | null {
+    this.ensureOpen();
+    const row = this.q.getWikiRevision!.get(docId, revisionId) as
+      | {
+          id: number;
+          doc_id: string;
+          title: string;
+          markdown: string;
+          created_at: string;
+        }
+      | undefined;
+    return row
+      ? {
+          id: Number(row.id),
+          docId: row.doc_id,
+          title: row.title,
+          chars: row.markdown.length,
+          createdAt: row.created_at,
+          markdown: row.markdown
+        }
+      : null;
   }
 
   getWikiNote(docId: string): WikiNoteRecord | null {

@@ -188,6 +188,16 @@ export function createRagModule(options: RagModuleOptions): RagModule {
       return wiki.graph();
     },
 
+    async listWikiRevisions(docId: string) {
+      if (!docId?.trim()) throw new RagError("INVALID_INPUT", "docId is required");
+      return db.listWikiRevisions(docId);
+    },
+
+    async getWikiRevision(docId: string, revisionId: number) {
+      if (!docId?.trim()) throw new RagError("INVALID_INPUT", "docId is required");
+      return db.getWikiRevision(docId, revisionId);
+    },
+
     async updateWikiNote(docId: string, markdown: string) {
       if (!docId?.trim()) throw new RagError("INVALID_INPUT", "docId is required");
       if (!markdown?.trim()) throw new RagError("INVALID_INPUT", "markdown is required");
@@ -197,6 +207,7 @@ export function createRagModule(options: RagModuleOptions): RagModule {
       const document = db.getDocById(docId);
       if (!document) throw new RagError("NOT_FOUND", "document not found");
       if (!db.getWikiNote(docId)) throw new RagError("NOT_FOUND", "wiki note not found");
+      const previous = wiki.get(docId);
 
       const parsed = parseWikiNote(docId, document.name, markdown);
       const body = normalizeMarkdown(parsed.note.body);
@@ -236,6 +247,7 @@ export function createRagModule(options: RagModuleOptions): RagModule {
       );
 
       try {
+        if (previous) db.addWikiRevision(docId, previous.title, previous.markdown);
         db.replaceDocument(
           docId,
           {

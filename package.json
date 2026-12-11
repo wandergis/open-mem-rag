@@ -84,6 +84,7 @@
     "@hyzyla/pdfium": "^3.0.1",
     "better-sqlite3": "^12.11.1",
     "d3-force": "^3.0.1",
+    "diff": "^9.0.0",
     "hono": "^4.13.24",
     "jieba-wasm": "^2.4.0",
     "lucide-react": "^1.89.0",
@@ -100,6 +101,7 @@
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
     "@types/d3-force": "^3.0.10",
+    "@types/diff": "^7.0.2",
     "@types/node": "^22.20.7",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

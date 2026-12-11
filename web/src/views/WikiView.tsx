@@ -7,6 +7,7 @@ import {
   type SimulationLinkDatum,
   type SimulationNodeDatum
 } from "d3-force";
+import { diffLines } from "diff";
 import {
   ArrowUpRight,
   Hash,
@@ -27,8 +28,10 @@ import {
   getSourceNote,
   getWikiGraph,
   getWikiNote,
+  getWikiRevision,
   listSourceNotes,
   listWikiNotes,
+  listWikiRevisions,
   previewWiki,
   updateWikiNote,
   type SourceNote,
@@ -37,7 +40,9 @@ import {
   type WikiGraph,
   type WikiGraphNode,
   type WikiNoteDetail,
-  type WikiNoteSummary
+  type WikiNoteSummary,
+  type WikiRevision,
+  type WikiRevisionSummary
 } from "../api";
 import { cx, formatDate } from "../util";
 
@@ -68,6 +73,12 @@ export function WikiView({ visible }: WikiViewProps) {
   const [editorMarkdown, setEditorMarkdown] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [revisions, setRevisions] = useState<WikiRevisionSummary[]>([]);
+  const [selectedRevision, setSelectedRevision] = useState<WikiRevision | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [restoring, setRestoring] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -188,6 +199,59 @@ export function WikiView({ visible }: WikiViewProps) {
       setSaving(false);
     }
   };
+
+  const openHistory = async () => {
+    if (!note) return;
+    setHistoryOpen(true);
+    setHistoryLoading(true);
+    setHistoryError(null);
+    setSelectedRevision(null);
+    try {
+      setRevisions(await listWikiRevisions(note.docId));
+    } catch (caught) {
+      setHistoryError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const selectRevision = async (revision: WikiRevisionSummary) => {
+    if (!note) return;
+    setHistoryLoading(true);
+    setHistoryError(null);
+    try {
+      setSelectedRevision(await getWikiRevision(note.docId, revision.id));
+    } catch (caught) {
+      setHistoryError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const restoreRevision = async () => {
+    if (!note || !selectedRevision || restoring) return;
+    setRestoring(true);
+    setHistoryError(null);
+    try {
+      const updated = await updateWikiNote(note.docId, selectedRevision.markdown);
+      setNote(updated);
+      setHistoryOpen(false);
+      await load();
+    } catch (caught) {
+      setHistoryError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setRestoring(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!historyOpen) return;
+    const handler = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !restoring) setHistoryOpen(false);
+    };
+    window.addEventListener("keydown", handler, true);
+    return () => window.removeEventListener("keydown", handler, true);
+  }, [historyOpen, restoring]);
 
   const compile = async () => {
     const topic = compileTopic.trim();
@@ -407,6 +471,7 @@ export function WikiView({ visible }: WikiViewProps) {
                 setSaveError(null);
                 setEditing(true);
               }}
+              onHistory={() => void openHistory()}
             />
           ) : (
             <div className="wiki-state">
@@ -416,6 +481,114 @@ export function WikiView({ visible }: WikiViewProps) {
           )}
         </div>
       </div>
+
+      {historyOpen
+        ? createPortal(
+            <div
+              className="pdf-modal-backdrop"
+              onClick={() => {
+                if (!restoring) setHistoryOpen(false);
+              }}
+            >
+              <div
+                className="wiki-history-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="wiki-history-title"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <header className="pdf-modal-head">
+                  <div className="pdf-modal-title">
+                    <span id="wiki-history-title">版本历史 · {note?.title}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label="关闭版本历史"
+                    disabled={restoring}
+                    onClick={() => setHistoryOpen(false)}
+                  >
+                    <X size={16} />
+                  </button>
+                </header>
+                <div className="wiki-history-body">
+                  <aside className="wiki-history-list">
+                    {historyLoading && revisions.length === 0 ? (
+                      <div className="wiki-loading">读取历史…</div>
+                    ) : revisions.length === 0 ? (
+                      <p className="wiki-link-empty">还没有历史版本。首次编辑后会保留上一版。</p>
+                    ) : (
+                      revisions.map((revision) => (
+                        <button
+                          key={revision.id}
+                          type="button"
+                          className={cx(
+                            "wiki-history-item",
+                            selectedRevision?.id === revision.id && "is-active"
+                          )}
+                          onClick={() => void selectRevision(revision)}
+                        >
+                          <span>{revision.title}</span>
+                          <small>
+                            {formatDate(revision.createdAt)} · {revision.chars} 字符
+                          </small>
+                        </button>
+                      ))
+                    )}
+                  </aside>
+                  <div className="wiki-history-preview">
+                    {historyError ? (
+                      <p className="wiki-compile-error">{historyError}</p>
+                    ) : selectedRevision && note ? (
+                      <div className="wiki-diff">
+                        {diffLines(selectedRevision.markdown, note.markdown).map((part, index) =>
+                          part.value
+                            .split("\n")
+                            .filter((line) => line.length > 0)
+                            .map((line, lineIndex) => (
+                              <div
+                                key={`${index}-${lineIndex}`}
+                                className={cx(
+                                  "wiki-diff-line",
+                                  part.added && "is-added",
+                                  part.removed && "is-removed"
+                                )}
+                              >
+                                <span>{part.added ? "+" : part.removed ? "−" : " "}</span>
+                                <code>{line}</code>
+                              </div>
+                            ))
+                        )}
+                      </div>
+                    ) : (
+                      <div className="wiki-loading">选择左侧版本查看与当前页面的差异。</div>
+                    )}
+                  </div>
+                </div>
+                <footer className="wiki-compile-foot">
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    disabled={restoring}
+                    onClick={() => setHistoryOpen(false)}
+                  >
+                    关闭
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={!selectedRevision || restoring}
+                    onClick={() => void restoreRevision()}
+                  >
+                    {restoring ? <Loader2 size={14} className="spin" /> : null}
+                    {restoring ? "恢复中…" : "恢复此版本"}
+                  </button>
+                </footer>
+              </div>
+            </div>,
+            document.body
+          )
+        : null}
 
       {compileOpen
         ? createPortal(
@@ -688,12 +861,14 @@ function NoteReader({
   note,
   onSelect,
   onTag,
-  onEdit
+  onEdit,
+  onHistory
 }: {
   note: WikiNoteDetail;
   onSelect: (id: string) => void;
   onTag: (tag: string) => void;
   onEdit: () => void;
+  onHistory: () => void;
 }) {
   return (
     <article className="wiki-note-view">
@@ -704,9 +879,14 @@ function NoteReader({
         </div>
         <div className="wiki-note-title-row">
           <h2>{note.title}</h2>
-          <button type="button" className="btn btn-ghost btn-small" onClick={onEdit}>
-            编辑
-          </button>
+          <div className="wiki-note-actions">
+            <button type="button" className="btn btn-ghost btn-small" onClick={onHistory}>
+              历史
+            </button>
+            <button type="button" className="btn btn-ghost btn-small" onClick={onEdit}>
+              编辑
+            </button>
+          </div>
         </div>
         {note.tags.length > 0 ? (
           <div className="wiki-note-tag-row">

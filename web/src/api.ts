@@ -68,6 +68,18 @@ export interface WikiGraph {
   edges: WikiGraphEdge[];
 }
 
+export interface WikiRevisionSummary {
+  id: number;
+  docId: string;
+  title: string;
+  chars: number;
+  createdAt: string;
+}
+
+export interface WikiRevision extends WikiRevisionSummary {
+  markdown: string;
+}
+
 export interface SourceNoteSummary {
   docId: string;
   name: string;
@@ -219,6 +231,26 @@ export async function getWikiNote(id: string): Promise<WikiNoteDetail> {
 
 export async function getWikiGraph(): Promise<WikiGraph> {
   return json<WikiGraph>(await fetch("/api/wiki/graph"));
+}
+
+export async function listWikiRevisions(
+  id: string
+): Promise<WikiRevisionSummary[]> {
+  const data = await json<{ revisions: WikiRevisionSummary[] }>(
+    await fetch(`/api/wiki/${encodeURIComponent(id)}/revisions`)
+  );
+  return data.revisions;
+}
+
+export async function getWikiRevision(
+  id: string,
+  revisionId: number
+): Promise<WikiRevision> {
+  return json<WikiRevision>(
+    await fetch(
+      `/api/wiki/${encodeURIComponent(id)}/revisions/${encodeURIComponent(String(revisionId))}`
+    )
+  );
 }
 
 export async function updateWikiNote(

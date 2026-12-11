@@ -320,6 +320,18 @@ export interface WikiGraph {
   edges: WikiGraphEdge[];
 }
 
+export interface WikiRevisionSummary {
+  id: number;
+  docId: string;
+  title: string;
+  chars: number;
+  createdAt: string;
+}
+
+export interface WikiRevision extends WikiRevisionSummary {
+  markdown: string;
+}
+
 export interface SourceNoteSummary {
   docId: string;
   name: string;
@@ -462,6 +474,8 @@ export interface RagModule {
   getWikiNote(docId: string): Promise<WikiNoteDetail | null>;
   wikiGraph(): Promise<WikiGraph>;
   updateWikiNote(docId: string, markdown: string): Promise<WikiNoteDetail>;
+  listWikiRevisions(docId: string): Promise<WikiRevisionSummary[]>;
+  getWikiRevision(docId: string, revisionId: number): Promise<WikiRevision | null>;
   listSourceNotes(): Promise<SourceNoteSummary[]>;
   getSourceNote(docId: string): Promise<SourceNote | null>;
   previewWiki(topic: string, sourceDocIds?: string[]): Promise<WikiCompileDraft>;

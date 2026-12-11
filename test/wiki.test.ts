@@ -94,6 +94,14 @@ describe("wiki notes", () => {
       const sourceNote = await rag.getSourceNote(doc.docId);
       expect(sourceNote?.parser).toBe("manual");
       expect(sourceNote?.markdown).toContain("新的退款资格说明");
+
+      const revisions = await rag.listWikiRevisions(doc.docId);
+      expect(revisions).toHaveLength(1);
+      const revision = await rag.getWikiRevision(doc.docId, revisions[0]!.id);
+      expect(revision?.markdown).toContain("旧内容");
+      const restored = await rag.updateWikiNote(doc.docId, revision!.markdown);
+      expect(restored.body).toContain("旧内容");
+      expect(await rag.listWikiRevisions(doc.docId)).toHaveLength(2);
     } finally {
       await rag.close();
     }

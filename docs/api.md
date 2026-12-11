@@ -291,7 +291,16 @@ Content-Type: application/json
 { "markdown": "---\ntitle: ...\n---\n\n# ..." }
 ```
 
-保存后原地替换切片、向量和 FTS，保留原 `docId`；标题、标签、双链和原稿会同步更新。
+保存后原地替换切片、向量和 FTS，保留原 `docId`；标题、标签、双链和原稿会同步更新。首次编辑前会自动保存上一版。
+
+### 版本历史
+
+```http
+GET /api/wiki/:id/revisions
+GET /api/wiki/:id/revisions/:revisionId
+```
+
+列表返回 `id`、`title`、`chars`、`createdAt`；详情额外返回完整 `markdown`。恢复版本会走同一条编辑流程，并先把当前版本写入历史。
 
 ### 图谱
 

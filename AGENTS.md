@@ -75,6 +75,7 @@ sidecars/paddleocr-vl/ PaddleOCR-VL sidecar for llama-server
 - Keep generated pages replace-by-name deterministic; do not create duplicate pages for the same topic.
 - Wiki compilation reads `source_notes`, not ad-hoc chunks. Keep `/api/wiki/compile` preview-only and write through `/api/wiki/apply`.
 - Wiki edits must keep the original `docId`, replace chunks/vectors/FTS in one transaction, and refresh `wiki_notes` plus `source_notes`.
+- Snapshot the previous Markdown into `wiki_revisions` before editing or restoring; restoration uses the same reindex path.
 - Query rewrite must reuse `ChatModel`; do not add a second model service for it. `auto` mode only runs for likely follow-ups with history.
 - Query rewrite is fail-open: timeout, model error, or empty output must fall back to the original query and log a warning.
 - Keep `checkRewriteConsistency` in the rewrite path: reject changed editions, new SKUs, and dropped numbers.

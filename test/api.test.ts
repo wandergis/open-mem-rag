@@ -181,6 +181,16 @@ describe("Hono adapter", () => {
       expect(edit.status).toBe(200);
       expect(((await edit.json()) as { body: string }).body).toContain("更新后");
 
+      const revisions = (await (
+        await app.request(`/api/wiki/${alpha.docId}/revisions`)
+      ).json()) as { revisions: Array<{ id: number }> };
+      expect(revisions.revisions).toHaveLength(1);
+      const revision = await app.request(
+        `/api/wiki/${alpha.docId}/revisions/${revisions.revisions[0]!.id}`
+      );
+      expect(revision.status).toBe(200);
+      expect(((await revision.json()) as { markdown: string }).markdown).toContain("See [[Beta]]");
+
       const graph = (await (await app.request("/api/wiki/graph")).json()) as {
         nodes: unknown[];
         edges: unknown[];

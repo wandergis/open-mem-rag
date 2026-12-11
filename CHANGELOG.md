@@ -20,6 +20,7 @@ while the major version is `0`, minor releases may include breaking changes.
   and two-step compile preview/apply.
 - Wiki Markdown editor with preview, Cmd/Ctrl+S save, in-place reindexing, and
   source-note synchronization.
+- Wiki revision history with line diff and restore.
 
 ### Fixed
 

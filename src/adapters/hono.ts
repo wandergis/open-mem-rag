@@ -233,6 +233,19 @@ export function createHonoApp(
     return c.json(await rag.wikiGraph());
   });
 
+  app.get("/api/wiki/:id/revisions", async (c) => {
+    return c.json({ revisions: await rag.listWikiRevisions(c.req.param("id")) });
+  });
+
+  app.get("/api/wiki/:id/revisions/:revisionId", async (c) => {
+    const revision = await rag.getWikiRevision(
+      c.req.param("id"),
+      Number(c.req.param("revisionId"))
+    );
+    if (!revision) return c.json({ error: "revision not found" }, 404);
+    return c.json(revision);
+  });
+
   app.get("/api/wiki/:id", async (c) => {
     const note = await rag.getWikiNote(c.req.param("id"));
     if (!note) return c.json({ error: "note not found" }, 404);
