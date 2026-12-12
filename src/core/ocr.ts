@@ -1,4 +1,5 @@
 import PQueue from "p-queue";
+import { VlmOcrProvider } from "../adapters/vlm-ocr.js";
 import { RagError } from "./errors.js";
 import type {
   OcrConfig,
@@ -164,9 +165,9 @@ export class RoutingOcrProvider implements OcrProvider {
     this.fallbackToVl = options.fallbackToVl ?? true;
   }
 
-  private route(signal: OcrPageSignal): OcrRoute {
+  private route(signal: OcrPageSignal): "classic" | "vl" {
     const preferred = this.router(signal);
-    if (preferred === "vl") {
+    if (preferred === "vl" || preferred === "vlm") {
       return this.vl ? "vl" : "classic";
     }
     return this.classic ? "classic" : "vl";
@@ -176,7 +177,7 @@ export class RoutingOcrProvider implements OcrProvider {
     if (request.pages.length === 0) return [];
 
     const signals = new Map(request.signals?.map((signal) => [signal.pageNo, signal]));
-    const groups: Record<OcrRoute, number[]> = { classic: [], vl: [] };
+    const groups: Record<"classic" | "vl", number[]> = { classic: [], vl: [] };
     for (const pageNo of request.pages) {
       const signal = signals.get(pageNo) ?? { pageNo, needsOcr: true };
       groups[this.route(signal)].push(pageNo);
@@ -251,6 +252,18 @@ export function createOcrProvider(config: OcrConfig): OcrProvider | null {
       })
     : undefined;
 
+  if (mode === "vlm") {
+    if (!config.vlm) return null;
+    const fallback =
+      classic || vl
+        ? new RoutingOcrProvider({
+            classic,
+            vl,
+            fallbackToVl: config.fallbackToVl ?? true
+          })
+        : undefined;
+    return new VlmOcrProvider({ ...config.vlm, fallback });
+  }
   if (mode === "classic") return classic ?? null;
   if (mode === "vl") return vl ?? null;
   if (!classic && !vl) return null;

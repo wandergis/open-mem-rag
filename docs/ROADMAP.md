@@ -33,6 +33,7 @@
 - [x] 可选 OpenDataLoader 解析器：`PDF_PARSER=opendataloader`，关闭图片、保留页码、H4–H6 降级、CJK 行合并、Skia/PDF 走 PDFium、空文本页接入 OCR。默认链路不变。
 - [x] 可选 MuPDF 解析器：`PDF_PARSER=mupdf`，通过 PyMuPDF 提取按页文本和表格；AGPL/商业许可，外部安装，不随仓库分发。
 - [x] OpenDataLoader 常驻 JVM sidecar：`sidecars/opendataloader/`、`OPENDATALOADER_URL` 和 token 鉴权；44 页白皮书热请求约 0.9 秒，服务端不再每次启动 JVM。
+- [x] VLM 整页 OCR provider：`OCR_PROVIDER=vlm`，PDFium 按页渲染 JPEG、OpenAI 兼容视觉模型、截断/空输出重试、classic/VL 回退；5 页实测表格、双栏论文、扫描件和图表均可用。
 - [x] Wiki Phase 1：Markdown frontmatter、`[[双链]]`、反向链接、标签、只读笔记页和本地图谱。
 - [x] Wiki Phase 2：`source_notes` 原稿层、来源选择、预览/批准两步生成；`WikiCompiler` 从选中原稿生成带 `sources` 和来源段的页面；Markdown 编辑器原地重建索引并同步原稿；版本历史、行级 diff 和恢复；新建/删除撤销与改名别名保护。
 
@@ -127,7 +128,7 @@ RRF 之后重排，失败时保留原顺序。
 | 项目 | 说明 |
 | --- | --- |
 | OCR 质量控制 | classic/VL 的 CER、表格完整率、公式匹配、路由升级率和页面级缓存 |
-| VLM 整页 OCR | DeepSeek V4.1 Flash 1017 在 5 页样本上对表格、双栏论文、扫描件和图表均可用；5–20 秒/页、约 `$0.0016/页`，reasoning token 和远程隐私是成本。先做 20–50 页对比集，再接 `OCR_PROVIDER=vlm`。见 [vlm-ocr-spike.md](vlm-ocr-spike.md) |
+| VLM OCR 质量评测 | provider 已接；下一步用 20–50 页对比 PaddleOCR classic/VL、OpenDataLoader 和 VLM 的字符准确率、表格完整率、延迟和成本，再决定默认路由。5 页参考数据见 [vlm-ocr-spike.md](vlm-ocr-spike.md) |
 | 认证与租户 | API key/JWT、租户注册、配额、按租户 `dbPath`、文档级 ACL |
 | 持久任务队列 | 入库和记忆写入可恢复，支持取消、重试、进度和失败原因 |
 | 流式上传 | 不把整个文件读进内存；限制大小、页数、MIME 和压缩炸弹 |

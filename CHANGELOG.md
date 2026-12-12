@@ -7,6 +7,12 @@ while the major version is `0`, minor releases may include breaking changes.
 
 ### Added
 
+- Optional `OCR_PROVIDER=vlm` page OCR through an OpenAI-compatible vision
+  model: PDFium renders only requested pages to JPEG, empty/truncated output is
+  retried with a larger token budget, and failures fall back to configured
+  classic/VL providers.
+- `jpeg-js` for PDF page JPEG encoding, with `renderPdfPagesToJpeg()` exported
+  for custom VLM pipelines.
 - Optional LiteParse/OCRia-nano PDF parser behind `PDF_PARSER=liteparse`,
   with a CLI smoke script and license/platform notes.
 - Optional OpenDataLoader PDF parser behind `PDF_PARSER=opendataloader`:

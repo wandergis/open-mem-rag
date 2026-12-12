@@ -147,6 +147,38 @@ const parser = createOpenDataLoaderSidecarParser({
 
 sidecar 的构建和 HTTPS 契约见 `sidecars/opendataloader/README.md`。它只返回原始 Markdown 和页数，后续页面拆分、标题降级、CJK 合并和 OCR 检测与本地解析器共用。
 
+## VLM 整页 OCR
+
+`VlmOcrProvider` 实现 `OcrProvider`，把指定页面渲染成 JPEG 交给 OpenAI 兼容视觉模型：
+
+```ts
+import { VlmOcrProvider } from "open-mem-rag";
+
+const ocrProvider = new VlmOcrProvider({
+  baseUrl: "http://127.0.0.1:3425/v1",
+  apiKey: process.env.VLM_API_KEY,
+  model: "qwen-token-plan/deepseek-v4.1-flash-1017",
+  dpi: 150,
+  maxTokens: 8192,
+  reasoningEffort: "low",
+  concurrency: 2
+});
+
+const rag = createRagModule({
+  dbPath: "./data/knowledge.db",
+  embedder,
+  chatModel,
+  ocrProvider,
+  onScannedPages: "ocr"
+});
+```
+
+- 只处理 `pagesNeedingOcr`；整本走 VLM 时设 `ocrAllPages: true`。
+- `maxTokens` 至少 8192；密集表格页 4096 容易被 reasoning 截断。
+- 配置 `classic`/`vl` provider 时，VLM 失败页会回退；没有回退才抛 `OCR_FAILED`。
+- 远程模型会把页面图片发出去。本地优先场景改用 Ollama/LM Studio 的本地视觉模型。
+- 单页 5–20 秒，按页并发受模型端限制；测试数据见 [vlm-ocr-spike.md](vlm-ocr-spike.md)。
+
 ## OpenAI 兼容网关
 
 任何实现 `/v1/chat/completions` 流式响应的服务都可以替换对话模型，例如 vLLM、LM Studio 或自建网关：

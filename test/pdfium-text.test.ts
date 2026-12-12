@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { extractPdfiumText, isSkiaPdf } from "../src/core/pdfium.js";
+import {
+  extractPdfiumText,
+  isSkiaPdf,
+  renderPdfPagesToJpeg
+} from "../src/core/pdfium.js";
 import { loadFixture } from "./helpers.js";
 
 describe("PDFium text fallback", () => {
@@ -16,5 +20,18 @@ describe("PDFium text fallback", () => {
       return code >= 0x2e80 && code <= 0x2fdf;
     });
     expect(radicals).toHaveLength(0);
+  });
+
+  it("renders a page to JPEG for a vision model", async () => {
+    const [page] = await renderPdfPagesToJpeg(loadFixture("text-zh.pdf"), [1], {
+      dpi: 72,
+      maxDimension: 800
+    });
+
+    expect(page?.pageNo).toBe(1);
+    expect(page?.width).toBeGreaterThan(0);
+    expect(page?.height).toBeGreaterThan(0);
+    expect(page?.data[0]).toBe(0xff);
+    expect(page?.data[1]).toBe(0xd8);
   });
 });

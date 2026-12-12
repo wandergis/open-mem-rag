@@ -73,6 +73,7 @@
     "smoke:liteparse": "tsx scripts/liteparse-smoke.ts",
     "measure:bbox": "tsx scripts/measure-bbox.ts",
     "odl:batch": "tsx scripts/opendataloader-batch.ts",
+    "bench:vlm": "tsx scripts/vlm-bench.ts",
     "wiki:backfill": "tsx scripts/backfill-wiki.ts",
     "smoke:full": "tsx scripts/full-e2e.ts",
     "clean": "rm -rf dist coverage"
@@ -89,6 +90,7 @@
     "diff": "^9.0.0",
     "hono": "^4.13.24",
     "jieba-wasm": "^2.4.0",
+    "jpeg-js": "^0.4.4",
     "lucide-react": "^1.89.0",
     "mem0ai": "^3.3.1",
     "p-queue": "^10.0.0",

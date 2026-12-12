@@ -249,7 +249,7 @@ export interface PdfInspector {
   extractPagesMarkdown(buffer: Buffer): Promise<PdfExtraction>;
 }
 
-export type OcrRoute = "classic" | "vl";
+export type OcrRoute = "classic" | "vl" | "vlm";
 
 export interface OcrPageSignal {
   pageNo: number;
@@ -419,8 +419,8 @@ export interface PdfParser {
 export type OcrRouter = (signal: OcrPageSignal) => OcrRoute;
 
 export interface OcrConfig {
-  /** auto routes per page; classic/vl force one backend. */
-  provider?: "auto" | "classic" | "vl" | "none";
+  /** auto routes per page; classic/vl/vlm force one backend. */
+  provider?: "auto" | "classic" | "vl" | "vlm" | "none";
   classicUrl?: string;
   vlUrl?: string;
   timeoutMs?: number;
@@ -432,6 +432,26 @@ export interface OcrConfig {
   /** Send pages with tables/complex layout to OCR even when a text layer exists. */
   routeComplexPages?: boolean;
   headers?: Record<string, string>;
+  vlm?: VlmOcrConfig;
+}
+
+export interface VlmOcrConfig {
+  /** OpenAI-compatible chat completions base URL, e.g. http://127.0.0.1:3425/v1 */
+  baseUrl: string;
+  apiKey?: string;
+  model: string;
+  /** Page render resolution. Default 150. */
+  dpi?: number;
+  /** Longest image side. Default 1800. */
+  maxDimension?: number;
+  /** Max output tokens per page. Default 8192. */
+  maxTokens?: number;
+  reasoningEffort?: "none" | "low" | "medium" | "high" | "max";
+  temperature?: number;
+  concurrency?: number;
+  timeoutMs?: number;
+  maxRetries?: number;
+  prompt?: string;
 }
 
 export interface RagModuleOptions {

@@ -165,13 +165,39 @@ if (pdfParser && ocrAllPages) {
     "[warn] OCR_ALL_PAGES is ignored when PDF_PARSER is set; the PDF parser handles the whole document and reports pages that need OCR."
   );
 }
-const ocrProviderMode = ["auto", "classic", "vl", "none"].includes(
+const ocrProviderMode = ["auto", "classic", "vl", "vlm", "none"].includes(
   String(process.env.OCR_PROVIDER ?? "none")
 )
   ? String(process.env.OCR_PROVIDER ?? "none")
   : "none";
+const vlmReasoning = String(process.env.VLM_REASONING_EFFORT ?? "low");
+const vlmConfig =
+  process.env.VLM_BASE_URL && process.env.VLM_MODEL
+    ? {
+        baseUrl: process.env.VLM_BASE_URL,
+        apiKey: process.env.VLM_API_KEY || undefined,
+        model: process.env.VLM_MODEL,
+        dpi: Number(process.env.VLM_DPI ?? 150),
+        maxDimension: Number(process.env.VLM_MAX_DIMENSION ?? 1800),
+        maxTokens: Number(process.env.VLM_MAX_TOKENS ?? 8192),
+        reasoningEffort: (["none", "low", "medium", "high", "max"].includes(
+          vlmReasoning
+        )
+          ? vlmReasoning
+          : "low") as "none" | "low" | "medium" | "high" | "max",
+        temperature: 0,
+        concurrency: Number(process.env.VLM_CONCURRENCY ?? 2),
+        timeoutMs: Number(process.env.VLM_TIMEOUT_MS ?? 120_000),
+        maxRetries: Number(process.env.VLM_MAX_RETRIES ?? 1)
+      }
+    : undefined;
+if (ocrProviderMode === "vlm" && !vlmConfig) {
+  console.warn(
+    "[warn] OCR_PROVIDER=vlm requires VLM_BASE_URL and VLM_MODEL; OCR will be disabled."
+  );
+}
 const ocr = {
-  provider: ocrProviderMode as "auto" | "classic" | "vl" | "none",
+  provider: ocrProviderMode as "auto" | "classic" | "vl" | "vlm" | "none",
   classicUrl: process.env.OCR_CLASSIC_URL || undefined,
   vlUrl: process.env.OCR_VL_URL || undefined,
   timeoutMs: Number(process.env.OCR_TIMEOUT_MS ?? 120_000),
@@ -180,7 +206,8 @@ const ocr = {
   vlConcurrency: Number(process.env.OCR_VL_CONCURRENCY ?? 1),
   maxQueueSize: Number(process.env.OCR_MAX_QUEUE ?? 64),
   fallbackToVl: process.env.OCR_FALLBACK_TO_VL !== "false",
-  routeComplexPages: process.env.OCR_ROUTE_COMPLEX_PAGES === "true"
+  routeComplexPages: process.env.OCR_ROUTE_COMPLEX_PAGES === "true",
+  vlm: vlmConfig
 };
 
 const queryRewriteMode = (

@@ -1,4 +1,5 @@
 import type { PDFiumLibrary } from "@hyzyla/pdfium";
+import { encode as encodeJpeg } from "jpeg-js";
 import { RagError } from "./errors.js";
 
 let libraryPromise: Promise<PDFiumLibrary> | null = null;
@@ -72,6 +73,91 @@ export async function extractPdfiumText(
     throw new RagError(
       "MALFORMED_DOCUMENT",
       `PDFium could not extract PDF text: ${error instanceof Error ? error.message : String(error)}`
+    );
+  } finally {
+    document?.destroy();
+  }
+}
+
+export interface PdfiumRenderedPage {
+  pageNo: number;
+  width: number;
+  height: number;
+  data: Buffer;
+}
+
+export interface PdfiumRenderOptions {
+  /** Output resolution. 150 DPI is the VLM default. */
+  dpi?: number;
+  /** JPEG quality, 1–100. */
+  quality?: number;
+  /** Cap the longest side to keep image tokens bounded. */
+  maxDimension?: number;
+}
+
+/**
+ * Render selected PDF pages to JPEG images for a vision model.
+ *
+ * Pages are rendered sequentially because PDFium keeps a single document
+ * handle; the caller can send the resulting images to a model concurrently.
+ */
+export async function renderPdfPagesToJpeg(
+  buffer: Buffer,
+  pages: number[],
+  options: PdfiumRenderOptions = {}
+): Promise<PdfiumRenderedPage[]> {
+  const dpi = options.dpi ?? 150;
+  const quality = options.quality ?? 85;
+  const maxDimension = options.maxDimension ?? 1800;
+  let document: Awaited<ReturnType<PDFiumLibrary["loadDocument"]>> | null = null;
+
+  try {
+    const library = await getLibrary();
+    document = await library.loadDocument(buffer);
+    const pageCount = document.getPageCount();
+    const results: PdfiumRenderedPage[] = [];
+
+    for (const pageNo of pages) {
+      if (!Number.isInteger(pageNo) || pageNo < 1 || pageNo > pageCount) {
+        throw new RagError(
+          "OCR_FAILED",
+          `Cannot render page ${pageNo}: document has ${pageCount} pages`,
+          { pages: [pageNo] }
+        );
+      }
+      const page = document.getPage(pageNo - 1);
+      try {
+        const size = page.getOriginalSize();
+        let scale = dpi / 72;
+        const longest = Math.max(size.originalWidth, size.originalHeight) * scale;
+        if (longest > maxDimension) scale *= maxDimension / longest;
+        const rendered = await page.render({ scale, colorSpace: "RGBA" });
+        const image = encodeJpeg(
+          {
+            data: Buffer.from(rendered.data),
+            width: rendered.width,
+            height: rendered.height
+          },
+          quality
+        );
+        results.push({
+          pageNo,
+          width: image.width,
+          height: image.height,
+          data: image.data
+        });
+      } finally {
+        page.close();
+      }
+    }
+    return results;
+  } catch (error) {
+    if (error instanceof RagError) throw error;
+    throw new RagError(
+      "MALFORMED_DOCUMENT",
+      `PDFium could not render PDF pages: ${
+        error instanceof Error ? error.message : String(error)
+      }`
     );
   } finally {
     document?.destroy();

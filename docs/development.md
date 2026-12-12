@@ -51,6 +51,7 @@ OpenDataLoader sidecar 的单元测试用本地 HTTP mock，不需要 Java。真
 | `npm run smoke:liteparse` | LiteParse/OCRia 解析单个 PDF，打印耗时与预览 |
 | `npm run measure:bbox` | 测量 OpenDataLoader 输出中 chunk 到 bbox 的映射覆盖率 |
 | `npm run odl:batch` | 用一个 JVM 批量转换目录内 PDF，输出 Markdown + JSON |
+| `npm run bench:vlm` | 按 manifest 跑 VLM 整页 OCR，输出 Markdown、PDFium 文本和 token/耗时 |
 | `npm run wiki:backfill` | 从已保存的 Markdown 原文补建 Wiki 笔记和双链 |
 | `npm run smoke:full` | bge-m3 + Magpie + mem0 完整 E2E |
 
@@ -69,7 +70,8 @@ OpenDataLoader sidecar 的单元测试用本地 HTTP mock，不需要 Java。真
 | `test/opendataloader-sidecar.test.ts` | sidecar HTTP 契约、鉴权头、选项转发、错误映射 |
 | `test/mupdf.test.ts` | MuPDF JSON 映射、表格开关、空页检测 |
 | `test/pdf-markdown.test.ts` | 页面拆分、CJK 行合并、H4–H6 降级、表格换行清理 |
-| `test/pdfium-text.test.ts` | Skia/PDF 识别、PDFium 按页文本、CJK 兼容字符 |
+| `test/pdfium-text.test.ts` | Skia/PDF 识别、PDFium 按页文本、CJK 兼容字符、页面 JPEG 渲染 |
+| `test/vlm-ocr.test.ts` | VLM 请求、截断重试、classic/VL 回退、表格换行清理 |
 | `test/parser-ocr.test.ts` | 解析器空文本页的 reject/skip/OCR 合并 |
 | `test/wiki.test.ts` | frontmatter、标签、双链、反向链接、图谱、删除级联、LLM 生成页替换 |
 | `test/api.test.ts` | 上传任务、SSE、413、配置与记忆接口 |

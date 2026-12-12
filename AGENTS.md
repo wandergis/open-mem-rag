@@ -83,7 +83,8 @@ sidecars/paddleocr-vl/ PaddleOCR-VL sidecar for llama-server
 - Retrieval and memory recall use the rewritten query; message history, UI, and auto-memory keep the original query. `sources.rewrite` reports a rewrite when it happened.
 - Keep `fts_chunks.rowid` aligned with `doc_chunks.id`; update FTS in the same transaction as chunks and vectors.
 - `HYBRID_SEARCH=false` must degrade to vector-only retrieval.
-- OCR stays behind `OcrProvider`. Node must not load OCR models. `@hyzyla/pdfium` WASM is used for page counting, Skia/PDF text fallback, and page-level text checks.
+- OCR stays behind `OcrProvider`. Node must not load OCR models. `@hyzyla/pdfium` WASM is used for page counting, Skia/PDF text fallback, page-level text checks, and rendering pages for VLM OCR.
+- `OCR_PROVIDER=vlm` uses `VlmOcrProvider`: render only `pagesNeedingOcr`, send JPEG to an OpenAI-compatible vision model, retry truncated/empty output, and fall back to configured classic/VL providers. Keep `max_tokens` >= 8192 and surface the remote-data boundary.
 - LiteParse is an optional external CLI (`PDF_PARSER=liteparse`). Do not vendor OCRia weights: LiteParse code is Apache-2.0, but OCRia weights use a separate modified OpenRAIL license.
 - OpenDataLoader is an optional external Java SDK (`PDF_PARSER=opendataloader`, Apache-2.0). Keep it out of default dependencies; load it lazily and fail with a clear install message. Set `OPENDATALOADER_URL` to use the persistent JVM sidecar instead; keep its contract page-free and let Node own post-processing and OCR routing.
 - `sidecars/opendataloader/` keeps one JVM and processes requests sequentially. Run multiple replicas for parallelism; do not assume `OpenDataLoaderPDF.processFile()` is thread-safe.

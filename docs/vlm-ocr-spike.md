@@ -29,6 +29,20 @@
 
 成本按网关价格估算约 `$0.0008–$0.0024/页`，平均约 `$0.0016/页`；1000 页约 `$1.6`。reasoning token 占 completion 的 60–88%，是主要成本。
 
+## 24 页复测
+
+用 `scripts/vlm-bench.ts` 跑了 24 页，覆盖表格、双栏论文、政府报告、课件、扫描件、Chrome 打印件、双语年报和空白页，并发 1：
+
+- 成功 24/24，失败 0。
+- 总耗时 320 秒，平均 13.3 秒/页。
+- prompt 30,612 token，completion 62,199 token，其中 reasoning 51,277 token（82.4%）。
+- 按网关价格估算总成本 `$0.0419`，平均 `$0.00175/页`。
+- 空白页输出「不可读」，没有编造内容。
+- 表格页 17–18 行 pipe table；扫描件 6 行表格；年报财务摘要 9 行。
+- 课件页补出了背景视觉描述；图表页补出了坐标轴、图例、数值和趋势。
+
+平均字符数与 PDFium 文本层接近；VLM 在课件、图表和视觉描述上更长。正文页没有明显漏段。
+
 ## 观察
 
 ### 1. 复杂版面确实能处理
@@ -84,4 +98,16 @@
 
 **可行，且质量足够好。** 在我们测试的 5 页上，DeepSeek V4.1 Flash 1017 对表格、双栏论文、扫描件和图表都给出了可用结果，明显优于当前 anydoc 在这些页面上的表现。
 
-它适合作为**复杂页/扫描页的可选 OCR 后端**，不适合无条件替换所有 PDF 解析。下一步应先做 20–50 页对比集，比较 PaddleOCR classic、PaddleOCR-VL、OpenDataLoader 和 VLM 的字符准确率、表格完整率、延迟和成本，再决定默认路由。
+它适合作为**复杂页/扫描页的可选 OCR 后端**，不适合无条件替换所有 PDF 解析。24 页复测已完成；剩余工作是把同一批页面交给 PaddleOCR classic、PaddleOCR-VL 和 OpenDataLoader，做字符准确率、表格完整率和延迟的同页对比，再决定默认路由。
+
+## 实现状态
+
+已实现 `OCR_PROVIDER=vlm`：
+
+- `VlmOcrProvider` 只渲染 `pagesNeedingOcr`，或 `OCR_ALL_PAGES=true` 时渲染整本。
+- PDFium WASM + `jpeg-js` 渲染 JPEG，`maxDimension` 默认 1800。
+- `max_tokens` 默认 8192；`finish_reason=length` 时翻倍到 16384 重试一次。
+- 配置 classic/VL 时自动回退；没有回退才抛 `OCR_FAILED`。
+- 服务器环境变量入口和模块注入入口都已接好。
+- `npm run bench:vlm -- <manifest.json> <output-dir>` 可复跑页级对比；manifest 每项是 `{ "pdf": "...", "page": 1, "label": "..." }`。
+- 24 页复测见上文；结果写入 `<output-dir>/results.json`，每页 Markdown 和 PDFium 文本分别保存。

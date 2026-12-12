@@ -38,7 +38,7 @@
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `OCR_PROVIDER` | `none` | `none`、`auto`、`classic` 或 `vl` |
+| `OCR_PROVIDER` | `none` | `none`、`auto`、`classic`、`vl` 或 `vlm` |
 | `OCR_CLASSIC_URL` | 空 | classic OCR sidecar 的 `/ocr` 地址 |
 | `OCR_VL_URL` | 空 | PaddleOCR-VL sidecar 的 `/ocr` 地址 |
 | `OCR_TIMEOUT_MS` | `120000` | 单次 OCR 请求超时 |
@@ -48,12 +48,49 @@
 | `OCR_MAX_QUEUE` | `64` | 每类 provider 的最大等待队列 |
 | `OCR_FALLBACK_TO_VL` | `true` | classic 失败时回退 VL |
 | `OCR_ROUTE_COMPLEX_PAGES` | `false` | 文本页含表格时也送 OCR |
+| `VLM_BASE_URL` | 空 | OpenAI 兼容 VLM 地址，例如 `http://127.0.0.1:3425/v1` |
+| `VLM_API_KEY` | 空 | VLM API key |
+| `VLM_MODEL` | 空 | 视觉模型 ID，例如 `qwen-token-plan/deepseek-v4.1-flash-1017` |
+| `VLM_DPI` | `150` | 页面渲染分辨率 |
+| `VLM_MAX_DIMENSION` | `1800` | 图片最长边上限 |
+| `VLM_MAX_TOKENS` | `8192` | 单页输出上限；密集页可给 12288 |
+| `VLM_REASONING_EFFORT` | `low` | `low`、`high`、`max` 或 `none` |
+| `VLM_CONCURRENCY` | `2` | 页级 VLM 并发 |
+| `VLM_TIMEOUT_MS` | `120000` | 单页请求超时 |
+| `VLM_MAX_RETRIES` | `1` | 空输出/截断/网络错误重试次数 |
 
 `auto` 会按页路由：简单扫描页走 classic，表格、公式和复杂版面走 VL。没有 sidecar 时保持 `none`。
 
 `OCR_ALL_PAGES=true` 时不使用 `pdf-inspector` 分类，直接用 `@hyzyla/pdfium` 的 WASM 页数把整本 PDF 送入 OCR。Node 需要 22+。
 
 使用 `PDF_PARSER=liteparse|opendataloader|mupdf` 且未设置 `ON_SCANNED_PAGES` 时，默认 `skip`，避免空白封面或整页图表让整份文档被拒；需要识别无文本页时显式设置 `ocr`。
+
+### VLM 整页 OCR
+
+`OCR_PROVIDER=vlm` 用视觉模型直接读整页，不再走传统 OCR。Node 渲染指定页为 JPEG，发给 OpenAI 兼容的 `/v1/chat/completions`，返回页级 Markdown。
+
+```bash
+OCR_PROVIDER=vlm
+VLM_BASE_URL=http://127.0.0.1:3425/v1
+VLM_API_KEY=magpie
+VLM_MODEL=qwen-token-plan/deepseek-v4.1-flash-1017
+VLM_DPI=150
+VLM_MAX_TOKENS=8192
+VLM_REASONING_EFFORT=low
+
+ON_SCANNED_PAGES=ocr
+# 或整本都走 VLM：
+# OCR_ALL_PAGES=true
+```
+
+行为：
+
+- 只渲染 `pagesNeedingOcr` 指定的页；`OCR_ALL_PAGES=true` 时渲染整本。
+- `max_tokens` 低于 8192 时，密集表格页可能把预算花在 reasoning 上并返回空/截断。遇到 `finish_reason=length` 会自动翻倍到 16384 重试一次。
+- 配置了 `OCR_CLASSIC_URL` 或 `OCR_VL_URL` 时，VLM 失败的页会回退到 classic/VL；回退也失败才抛 `OCR_FAILED`。
+- 远程模型会把页面图片发出去。本地优先场景请把 `VLM_BASE_URL` 指向本机 Ollama/LM Studio/自建 VLM。
+- 实测 DeepSeek V4.1 Flash 1017：简单页约 5 秒、表格页约 11 秒、双栏论文约 12 秒、图表页约 20 秒；约 `$0.0016/页`。详见 [vlm-ocr-spike.md](vlm-ocr-spike.md)。
+- 这是生成式转录，不是确定性 OCR。需要固定模型和 prompt，并对数字、表格关系做抽查。
 
 ### LiteParse / OCRia
 

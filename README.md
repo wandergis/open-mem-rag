@@ -126,6 +126,7 @@ flowchart LR
 
 - 扫描件 OCR 需要单独部署 sidecar；未部署时返回 `OCR_REQUIRED` 和页码。
 - `PDF_PARSER=opendataloader` 需要 Java 11+ 和额外 npm 包；`PDF_PARSER=mupdf` 需要 Python + PyMuPDF，许可证为 AGPL-3.0 或商业许可。
+- `OCR_PROVIDER=vlm` 会把指定页面渲染成图片发给视觉模型；远程模型有隐私和按页成本，默认仍走本地 OCR。
 - 不做多租户连接池、认证、计费、审计；这些属于集成方。
 - SQLite 单实例；多副本需要按租户分片或替换共享存储。
 - 示例上传会读入内存，任务状态存在进程内；生产需要持久队列和流式上传。

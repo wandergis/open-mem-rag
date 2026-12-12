@@ -51,7 +51,8 @@ flowchart TB
 | `core/ingest.ts` | 格式路由、PDF 扫描页策略、全页 OCR 合并、去重、入库 |
 | `core/pdf.ts` | 懒加载 `pdf-inspector`，平台不可用时返回 `null` |
 | `core/pdfium.ts` | PDFium WASM 页数、按页文本、Skia/PDF 识别 |
-| `core/ocr.ts` | OCR provider、HTTP sidecar 客户端、classic/VL 路由、并发队列与回退 |
+| `core/ocr.ts` | OCR provider、HTTP sidecar 客户端、classic/VL/VLM 路由、并发队列与回退 |
+| `adapters/vlm-ocr.ts` | VLM 整页 OCR：PDFium 渲染 JPEG、OpenAI 兼容视觉模型、重试与 classic/VL 回退 |
 | `core/errors.ts` | `RagError` 错误码与默认消息 |
 | `core/normalize.ts` | 去除 `<u>`、合并拆分标题、清理空白 |
 | `core/chunker.ts` | 标题面包屑、表格保护、递归切分、重叠 |
@@ -217,6 +218,18 @@ PDF 页
 ```
 
 Node 侧仍使用 `HttpOcrProvider`，只是 `OCR_VL_URL` 指向 8082。复杂表格、公式和双栏由 `RoutingOcrProvider` 路由到 VL。
+
+## VLM OCR
+
+`OCR_PROVIDER=vlm` 使用 `VlmOcrProvider`：
+
+1. 只渲染 `pagesNeedingOcr` 指定的页，或 `OCR_ALL_PAGES=true` 时渲染整本。
+2. PDFium WASM 按 150 DPI（可配）渲染，`jpeg-js` 编码为 JPEG，最长边默认限制 1800。
+3. 通过 OpenAI 兼容 `/v1/chat/completions` 发送图片和转录 prompt。
+4. 空输出或 `finish_reason=length` 时提高 `max_tokens` 重试；仍失败则回退到已配置的 classic/VL provider。
+5. 返回页级 Markdown，进入现有 `chunkMarkdown` 和索引流程。
+
+VLM 不进入默认 OCR 路由；`auto` 仍走 classic/VL。原因是远程模型有隐私边界，单页 5–20 秒，并且生成式转录需要固定模型和 prompt。
 
 ## 可选整份 PDF 解析器
 
