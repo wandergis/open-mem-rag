@@ -176,7 +176,6 @@ const rag = createRagModule({
 - 只处理 `pagesNeedingOcr`；整本走 VLM 时设 `ocrAllPages: true`。
 - `maxTokens` 至少 8192；密集表格页 4096 容易被 reasoning 截断。
 - 配置 `classic`/`vl` provider 时，VLM 失败页会回退；没有回退才抛 `OCR_FAILED`。
-- 远程模型会把页面图片发出去。本地优先场景改用 Ollama/LM Studio 的本地视觉模型。
 - 单页 5–20 秒，按页并发受模型端限制；测试数据见 [vlm-ocr-spike.md](vlm-ocr-spike.md)。
 
 需要按需求路由时，把 VLM 接进 `auto`：
@@ -189,7 +188,7 @@ const rag = createRagModule({
   onScannedPages: "ocr",
   ocr: {
     provider: "auto",
-    autoVlm: "fallback",       // fallback | complex | off
+    autoVlm: "complex",        // complex | fallback | off
     routeComplexPages: true,
     classicUrl: process.env.OCR_CLASSIC_URL,
     vlUrl: process.env.OCR_VL_URL,
@@ -203,7 +202,7 @@ const rag = createRagModule({
 });
 ```
 
-`fallback` 让 VLM 只做失败回退；`complex` 让表格/公式/复杂页优先走 VLM；`off` 保持 classic/VL。
+`complex`（默认）让表格/公式/复杂页优先走 VLM；`fallback` 让 VLM 只做失败回退；`off` 保持 classic/VL。
 
 ## OpenAI 兼容网关
 

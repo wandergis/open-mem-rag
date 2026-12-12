@@ -229,7 +229,7 @@ Node 侧仍使用 `HttpOcrProvider`，只是 `OCR_VL_URL` 指向 8082。复杂�
 4. 空输出或 `finish_reason=length` 时提高 `max_tokens` 重试；仍失败则回退到已配置的 classic/VL provider。
 5. 返回页级 Markdown，进入现有 `chunkMarkdown` 和索引流程。
 
-VLM 不进入默认 OCR 路由；`auto` 仍走 classic/VL。设 `OCR_AUTO_VLM=complex` 时复杂页优先 VLM，`fallback` 时只在 classic/VL 失败后使用。原因是远程模型有隐私边界，单页 5–20 秒，并且生成式转录需要固定模型和 prompt。
+`OCR_AUTO_VLM=complex`（默认）时复杂页优先 VLM，`fallback` 只做失败回退，`off` 保持 classic/VL。VLM 需要固定模型和 prompt，并对数字和表格关系做抽查。
 
 页级信号来自三层：
 

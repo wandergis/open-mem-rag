@@ -70,7 +70,6 @@
 
 - 这是生成式转录，不是确定性 OCR。需要 `temperature: 0`、固定 prompt、固定模型版本，并保留每页的模型和 prompt hash。
 - 数字、单位、表格关系仍可能出错；有文本层时可以拿 PDFium/ODL 文本做数值校验，doc7 也单独做了 numeric grounding。
-- 远程网关会把整页图片发出去。本地优先场景需要换成本地视觉模型（Qwen-VL、DeepSeek-OCR、doc7 使用的 qwen3.5-9b 等），或接受明确的隐私边界。
 - 不提供 bbox，只能做到页级引用。
 - 页眉页脚、印章、手写、超小字号仍需单独测试；150 DPI 对这些内容可能不够，doc7 默认 220 DPI。
 
@@ -92,7 +91,7 @@
 5. 页面级重试：空输出、`finish_reason=length`、502 时提高 `max_tokens` 或降低图片尺寸后重试。
 6. 失败页回退到 PaddleOCR classic/VL，不静默丢页。
 
-整份文档都走 VLM 的 `PDF_PARSER=vlm` 可以作为第二阶段，用于纯扫描件或用户明确要求视觉理解的文件；数字版 PDF 继续优先用文本层，成本和确定性更好。
+整份文档都走 VLM 的 `PDF_PARSER=vlm` 可以作为第二阶段，用于纯扫描件或用户明确要求视觉理解的文件；数字版 PDF 继续优先用文本层，结果更确定。
 
 ## 结论
 

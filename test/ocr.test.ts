@@ -122,7 +122,7 @@ describe("OCR provider layer", () => {
     const classic = new FakeOcrProvider("classic");
     const vl = new FakeOcrProvider("vl", { fail: true });
     const vlm = new FakeOcrProvider("vlm");
-    const provider = new RoutingOcrProvider({ classic, vl, vlm });
+    const provider = new RoutingOcrProvider({ classic, vl, vlm, vlmPolicy: "fallback" });
 
     const results = await provider.ocrPages({
       pdf: Buffer.from("pdf"),

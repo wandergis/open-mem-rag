@@ -172,7 +172,7 @@ export class RoutingOcrProvider implements OcrProvider {
     this.vlm = options.vlm;
     this.router = options.router ?? defaultRouter;
     this.fallbackToVl = options.fallbackToVl ?? true;
-    this.vlmPolicy = options.vlmPolicy ?? "fallback";
+    this.vlmPolicy = options.vlmPolicy ?? "complex";
   }
 
   private provider(backend: OcrBackend): OcrProvider | undefined {
@@ -340,7 +340,7 @@ export function createOcrProvider(config: OcrConfig): OcrProvider | null {
     classic,
     vl,
     vlm,
-    vlmPolicy: config.autoVlm ?? "fallback",
+    vlmPolicy: config.autoVlm ?? "complex",
     fallbackToVl: config.fallbackToVl ?? true
   });
 }

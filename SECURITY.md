@@ -45,10 +45,8 @@ reference integrations, not a hardened multi-tenant deployment.
   It is not bundled with this repository. If you expose it as a network
   service, review AGPL obligations or obtain a commercial license before
   enabling `PDF_PARSER=mupdf`.
-- `OCR_PROVIDER=vlm` sends rendered page images to the configured vision model.
-  A remote endpoint receives document content; use a local endpoint or confirm
-  the data boundary before enabling it on private documents. Keep `VLM_API_KEY`
-  in the environment or a secret manager.
+- `VLM_API_KEY` is a model credential; keep it in the environment or a secret
+  manager like other model keys.
 
 ## Dependency overrides
 
