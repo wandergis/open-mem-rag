@@ -127,6 +127,7 @@ RRF 之后重排，失败时保留原顺序。
 | 项目 | 说明 |
 | --- | --- |
 | OCR 质量控制 | classic/VL 的 CER、表格完整率、公式匹配、路由升级率和页面级缓存 |
+| VLM 整页 OCR | DeepSeek V4.1 Flash 1017 在 5 页样本上对表格、双栏论文、扫描件和图表均可用；5–20 秒/页、约 `$0.0016/页`，reasoning token 和远程隐私是成本。先做 20–50 页对比集，再接 `OCR_PROVIDER=vlm`。见 [vlm-ocr-spike.md](vlm-ocr-spike.md) |
 | 认证与租户 | API key/JWT、租户注册、配额、按租户 `dbPath`、文档级 ACL |
 | 持久任务队列 | 入库和记忆写入可恢复，支持取消、重试、进度和失败原因 |
 | 流式上传 | 不把整个文件读进内存；限制大小、页数、MIME 和压缩炸弹 |
@@ -191,4 +192,5 @@ interface OcrProvider {
 - [开发与测试](development.md)
 - [OpenDataLoader PDF spike](opendataloader-spike.md)
 - [PDF bbox 引用测量](pdf-bbox-spike.md)
+- [VLM 整页 OCR spike](vlm-ocr-spike.md)
 - [实施计划](PLAN.md)
