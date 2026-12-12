@@ -109,5 +109,7 @@
 - `max_tokens` 默认 8192；`finish_reason=length` 时翻倍到 16384 重试一次。
 - 配置 classic/VL 时自动回退；没有回退才抛 `OCR_FAILED`。
 - 服务器环境变量入口和模块注入入口都已接好。
+- `OCR_PROVIDER=auto` 支持 `OCR_AUTO_VLM=off|fallback|complex`：简单扫描走 classic，表格/公式/复杂页走 VL 或 VLM，失败按链回退。
+- OpenDataLoader/MuPDF 会返回页级 `hasTable`/`hasFormula` 信号；`OCR_ROUTE_COMPLEX_PAGES=true` 可把带文本层的表格页也送 OCR。
 - `npm run bench:vlm -- <manifest.json> <output-dir>` 可复跑页级对比；manifest 每项是 `{ "pdf": "...", "page": 1, "label": "..." }`。
 - 24 页复测见上文；结果写入 `<output-dir>/results.json`，每页 Markdown 和 PDFium 文本分别保存。

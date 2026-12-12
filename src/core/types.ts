@@ -405,6 +405,8 @@ export interface PdfParseResult {
   pages?: PdfParsedPage[];
   /** 1-indexed pages with no usable text layer. */
   pagesNeedingOcr?: number[];
+  /** Per-page layout hints from the parser, used by the OCR router. */
+  pageSignals?: OcrPageSignal[];
   skippedPages?: number[];
   warnings?: string[];
 }
@@ -431,6 +433,8 @@ export interface OcrConfig {
   fallbackToVl?: boolean;
   /** Send pages with tables/complex layout to OCR even when a text layer exists. */
   routeComplexPages?: boolean;
+  /** `auto` routing preference for VLM: off, fallback after classic/VL, or complex pages first. */
+  autoVlm?: "off" | "fallback" | "complex";
   headers?: Record<string, string>;
   vlm?: VlmOcrConfig;
 }

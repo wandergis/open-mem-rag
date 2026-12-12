@@ -247,76 +247,91 @@ async function extractWithParser(
   const lowPages = [...new Set(parsed.pagesNeedingOcr ?? findLowTextPages(pages))].sort(
     (a, b) => a - b
   );
+  const lowSet = new Set(lowPages);
+  const signalByPage = new Map(
+    (parsed.pageSignals ?? []).map((signal) => [signal.pageNo, signal])
+  );
+  const complexPages =
+    deps.onScannedPages === "ocr" && deps.routeComplexPages
+      ? (parsed.pageSignals ?? [])
+          .filter((signal) => signal.hasTable || signal.hasFormula || signal.isComplex)
+          .map((signal) => signal.pageNo)
+      : [];
+  const ocrPages = [...new Set([...lowPages, ...complexPages])].sort((a, b) => a - b);
   let markdown = parsed.pages?.length ? pagesToMarkdown(pages) : parsed.markdown;
   let skippedPages = [...(parsed.skippedPages ?? [])];
   const warnings = [...(parsed.warnings ?? [])];
 
-  if (lowPages.length > 0) {
-    if (deps.onScannedPages === "reject") {
-      throw new OcrRequiredError(lowPages);
+  if (lowPages.length > 0 && deps.onScannedPages === "reject") {
+    throw new OcrRequiredError(lowPages);
+  }
+
+  if (deps.onScannedPages === "ocr" && ocrPages.length > 0) {
+    if (!deps.ocrProvider) {
+      throw new RagError(
+        "OCR_REQUIRED",
+        "PDF needs OCR but no OCR provider is configured",
+        { pages: ocrPages }
+      );
     }
 
-    if (deps.onScannedPages === "ocr") {
-      if (!deps.ocrProvider) {
-        throw new RagError(
-          "OCR_REQUIRED",
-          "PDF needs OCR but no OCR provider is configured",
-          { pages: lowPages }
-        );
-      }
-
-      const signals: OcrPageSignal[] = lowPages.map((pageNo) => ({
+    const signals: OcrPageSignal[] = ocrPages.map((pageNo) => {
+      const signal = signalByPage.get(pageNo);
+      return {
         pageNo,
-        needsOcr: true,
-        textQuality: "low"
-      }));
-      let results: OcrPageResult[];
-      try {
-        results = await deps.ocrProvider.ocrPages({
-          pdf: data,
-          pages: lowPages,
-          signals
-        });
-      } catch (error) {
-        if (error instanceof RagError) throw error;
-        throw new RagError(
-          "OCR_FAILED",
-          error instanceof Error ? error.message : String(error)
-        );
-      }
-
-      const byPage = new Map(results.map((result) => [result.pageNo, result]));
-      for (const pageNo of lowPages) {
-        if (!byPage.has(pageNo)) {
-          throw new RagError("OCR_FAILED", `OCR returned no content for page ${pageNo}`, {
-            pages: [pageNo]
-          });
-        }
-      }
-
-      const merged = new Map(pages.map((page) => [page.pageNo, page]));
-      for (const pageNo of lowPages) {
-        const ocr = byPage.get(pageNo)!;
-        const pageMarkdown = normalizeMarkdown(ocr.markdown);
-        if (!pageMarkdown) {
-          throw new RagError("OCR_FAILED", `OCR returned empty content for page ${pageNo}`, {
-            pages: [pageNo]
-          });
-        }
-        merged.set(pageNo, { pageNo, markdown: pageMarkdown });
-      }
-
-      markdown = pagesToMarkdown([...merged.values()]);
-      const providers = [...new Set(results.map((result) => result.provider))];
-      if (providers.length > 0) {
-        warnings.push(`OCR: ${providers.join(", ")}`);
-      }
-      skippedPages = [];
-    } else {
-      skippedPages = [...new Set([...skippedPages, ...lowPages])].sort((a, b) => a - b);
-      markdown = pagesToMarkdown(pages.filter((page) => !lowPages.includes(page.pageNo)));
-      warnings.push(`skipped scanned pages: ${lowPages.join(", ")}`);
+        needsOcr: lowSet.has(pageNo),
+        hasTable: signal?.hasTable,
+        hasFormula: signal?.hasFormula,
+        isComplex: signal?.isComplex,
+        textQuality: lowSet.has(pageNo) ? "low" : "good"
+      };
+    });
+    let results: OcrPageResult[];
+    try {
+      results = await deps.ocrProvider.ocrPages({
+        pdf: data,
+        pages: ocrPages,
+        signals
+      });
+    } catch (error) {
+      if (error instanceof RagError) throw error;
+      throw new RagError(
+        "OCR_FAILED",
+        error instanceof Error ? error.message : String(error)
+      );
     }
+
+    const byPage = new Map(results.map((result) => [result.pageNo, result]));
+    for (const pageNo of ocrPages) {
+      if (!byPage.has(pageNo)) {
+        throw new RagError("OCR_FAILED", `OCR returned no content for page ${pageNo}`, {
+          pages: [pageNo]
+        });
+      }
+    }
+
+    const merged = new Map(pages.map((page) => [page.pageNo, page]));
+    for (const pageNo of ocrPages) {
+      const ocr = byPage.get(pageNo)!;
+      const pageMarkdown = normalizeMarkdown(ocr.markdown);
+      if (!pageMarkdown) {
+        throw new RagError("OCR_FAILED", `OCR returned empty content for page ${pageNo}`, {
+          pages: [pageNo]
+        });
+      }
+      merged.set(pageNo, { pageNo, markdown: pageMarkdown });
+    }
+
+    markdown = pagesToMarkdown([...merged.values()]);
+    const providers = [...new Set(results.map((result) => result.provider))];
+    if (providers.length > 0) {
+      warnings.push(`OCR: ${providers.join(", ")}`);
+    }
+    skippedPages = [];
+  } else if (lowPages.length > 0) {
+    skippedPages = [...new Set([...skippedPages, ...lowPages])].sort((a, b) => a - b);
+    markdown = pagesToMarkdown(pages.filter((page) => !lowSet.has(page.pageNo)));
+    warnings.push(`skipped scanned pages: ${lowPages.join(", ")}`);
   }
 
   if (!markdown.trim()) {

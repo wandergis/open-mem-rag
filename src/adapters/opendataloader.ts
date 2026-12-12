@@ -10,7 +10,13 @@ import {
   isSkiaPdf,
   type PdfiumTextPage
 } from "../core/pdfium.js";
-import type { PdfParseRequest, PdfParseResult, PdfParser } from "../core/types.js";
+import type {
+  OcrPageSignal,
+  PdfParsedPage,
+  PdfParseRequest,
+  PdfParseResult,
+  PdfParser
+} from "../core/types.js";
 
 export type OpenDataLoaderConvert = (
   input: string | string[],
@@ -118,6 +124,7 @@ export class OpenDataLoaderParser implements PdfParser {
             markdown: prepared.markdown,
             pages: prepared.pages,
             pagesNeedingOcr: prepared.pagesNeedingOcr,
+            pageSignals: signalsForPages(prepared.pages, prepared.pagesNeedingOcr),
             pageCount: extracted.pageCount,
             skippedPages: [],
             warnings: ["Skia/PDF detected; used PDFium text fallback"]
@@ -159,7 +166,10 @@ export class OpenDataLoaderParser implements PdfParser {
 
       const raw = await readFile(join(directory, markdownFile), "utf8");
       const jsonFile = files.find((file) => file.endsWith(".json"));
-      const pageCount = jsonFile ? await readPageCount(join(directory, jsonFile)) : null;
+      const metadata = jsonFile
+        ? await readOdlMetadata(join(directory, jsonFile))
+        : { pageCount: null, signals: [] };
+      const pageCount = metadata.pageCount;
       if (pageCount && pageCount > request.maxPages) {
         throw new RagError(
           "TOO_MANY_PAGES",
@@ -179,6 +189,11 @@ export class OpenDataLoaderParser implements PdfParser {
           markdown: "",
           pages,
           pagesNeedingOcr: pages.map((page) => page.pageNo),
+          pageSignals: signalsForPages(
+            pages,
+            pages.map((page) => page.pageNo),
+            metadata.signals
+          ),
           pageCount: count || pages.length,
           skippedPages: [],
           warnings: ["OpenDataLoader returned no text; all pages need OCR"]
@@ -189,6 +204,11 @@ export class OpenDataLoaderParser implements PdfParser {
         markdown: prepared.markdown,
         pages: prepared.pages,
         pagesNeedingOcr: prepared.pagesNeedingOcr,
+        pageSignals: signalsForPages(
+          prepared.pages,
+          prepared.pagesNeedingOcr,
+          metadata.signals
+        ),
         pageCount: pageCount ?? prepared.pages.length,
         skippedPages: [],
         warnings: []
@@ -215,12 +235,54 @@ export class OpenDataLoaderParser implements PdfParser {
   }
 }
 
-async function readPageCount(path: string): Promise<number | null> {
+interface OdlJsonElement {
+  type?: string;
+  "page number"?: number;
+}
+
+interface OdlJson {
+  "number of pages"?: number;
+  kids?: OdlJsonElement[];
+}
+
+async function readOdlMetadata(
+  path: string
+): Promise<{ pageCount: number | null; signals: OcrPageSignal[] }> {
   try {
-    const json = JSON.parse(await readFile(path, "utf8")) as Record<string, unknown>;
+    const json = JSON.parse(await readFile(path, "utf8")) as OdlJson;
     const value = Number(json["number of pages"]);
-    return Number.isInteger(value) && value > 0 ? value : null;
+    const pageCount = Number.isInteger(value) && value > 0 ? value : null;
+    const signals = new Map<number, OcrPageSignal>();
+    for (const element of json.kids ?? []) {
+      const pageNo = Number(element["page number"]);
+      if (!Number.isInteger(pageNo) || pageNo < 1) continue;
+      const signal = signals.get(pageNo) ?? { pageNo, needsOcr: false };
+      if (element.type === "table") signal.hasTable = true;
+      if (element.type === "formula") signal.hasFormula = true;
+      signals.set(pageNo, signal);
+    }
+    return {
+      pageCount,
+      signals: [...signals.values()].sort((a, b) => a.pageNo - b.pageNo)
+    };
   } catch {
-    return null;
+    return { pageCount: null, signals: [] };
   }
+}
+
+function signalsForPages(
+  pages: PdfParsedPage[],
+  lowPages: number[],
+  extra: OcrPageSignal[] = []
+): OcrPageSignal[] {
+  const low = new Set(lowPages);
+  const extraByPage = new Map(extra.map((signal) => [signal.pageNo, signal]));
+  return pages
+    .filter((page) => low.has(page.pageNo) || extraByPage.has(page.pageNo))
+    .map((page) => ({
+      ...(extraByPage.get(page.pageNo) ?? { pageNo: page.pageNo }),
+      pageNo: page.pageNo,
+      needsOcr: low.has(page.pageNo),
+      textQuality: low.has(page.pageNo) ? "low" : "good"
+    }));
 }

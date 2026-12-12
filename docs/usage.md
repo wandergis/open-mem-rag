@@ -179,6 +179,31 @@ const rag = createRagModule({
 - 远程模型会把页面图片发出去。本地优先场景改用 Ollama/LM Studio 的本地视觉模型。
 - 单页 5–20 秒，按页并发受模型端限制；测试数据见 [vlm-ocr-spike.md](vlm-ocr-spike.md)。
 
+需要按需求路由时，把 VLM 接进 `auto`：
+
+```ts
+const rag = createRagModule({
+  dbPath: "./data/knowledge.db",
+  embedder,
+  chatModel,
+  onScannedPages: "ocr",
+  ocr: {
+    provider: "auto",
+    autoVlm: "fallback",       // fallback | complex | off
+    routeComplexPages: true,
+    classicUrl: process.env.OCR_CLASSIC_URL,
+    vlUrl: process.env.OCR_VL_URL,
+    vlm: {
+      baseUrl: process.env.VLM_BASE_URL!,
+      apiKey: process.env.VLM_API_KEY,
+      model: process.env.VLM_MODEL!
+    }
+  }
+});
+```
+
+`fallback` 让 VLM 只做失败回退；`complex` 让表格/公式/复杂页优先走 VLM；`off` 保持 classic/VL。
+
 ## OpenAI 兼容网关
 
 任何实现 `/v1/chat/completions` 流式响应的服务都可以替换对话模型，例如 vLLM、LM Studio 或自建网关：

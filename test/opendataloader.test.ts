@@ -29,7 +29,13 @@ describe("OpenDataLoader parser", () => {
         );
         await writeFile(
           join(outputDir, "input.json"),
-          JSON.stringify({ "number of pages": 2 })
+          JSON.stringify({
+            "number of pages": 2,
+            kids: [
+              { type: "table", "page number": 1 },
+              { type: "formula", "page number": 2 }
+            ]
+          })
         );
       }
     });
@@ -47,6 +53,10 @@ describe("OpenDataLoader parser", () => {
     expect(received.markdownPageSeparator).toContain("page:%page-number%");
     expect(result.pageCount).toBe(2);
     expect(result.pagesNeedingOcr).toEqual([2]);
+    expect(result.pageSignals).toEqual([
+      expect.objectContaining({ pageNo: 1, needsOcr: false, hasTable: true }),
+      expect.objectContaining({ pageNo: 2, needsOcr: true, hasFormula: true })
+    ]);
     expect(result.markdown).toContain("**小标题**");
     expect(result.markdown).toContain("第一行第二行");
     expect(result.markdown).not.toContain("####");

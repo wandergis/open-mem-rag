@@ -36,6 +36,26 @@ const parser: PdfParser = {
   }
 };
 
+const complexParser: PdfParser = {
+  name: "fake-complex-parser",
+  async parse() {
+    return {
+      markdown: "<!-- page:1 -->\n这一页有文本层，但包含复杂表格。",
+      pageCount: 1,
+      pages: [
+        {
+          pageNo: 1,
+          markdown: "这一页有文本层，但包含复杂表格。"
+        }
+      ],
+      pagesNeedingOcr: [],
+      pageSignals: [
+        { pageNo: 1, needsOcr: false, hasTable: true, textQuality: "good" }
+      ]
+    };
+  }
+};
+
 function ingestWith(rag: ReturnType<typeof createTestRag>) {
   return rag.ingest({
     filename: "scan.pdf",
@@ -98,6 +118,45 @@ describe("PDF parser page-level OCR", () => {
         true
       );
       const sources = await rag.search("第一页", { topK: 3 });
+      expect(sources.length).toBeGreaterThan(0);
+    } finally {
+      await rag.close();
+    }
+  });
+
+  it("routes complex text pages to OCR only when routeComplexPages=true", async () => {
+    const withoutRouting = new FakeOcrProvider();
+    const ragWithout = createTestRag({
+      pdfParser: complexParser,
+      onScannedPages: "ocr",
+      ocrProvider: withoutRouting
+    });
+    try {
+      await ingestWith(ragWithout);
+      expect(withoutRouting.requests).toHaveLength(0);
+    } finally {
+      await ragWithout.close();
+    }
+
+    const ocr = new FakeOcrProvider();
+    const rag = createTestRag({
+      pdfParser: complexParser,
+      onScannedPages: "ocr",
+      ocrProvider: ocr,
+      ocr: { routeComplexPages: true }
+    });
+    try {
+      const result = await ingestWith(rag);
+
+      expect(ocr.requests[0]?.pages).toEqual([1]);
+      expect(ocr.requests[0]?.signals?.[0]).toMatchObject({
+        pageNo: 1,
+        needsOcr: false,
+        hasTable: true,
+        textQuality: "good"
+      });
+      expect(result.skippedPages).toEqual([]);
+      const sources = await rag.search("OCR 识别内容 1", { topK: 3 });
       expect(sources.length).toBeGreaterThan(0);
     } finally {
       await rag.close();

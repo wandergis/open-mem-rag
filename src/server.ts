@@ -170,6 +170,10 @@ const ocrProviderMode = ["auto", "classic", "vl", "vlm", "none"].includes(
 )
   ? String(process.env.OCR_PROVIDER ?? "none")
   : "none";
+const autoVlmRaw = String(process.env.OCR_AUTO_VLM ?? "fallback");
+const autoVlm = (["off", "fallback", "complex"].includes(autoVlmRaw)
+  ? autoVlmRaw
+  : "fallback") as "off" | "fallback" | "complex";
 const vlmReasoning = String(process.env.VLM_REASONING_EFFORT ?? "low");
 const vlmConfig =
   process.env.VLM_BASE_URL && process.env.VLM_MODEL
@@ -207,6 +211,7 @@ const ocr = {
   maxQueueSize: Number(process.env.OCR_MAX_QUEUE ?? 64),
   fallbackToVl: process.env.OCR_FALLBACK_TO_VL !== "false",
   routeComplexPages: process.env.OCR_ROUTE_COMPLEX_PAGES === "true",
+  autoVlm,
   vlm: vlmConfig
 };
 

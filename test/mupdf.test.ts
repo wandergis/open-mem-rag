@@ -14,7 +14,8 @@ describe("MuPDF parser", () => {
           pages: [
             {
               pageNo: 1,
-              text: "第一行\n第二行，这是一段足够长的正文内容，用于通过低文本页阈值检查。"
+              text: "第一行\n第二行，这是一段足够长的正文内容，用于通过低文本页阈值检查。",
+              tableCount: 1
             },
             { pageNo: 2, text: "" }
           ]
@@ -31,6 +32,10 @@ describe("MuPDF parser", () => {
     expect(receivedTables).toBe(true);
     expect(result.pageCount).toBe(2);
     expect(result.pagesNeedingOcr).toEqual([2]);
+    expect(result.pageSignals).toEqual([
+      expect.objectContaining({ pageNo: 1, needsOcr: false, hasTable: true }),
+      expect.objectContaining({ pageNo: 2, needsOcr: true })
+    ]);
     expect(result.markdown).toContain("第一行第二行");
     expect(result.warnings?.[0]).toContain("AGPL");
   });

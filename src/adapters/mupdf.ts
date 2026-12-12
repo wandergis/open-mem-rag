@@ -68,7 +68,7 @@ def main():
         body = text.strip()
         if tables:
             body = (body + "\n\n" + "\n\n".join(tables)).strip()
-        pages.append({"pageNo": index, "text": body})
+        pages.append({"pageNo": index, "text": body, "tableCount": len(tables)})
     print(json.dumps({"pageCount": doc.page_count, "pages": pages}, ensure_ascii=False))
     doc.close()
 
@@ -80,6 +80,7 @@ if __name__ == "__main__":
 interface MuPdfJsonPage {
   pageNo?: number;
   text?: string;
+  tableCount?: number;
 }
 
 interface MuPdfJson {
@@ -151,11 +152,19 @@ export class MuPdfParser implements PdfParser {
         );
       }
 
+      const tableCounts = new Map<number, number>();
       const pages = (parsed.pages ?? [])
-        .map((page, index) => ({
-          pageNo: Number(page.pageNo ?? index + 1),
-          markdown: page.text ?? ""
-        }))
+        .map((page, index) => {
+          const pageNo = Number(page.pageNo ?? index + 1);
+          const tableCount = Number(page.tableCount ?? 0);
+          if (Number.isInteger(pageNo) && tableCount > 0) {
+            tableCounts.set(pageNo, tableCount);
+          }
+          return {
+            pageNo,
+            markdown: page.text ?? ""
+          };
+        })
         .filter((page) => Number.isInteger(page.pageNo) && page.pageNo > 0)
         .sort((a, b) => a.pageNo - b.pageNo);
       if (pages.length === 0) {
@@ -187,10 +196,23 @@ export class MuPdfParser implements PdfParser {
         this.warned = true;
       }
 
+      const low = new Set(prepared.pagesNeedingOcr);
+      const pageSignals = prepared.pages
+        .filter(
+          (page) => low.has(page.pageNo) || (tableCounts.get(page.pageNo) ?? 0) > 0
+        )
+        .map((page) => ({
+          pageNo: page.pageNo,
+          needsOcr: low.has(page.pageNo),
+          hasTable: (tableCounts.get(page.pageNo) ?? 0) > 0,
+          textQuality: low.has(page.pageNo) ? ("low" as const) : ("good" as const)
+        }));
+
       return {
         markdown: prepared.markdown,
         pages: prepared.pages,
         pagesNeedingOcr: prepared.pagesNeedingOcr,
+        pageSignals,
         pageCount,
         skippedPages: [],
         warnings

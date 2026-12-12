@@ -229,7 +229,15 @@ Node 侧仍使用 `HttpOcrProvider`，只是 `OCR_VL_URL` 指向 8082。复杂�
 4. 空输出或 `finish_reason=length` 时提高 `max_tokens` 重试；仍失败则回退到已配置的 classic/VL provider。
 5. 返回页级 Markdown，进入现有 `chunkMarkdown` 和索引流程。
 
-VLM 不进入默认 OCR 路由；`auto` 仍走 classic/VL。原因是远程模型有隐私边界，单页 5–20 秒，并且生成式转录需要固定模型和 prompt。
+VLM 不进入默认 OCR 路由；`auto` 仍走 classic/VL。设 `OCR_AUTO_VLM=complex` 时复杂页优先 VLM，`fallback` 时只在 classic/VL 失败后使用。原因是远程模型有隐私边界，单页 5–20 秒，并且生成式转录需要固定模型和 prompt。
+
+页级信号来自三层：
+
+- `pdf-inspector`：`pagesNeedingOcr`、`pagesWithTables`、`isComplex`。
+- OpenDataLoader：JSON 元素里的 `table` / `formula` 页级标记。
+- MuPDF：每页 `tableCount`。
+
+`OCR_ROUTE_COMPLEX_PAGES=true` 时，带文本层的表格/复杂页也会进入 OCR 路由；否则文本页保留原解析结果。
 
 ## 可选整份 PDF 解析器
 

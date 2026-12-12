@@ -139,76 +139,138 @@ export class HttpOcrProvider implements OcrProvider {
 export interface RoutingOcrProviderOptions {
   classic?: OcrProvider;
   vl?: OcrProvider;
+  vlm?: OcrProvider;
   router?: OcrRouter;
   fallbackToVl?: boolean;
+  /** off: never use VLM; fallback: only after classic/VL; complex: complex pages first. */
+  vlmPolicy?: "off" | "fallback" | "complex";
 }
 
+type OcrBackend = "classic" | "vl" | "vlm";
+
 /**
- * Route pages between classic OCR and PaddleOCR-VL.
+ * Route pages between classic OCR, PaddleOCR-VL, and VLM OCR.
  *
- * Default policy sends tables, formulas and complex layout to VL, and simple
- * scans to classic OCR. If classic fails, VL can be used as a fallback.
+ * Default policy sends tables, formulas and complex layout to VL, simple scans
+ * to classic OCR, and uses VLM only after the traditional backends fail. The
+ * `complex` policy sends complex pages to VLM first; `off` disables VLM.
  */
 export class RoutingOcrProvider implements OcrProvider {
   private readonly classic?: OcrProvider;
   private readonly vl?: OcrProvider;
+  private readonly vlm?: OcrProvider;
   private readonly router: OcrRouter;
   private readonly fallbackToVl: boolean;
+  private readonly vlmPolicy: "off" | "fallback" | "complex";
 
   constructor(options: RoutingOcrProviderOptions) {
-    if (!options.classic && !options.vl) {
+    if (!options.classic && !options.vl && !options.vlm) {
       throw new Error("RoutingOcrProvider needs at least one backend");
     }
     this.classic = options.classic;
     this.vl = options.vl;
+    this.vlm = options.vlm;
     this.router = options.router ?? defaultRouter;
     this.fallbackToVl = options.fallbackToVl ?? true;
+    this.vlmPolicy = options.vlmPolicy ?? "fallback";
   }
 
-  private route(signal: OcrPageSignal): "classic" | "vl" {
+  private provider(backend: OcrBackend): OcrProvider | undefined {
+    if (backend === "classic") return this.classic;
+    if (backend === "vl") return this.vl;
+    return this.vlm;
+  }
+
+  private route(signal: OcrPageSignal): OcrBackend {
     const preferred = this.router(signal);
-    if (preferred === "vl" || preferred === "vlm") {
-      return this.vl ? "vl" : "classic";
+    const complex = Boolean(signal.hasTable || signal.hasFormula || signal.isComplex);
+
+    if (preferred === "vlm" && this.vlm) return "vlm";
+
+    if (complex) {
+      if (this.vlmPolicy === "complex" && this.vlm) return "vlm";
+      if (this.vl) return "vl";
+      if (this.vlmPolicy !== "off" && this.vlm) return "vlm";
+      if (this.classic) return "classic";
+      return "vlm";
     }
-    return this.classic ? "classic" : "vl";
+
+    if (preferred === "vl" && this.vl) return "vl";
+    if (this.classic) return "classic";
+    if (this.vl) return "vl";
+    return "vlm";
+  }
+
+  private fallbackChain(primary: OcrBackend): OcrBackend[] {
+    const candidates: OcrBackend[] =
+      primary === "classic"
+        ? ["classic", this.fallbackToVl ? "vl" : null, "vlm"]
+            .filter((item): item is OcrBackend => Boolean(item))
+        : primary === "vl"
+          ? ["vl", "vlm", "classic"]
+          : ["vlm", "vl", "classic"];
+    const chain: OcrBackend[] = [];
+    for (const backend of candidates) {
+      if (backend === "vlm" && this.vlmPolicy === "off" && primary !== "vlm") continue;
+      if (!this.provider(backend) || chain.includes(backend)) continue;
+      chain.push(backend);
+    }
+    return chain;
+  }
+
+  private async runChain(
+    pages: number[],
+    chain: OcrBackend[],
+    request: OcrRequest
+  ): Promise<OcrPageResult[]> {
+    let remaining = [...pages];
+    const results: OcrPageResult[] = [];
+    let lastError: unknown;
+
+    for (const backend of chain) {
+      if (remaining.length === 0) break;
+      const provider = this.provider(backend);
+      if (!provider) continue;
+      try {
+        const batch = await provider.ocrPages({ ...request, pages: remaining });
+        results.push(...batch);
+        const returned = new Set(batch.map((result) => result.pageNo));
+        remaining = remaining.filter((pageNo) => !returned.has(pageNo));
+      } catch (error) {
+        lastError = error;
+      }
+    }
+
+    if (remaining.length > 0) {
+      if (lastError instanceof RagError) throw lastError;
+      throw new RagError(
+        "OCR_FAILED",
+        `OCR routing failed for pages ${remaining.join(", ")}`,
+        { pages: remaining }
+      );
+    }
+    return results;
   }
 
   async ocrPages(request: OcrRequest): Promise<OcrPageResult[]> {
     if (request.pages.length === 0) return [];
 
     const signals = new Map(request.signals?.map((signal) => [signal.pageNo, signal]));
-    const groups: Record<"classic" | "vl", number[]> = { classic: [], vl: [] };
+    const groups: Record<OcrBackend, number[]> = {
+      classic: [],
+      vl: [],
+      vlm: []
+    };
     for (const pageNo of request.pages) {
       const signal = signals.get(pageNo) ?? { pageNo, needsOcr: true };
       groups[this.route(signal)].push(pageNo);
     }
 
     const results: OcrPageResult[] = [];
-    if (groups.classic.length > 0) {
-      try {
-        results.push(
-          ...(await this.classic!.ocrPages({
-            ...request,
-            pages: groups.classic
-          }))
-        );
-      } catch (error) {
-        if (!this.fallbackToVl || !this.vl) throw error;
-        results.push(
-          ...(await this.vl.ocrPages({
-            ...request,
-            pages: groups.classic
-          }))
-        );
-      }
-    }
-
-    if (groups.vl.length > 0) {
+    for (const backend of ["classic", "vl", "vlm"] as const) {
+      if (groups[backend].length === 0) continue;
       results.push(
-        ...(await this.vl!.ocrPages({
-          ...request,
-          pages: groups.vl
-        }))
+        ...(await this.runChain(groups[backend], this.fallbackChain(backend), request))
       );
     }
 
@@ -251,9 +313,10 @@ export function createOcrProvider(config: OcrConfig): OcrProvider | null {
         headers: config.headers
       })
     : undefined;
+  const vlm = config.vlm ? new VlmOcrProvider({ ...config.vlm }) : undefined;
 
   if (mode === "vlm") {
-    if (!config.vlm) return null;
+    if (!vlm) return null;
     const fallback =
       classic || vl
         ? new RoutingOcrProvider({
@@ -262,17 +325,24 @@ export function createOcrProvider(config: OcrConfig): OcrProvider | null {
             fallbackToVl: config.fallbackToVl ?? true
           })
         : undefined;
-    return new VlmOcrProvider({ ...config.vlm, fallback });
+    return fallback
+      ? new VlmOcrProvider({ ...config.vlm!, fallback })
+      : vlm;
   }
   if (mode === "classic") return classic ?? null;
   if (mode === "vl") return vl ?? null;
-  if (!classic && !vl) return null;
-  if (classic && !vl) return classic;
-  if (vl && !classic) return vl;
+  if (!classic && !vl && !vlm) return null;
+  if (!classic && !vl) return vlm!;
+  if (!vlm) {
+    if (classic && !vl) return classic;
+    if (vl && !classic) return vl;
+  }
 
   return new RoutingOcrProvider({
     classic,
     vl,
+    vlm,
+    vlmPolicy: config.autoVlm ?? "fallback",
     fallbackToVl: config.fallbackToVl ?? true
   });
 }

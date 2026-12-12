@@ -29,7 +29,8 @@ class FakeOcrProvider implements OcrProvider {
     return request.pages.map((pageNo) => ({
       pageNo,
       markdown: `## ${this.label} page ${pageNo}\n\nOCR 识别内容 ${pageNo}`,
-      provider: this.label === "vl" ? "vl" : "classic"
+      provider:
+        this.label === "vl" ? "vl" : this.label === "vlm" ? "vlm" : "classic"
     }));
   }
 }
@@ -89,6 +90,63 @@ describe("OCR provider layer", () => {
     expect(classic.requests).toHaveLength(1);
     expect(vl.requests[0]?.pages).toEqual([1]);
     expect(results[0]?.provider).toBe("vl");
+  });
+
+  it("routes complex pages to VLM when autoVlm=complex", async () => {
+    const classic = new FakeOcrProvider("classic");
+    const vl = new FakeOcrProvider("vl");
+    const vlm = new FakeOcrProvider("vlm");
+    const provider = new RoutingOcrProvider({
+      classic,
+      vl,
+      vlm,
+      vlmPolicy: "complex"
+    });
+
+    const results = await provider.ocrPages({
+      pdf: Buffer.from("pdf"),
+      pages: [1, 2],
+      signals: [
+        { pageNo: 1, needsOcr: true },
+        { pageNo: 2, needsOcr: true, hasTable: true }
+      ]
+    });
+
+    expect(classic.requests[0]?.pages).toEqual([1]);
+    expect(vl.requests).toHaveLength(0);
+    expect(vlm.requests[0]?.pages).toEqual([2]);
+    expect(results.map((result) => result.provider)).toEqual(["classic", "vlm"]);
+  });
+
+  it("falls complex pages over from VL to VLM", async () => {
+    const classic = new FakeOcrProvider("classic");
+    const vl = new FakeOcrProvider("vl", { fail: true });
+    const vlm = new FakeOcrProvider("vlm");
+    const provider = new RoutingOcrProvider({ classic, vl, vlm });
+
+    const results = await provider.ocrPages({
+      pdf: Buffer.from("pdf"),
+      pages: [2],
+      signals: [{ pageNo: 2, needsOcr: true, hasTable: true }]
+    });
+
+    expect(vl.requests[0]?.pages).toEqual([2]);
+    expect(vlm.requests[0]?.pages).toEqual([2]);
+    expect(results[0]?.provider).toBe("vlm");
+  });
+
+  it("uses VLM when it is the only backend", async () => {
+    const vlm = new FakeOcrProvider("vlm");
+    const provider = new RoutingOcrProvider({ vlm });
+
+    const results = await provider.ocrPages({
+      pdf: Buffer.from("pdf"),
+      pages: [1],
+      signals: [{ pageNo: 1, needsOcr: true }]
+    });
+
+    expect(vlm.requests[0]?.pages).toEqual([1]);
+    expect(results[0]?.provider).toBe("vlm");
   });
 
   it("uses OCR for scanning pages during ingest", async () => {

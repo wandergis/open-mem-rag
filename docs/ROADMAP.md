@@ -34,6 +34,7 @@
 - [x] 可选 MuPDF 解析器：`PDF_PARSER=mupdf`，通过 PyMuPDF 提取按页文本和表格；AGPL/商业许可，外部安装，不随仓库分发。
 - [x] OpenDataLoader 常驻 JVM sidecar：`sidecars/opendataloader/`、`OPENDATALOADER_URL` 和 token 鉴权；44 页白皮书热请求约 0.9 秒，服务端不再每次启动 JVM。
 - [x] VLM 整页 OCR provider：`OCR_PROVIDER=vlm`，PDFium 按页渲染 JPEG、OpenAI 兼容视觉模型、截断/空输出重试、classic/VL 回退；5 页实测表格、双栏论文、扫描件和图表均可用。
+- [x] 页级 OCR 路由：`OCR_PROVIDER=auto` + `OCR_AUTO_VLM=off|fallback|complex`；简单扫描走 classic，表格/公式/复杂页走 VL 或 VLM，失败按链回退。OpenDataLoader/MuPDF 提供 `hasTable` 页级信号，`OCR_ROUTE_COMPLEX_PAGES` 可把带文本层的表格页也送 OCR。
 - [x] Wiki Phase 1：Markdown frontmatter、`[[双链]]`、反向链接、标签、只读笔记页和本地图谱。
 - [x] Wiki Phase 2：`source_notes` 原稿层、来源选择、预览/批准两步生成；`WikiCompiler` 从选中原稿生成带 `sources` 和来源段的页面；Markdown 编辑器原地重建索引并同步原稿；版本历史、行级 diff 和恢复；新建/删除撤销与改名别名保护。
 
