@@ -188,6 +188,7 @@ interface OcrProvider {
 
 ## 相关文档
 
+- [RAG 工程地图](rag-engineering.md)
 - [架构与数据模型](architecture.md)
 - [配置](configuration.md)
 - [HTTP API](api.md)

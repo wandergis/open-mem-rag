@@ -4,6 +4,8 @@
 
 Open Mem RAG 是一个单实例、可嵌入的 Node.js 模块。`src/core/rag.ts` 暴露 `createRagModule()`，把存储、文档入库、检索、对话和记忆串起来。`src/adapters/hono.ts` 与 `src/server.ts` 只是示例 HTTP 层。
 
+高层 RAG 工程判断、主动不做的部分和生产差距见 [RAG 工程地图](rag-engineering.md)。
+
 ```mermaid
 flowchart TB
   subgraph Ingest[文档入库]

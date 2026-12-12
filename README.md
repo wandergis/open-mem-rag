@@ -114,6 +114,7 @@ flowchart LR
 
 ## 文档
 
+- [RAG 工程地图](docs/rag-engineering.md)
 - [架构与数据模型](docs/architecture.md)
 - [配置与环境变量](docs/configuration.md)
 - [模块用法](docs/usage.md)
