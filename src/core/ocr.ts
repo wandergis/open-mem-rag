@@ -313,10 +313,8 @@ export function createOcrProvider(config: OcrConfig): OcrProvider | null {
         headers: config.headers
       })
     : undefined;
-  const vlm = config.vlm ? new VlmOcrProvider({ ...config.vlm }) : undefined;
-
   if (mode === "vlm") {
-    if (!vlm) return null;
+    if (!config.vlm) return null;
     const fallback =
       classic || vl
         ? new RoutingOcrProvider({
@@ -325,12 +323,12 @@ export function createOcrProvider(config: OcrConfig): OcrProvider | null {
             fallbackToVl: config.fallbackToVl ?? true
           })
         : undefined;
-    return fallback
-      ? new VlmOcrProvider({ ...config.vlm!, fallback })
-      : vlm;
+    return new VlmOcrProvider({ ...config.vlm, fallback });
   }
   if (mode === "classic") return classic ?? null;
   if (mode === "vl") return vl ?? null;
+
+  const vlm = config.vlm ? new VlmOcrProvider({ ...config.vlm }) : undefined;
   if (!classic && !vl && !vlm) return null;
   if (!classic && !vl) return vlm!;
   if (!vlm) {

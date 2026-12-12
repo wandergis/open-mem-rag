@@ -36,6 +36,7 @@ function baseOptions(
     model: "vision-model",
     apiKey: "secret",
     maxTokens: 8192,
+    reasoningEffort: "low",
     maxRetries: 1,
     concurrency: 2,
     renderPages: fakeRender,

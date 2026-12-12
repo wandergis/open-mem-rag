@@ -41,7 +41,8 @@ describe("OpenDataLoader sidecar parser", () => {
       body: JSON.stringify({
         markdown:
           "<!-- page:1 -->\n# 标题\n第一行\n第二行，这是一段足够长的正文内容用于测试。",
-        pageCount: 1
+        pageCount: 1,
+        pageSignals: [{ pageNo: 1, hasTable: true }]
       })
     }));
 
@@ -65,6 +66,9 @@ describe("OpenDataLoader sidecar parser", () => {
     expect(result.pageCount).toBe(1);
     expect(result.markdown).toContain("第一行第二行");
     expect(result.pagesNeedingOcr).toEqual([]);
+    expect(result.pageSignals).toEqual([
+      expect.objectContaining({ pageNo: 1, hasTable: true })
+    ]);
     expect(parser.name).toBe("opendataloader-sidecar");
   });
 

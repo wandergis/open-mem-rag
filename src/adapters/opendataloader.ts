@@ -243,6 +243,11 @@ interface OdlJsonElement {
 interface OdlJson {
   "number of pages"?: number;
   kids?: OdlJsonElement[];
+  pageSignals?: Array<{
+    pageNo?: number;
+    hasTable?: boolean;
+    hasFormula?: boolean;
+  }>;
 }
 
 async function readOdlMetadata(
@@ -253,6 +258,16 @@ async function readOdlMetadata(
     const value = Number(json["number of pages"]);
     const pageCount = Number.isInteger(value) && value > 0 ? value : null;
     const signals = new Map<number, OcrPageSignal>();
+
+    for (const signal of json.pageSignals ?? []) {
+      const pageNo = Number(signal.pageNo);
+      if (!Number.isInteger(pageNo) || pageNo < 1) continue;
+      const current = signals.get(pageNo) ?? { pageNo, needsOcr: false };
+      if (signal.hasTable) current.hasTable = true;
+      if (signal.hasFormula) current.hasFormula = true;
+      signals.set(pageNo, current);
+    }
+
     for (const element of json.kids ?? []) {
       const pageNo = Number(element["page number"]);
       if (!Number.isInteger(pageNo) || pageNo < 1) continue;

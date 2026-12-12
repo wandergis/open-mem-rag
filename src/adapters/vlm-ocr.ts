@@ -147,8 +147,10 @@ export class VlmOcrProvider implements OcrProvider {
     this.dpi = options.dpi ?? 150;
     this.maxDimension = options.maxDimension ?? 1800;
     this.maxTokens = options.maxTokens ?? 8192;
-    const effort = options.reasoningEffort ?? "low";
-    this.reasoningEffort = effort !== "none" ? effort : undefined;
+    this.reasoningEffort =
+      options.reasoningEffort && options.reasoningEffort !== "none"
+        ? options.reasoningEffort
+        : undefined;
     this.temperature = options.temperature ?? 0;
     this.timeoutMs = options.timeoutMs ?? 120_000;
     this.maxRetries = Math.max(0, options.maxRetries ?? 1);

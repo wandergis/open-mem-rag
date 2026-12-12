@@ -24,6 +24,7 @@ The request body is the raw PDF. Response:
 {
   "markdown": "<!-- page:1 -->\n...",
   "pageCount": 44,
+  "pageSignals": [{ "pageNo": 9, "hasTable": true }],
   "elapsedMs": 1902,
   "warnings": []
 }

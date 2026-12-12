@@ -196,7 +196,8 @@ const rag = createRagModule({
     vlm: {
       baseUrl: process.env.VLM_BASE_URL!,
       apiKey: process.env.VLM_API_KEY,
-      model: process.env.VLM_MODEL!
+      model: process.env.VLM_MODEL!,
+      reasoningEffort: "low"
     }
   }
 });

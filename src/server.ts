@@ -174,6 +174,11 @@ const autoVlmRaw = String(process.env.OCR_AUTO_VLM ?? "fallback");
 const autoVlm = (["off", "fallback", "complex"].includes(autoVlmRaw)
   ? autoVlmRaw
   : "fallback") as "off" | "fallback" | "complex";
+if (!process.env.ON_SCANNED_PAGES && ocrProviderMode !== "none") {
+  console.warn(
+    "[warn] OCR_PROVIDER is set; set ON_SCANNED_PAGES=ocr to route scanned pages to OCR."
+  );
+}
 const vlmReasoning = String(process.env.VLM_REASONING_EFFORT ?? "low");
 const vlmConfig =
   process.env.VLM_BASE_URL && process.env.VLM_MODEL

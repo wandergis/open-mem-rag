@@ -1,3 +1,4 @@
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -13,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -85,7 +87,7 @@ public final class OpenDataLoaderSidecar {
       Files.write(pdf, body);
       Config config = new Config();
       config.setGenerateMarkdown(true);
-      config.setGenerateJSON(false);
+      config.setGenerateJSON(true);
       config.setGenerateText(false);
       config.setGenerateHtml(false);
       config.setImageOutput(Config.IMAGE_OUTPUT_OFF);
@@ -112,6 +114,7 @@ public final class OpenDataLoaderSidecar {
       Map<String, Object> result = new LinkedHashMap<>();
       result.put("markdown", markdown);
       result.put("pageCount", countPages(markdown));
+      result.put("pageSignals", readPageSignals(findJson(output)));
       result.put("elapsedMs", (System.nanoTime() - started) / 1_000_000);
       result.put("warnings", List.of());
       respond(exchange, 200, result);
@@ -144,6 +147,41 @@ public final class OpenDataLoaderSidecar {
         .filter((path) -> path.getFileName().toString().toLowerCase().endsWith(".md"))
         .findFirst()
         .orElse(null);
+    }
+  }
+
+  private static Path findJson(Path directory) throws IOException {
+    try (var stream = Files.list(directory)) {
+      return stream
+        .filter((path) -> path.getFileName().toString().toLowerCase().endsWith(".json"))
+        .findFirst()
+        .orElse(null);
+    }
+  }
+
+  private static List<Map<String, Object>> readPageSignals(Path jsonPath) {
+    if (jsonPath == null) return List.of();
+    try {
+      JsonNode root = JSON.readTree(jsonPath.toFile());
+      Map<Integer, Map<String, Object>> byPage = new LinkedHashMap<>();
+      for (JsonNode kid : root.path("kids")) {
+        int pageNo = kid.path("page number").asInt(-1);
+        String type = kid.path("type").asText("");
+        if (pageNo < 1 || (!"table".equals(type) && !"formula".equals(type))) {
+          continue;
+        }
+        Map<String, Object> signal = byPage.computeIfAbsent(pageNo, (page) -> {
+          Map<String, Object> item = new LinkedHashMap<>();
+          item.put("pageNo", page);
+          return item;
+        });
+        if ("table".equals(type)) signal.put("hasTable", true);
+        if ("formula".equals(type)) signal.put("hasFormula", true);
+      }
+      return new ArrayList<>(byPage.values());
+    } catch (IOException error) {
+      LOG.log(Level.WARNING, "could not read OpenDataLoader JSON signals", error);
+      return List.of();
     }
   }
 

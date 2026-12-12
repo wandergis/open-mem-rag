@@ -71,9 +71,13 @@ export function createOpenDataLoaderSidecarParser(
       );
     }
 
-    let payload: { markdown?: unknown; pageCount?: unknown };
+    let payload: { markdown?: unknown; pageCount?: unknown; pageSignals?: unknown };
     try {
-      payload = (await response.json()) as { markdown?: unknown; pageCount?: unknown };
+      payload = (await response.json()) as {
+        markdown?: unknown;
+        pageCount?: unknown;
+        pageSignals?: unknown;
+      };
     } catch {
       throw new RagError(
         "MALFORMED_DOCUMENT",
@@ -95,7 +99,8 @@ export function createOpenDataLoaderSidecarParser(
     await writeFile(
       join(outputDir, "input.json"),
       JSON.stringify({
-        "number of pages": Number.isInteger(pageCount) && pageCount > 0 ? pageCount : 0
+        "number of pages": Number.isInteger(pageCount) && pageCount > 0 ? pageCount : 0,
+        pageSignals: Array.isArray(payload.pageSignals) ? payload.pageSignals : []
       })
     );
   };

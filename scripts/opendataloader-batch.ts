@@ -1,4 +1,4 @@
-import { readdir, stat } from "node:fs/promises";
+import { mkdir, readdir, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
@@ -61,9 +61,11 @@ if (!inputArg || !outputArg) {
   }
 
   const started = performance.now();
+  const outputDir = resolve(outputArg);
+  await mkdir(outputDir, { recursive: true });
   try {
     await convert(files, {
-      outputDir: resolve(outputArg),
+      outputDir,
       format: ["markdown", "json"],
       markdownPageSeparator: "\n<!-- page:%page-number% -->\n",
       imageOutput: "off",
@@ -71,7 +73,7 @@ if (!inputArg || !outputArg) {
     });
     const elapsed = performance.now() - started;
     console.log(
-      `converted ${files.length} PDF(s) in ${(elapsed / 1000).toFixed(2)}s with one JVM; output: ${resolve(outputArg)}`
+      `converted ${files.length} PDF(s) in ${(elapsed / 1000).toFixed(2)}s with one JVM; output: ${outputDir}`
     );
   } catch (error) {
     console.error(
