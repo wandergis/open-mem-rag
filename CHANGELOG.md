@@ -12,6 +12,12 @@ while the major version is `0`, minor releases may include breaking changes.
 - Optional OpenDataLoader PDF parser behind `PDF_PARSER=opendataloader`:
   image-free Markdown, page markers, H4–H6 demotion, CJK line merging,
   PDFium fallback for Skia/PDF files, and page-level OCR routing.
+- OpenDataLoader table mode (`OPENDATALOADER_TABLE_METHOD=cluster`) and
+  tagged-PDF structure tree (`OPENDATALOADER_USE_STRUCT_TREE=true`) options.
+- `npm run measure:bbox` to measure chunk-to-bbox coverage on OpenDataLoader
+  output; see `docs/pdf-bbox-spike.md`.
+- `npm run odl:batch` to convert a directory of PDFs with one OpenDataLoader
+  JVM, reusing the Java process across files.
 - Optional MuPDF/PyMuPDF parser behind `PDF_PARSER=mupdf`: page text and
   table extraction through an external Python dependency (AGPL-3.0 or
   commercial; not bundled).

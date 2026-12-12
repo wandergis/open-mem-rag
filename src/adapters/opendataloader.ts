@@ -33,6 +33,10 @@ export interface OpenDataLoaderParserOptions {
   demoteHeadings?: boolean;
   /** Join hard-wrapped CJK lines. */
   mergeCjk?: boolean;
+  /** OpenDataLoader table detection: default border-based or cluster. */
+  tableMethod?: "default" | "cluster";
+  /** Prefer the tagged PDF structure tree when the file has one. */
+  useStructTree?: boolean;
   /** Extra options forwarded to the OpenDataLoader `convert` call. */
   convertOptions?: Record<string, unknown>;
 }
@@ -77,6 +81,8 @@ export class OpenDataLoaderParser implements PdfParser {
   private readonly lowTextThreshold: number;
   private readonly demoteHeadings: boolean;
   private readonly mergeCjk: boolean;
+  private readonly tableMethod?: "default" | "cluster";
+  private readonly useStructTree: boolean;
   private readonly convertOptions: Record<string, unknown>;
 
   constructor(options: OpenDataLoaderParserOptions = {}) {
@@ -86,6 +92,8 @@ export class OpenDataLoaderParser implements PdfParser {
     this.lowTextThreshold = options.lowTextThreshold ?? 20;
     this.demoteHeadings = options.demoteHeadings ?? true;
     this.mergeCjk = options.mergeCjk ?? true;
+    this.tableMethod = options.tableMethod;
+    this.useStructTree = options.useStructTree ?? false;
     this.convertOptions = options.convertOptions ?? {};
   }
 
@@ -129,6 +137,8 @@ export class OpenDataLoaderParser implements PdfParser {
         imageOutput: "off",
         keepLineBreaks: true,
         quiet: true,
+        ...(this.tableMethod ? { tableMethod: this.tableMethod } : {}),
+        ...(this.useStructTree ? { useStructTree: true } : {}),
         ...this.convertOptions
       });
 

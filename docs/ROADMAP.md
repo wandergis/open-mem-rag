@@ -43,16 +43,17 @@
 | Classic OCR 吞吐 | 2 vCPU 下延迟高，公式不可用 | 4 vCPU 或 GPU 复测；公式走 GPU 或 VL |
 | Reranker（暂缓，见备忘） | RRF 只解决召回融合，不能判断最终相关性 | 先等 recall@20 与 recall@6 出现明显差距 |
 | FTS 调优（暂缓，见备忘） | 中文 2 字词、型号、专有名词仍可能召回不稳 | 先等真实型号/编号漏召回 |
-| 引用定位增强（先测量） | PoC 已能跳页和高亮，但依赖文本搜索，扫描件和复杂版式精度有限 | 先测真实 PDF 命中率，再决定是否存坐标 |
+| 引用定位增强（测量完成） | Bbox 测量：真实文档正文覆盖率约 83%，表格和图片页较弱；见 [pdf-bbox-spike.md](pdf-bbox-spike.md)。暂缓数据库和查看器改造 | 触发：审计级引用、段落级高亮，或用户明确要求点击引用高亮原文区域 |
 | 入库任务持久化 | 进程重启会丢失任务状态 | 任务落 SQLite，重启后继续或明确失败，可查询进度 |
 
 ### 备忘：暂缓项与触发条件（2026-12-09）
 
 **引用定位**
 
-- 下一步先测 10–20 份真实 PDF 的搜索定位命中率，目标 >90%；达不到再考虑坐标。
-- 字符坐标/段落框暂缓。触发条件：命中率 <80%、审计级引用、扫描件必须精确高亮到段落或单元格。实现需要 OCR sidecar 返回版面框、入库时映射 Markdown 切片、扩展数据库和迁移旧文档。
-- anydoc 兜底 PDF 的页码补齐优先于坐标：可以用 PDFium 按页文本建立 page mapping，成本更低。
+- Bbox 测量已完成：12 份 PDF 中正文覆盖率约 83%，国务院白皮书 100%，进出口银行 78.3%，人大课件 60.7%。详见 [pdf-bbox-spike.md](pdf-bbox-spike.md)。
+- 结论：bbox 适合作为可选精度层，不能替代页码和文本搜索。表格 chunk 命中较弱（碳市场 0/4、数字贸易 13/19），图片页和 OCR 页仍要靠页码兜底。
+- 字符坐标/段落框暂缓。触发条件：审计级引用、用户明确要求段落级高亮，或扫描件必须精确高亮到段落或单元格。实现需要 `PdfParseResult.blocks`、`doc_chunks.bbox`、`Source.bboxes`、查看器高亮层和旧库迁移。
+- Chrome/Skia PDF 的页码补齐已通过 PDFium 文本兜底实现；anydoc 兜底路径仍无页码，后续可用 PDFium 按页文本建立映射。
 - 文件端点接入产品前补鉴权和文档级权限；整文件读内存改成流式或 Range 响应。
 - EmbedPDF 保持懒加载。当前 viewer chunk 约 103 KB gzip，PDFium WASM 约 3.2 MB gzip；升级时关注包体积和移动端内存。
 
@@ -188,4 +189,5 @@ interface OcrProvider {
 - [HTTP API](api.md)
 - [开发与测试](development.md)
 - [OpenDataLoader PDF spike](opendataloader-spike.md)
+- [PDF bbox 引用测量](pdf-bbox-spike.md)
 - [实施计划](PLAN.md)

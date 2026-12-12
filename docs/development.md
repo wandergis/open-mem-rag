@@ -28,7 +28,7 @@ sidecars/      # classic OCR 与 PaddleOCR-VL sidecar
 test/          # 离线测试与 fixtures
 eval/          # 中文检索与追问改写评估集
 docs/          # 架构、配置、API、用法与计划
-scripts/       # 冒烟测试、完整 E2E、Wiki 回填
+scripts/       # 冒烟测试、完整 E2E、Wiki 回填、PDF 批处理与 bbox 测量
 ```
 
 各核心模块的职责见 [architecture.md](architecture.md#模块边界)。
@@ -47,6 +47,8 @@ scripts/       # 冒烟测试、完整 E2E、Wiki 回填
 | `npm start` | 运行 `dist/server.js` |
 | `npm run smoke:magpie` | Magpie LLM 冒烟，HashEmbedder |
 | `npm run smoke:liteparse` | LiteParse/OCRia 解析单个 PDF，打印耗时与预览 |
+| `npm run measure:bbox` | 测量 OpenDataLoader 输出中 chunk 到 bbox 的映射覆盖率 |
+| `npm run odl:batch` | 用一个 JVM 批量转换目录内 PDF，输出 Markdown + JSON |
 | `npm run wiki:backfill` | 从已保存的 Markdown 原文补建 Wiki 笔记和双链 |
 | `npm run smoke:full` | bge-m3 + Magpie + mem0 完整 E2E |
 

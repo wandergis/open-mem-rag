@@ -10,6 +10,8 @@ describe("OpenDataLoader parser", () => {
   it("disables images, keeps line breaks, and post-processes Markdown", async () => {
     let received: Record<string, unknown> = {};
     const parser = new OpenDataLoaderParser({
+      tableMethod: "cluster",
+      useStructTree: true,
       convert: async (_input, options) => {
         received = options;
         const outputDir = String(options.outputDir);
@@ -40,6 +42,8 @@ describe("OpenDataLoader parser", () => {
 
     expect(received.imageOutput).toBe("off");
     expect(received.keepLineBreaks).toBe(true);
+    expect(received.tableMethod).toBe("cluster");
+    expect(received.useStructTree).toBe(true);
     expect(received.markdownPageSeparator).toContain("page:%page-number%");
     expect(result.pageCount).toBe(2);
     expect(result.pagesNeedingOcr).toEqual([2]);

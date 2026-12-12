@@ -146,9 +146,9 @@ P0 已实现，P1 留作后续。按成本排序：
 
 ### P1：需要额外对比
 
-1. **批量转换**：入库队列一次交给 `convert(files[])`，共用 JVM；当前示例服务仍按请求转换，单文件 0.4–1.1 秒主要是启动开销。
+1. **批量转换**：已提供 `npm run odl:batch -- <目录> <输出目录>`，一次 `convert(files[])` 共用 JVM；示例服务上传仍按请求转换，单文件 0.4–1.1 秒主要是启动开销。
 2. **表格**：先试 `tableMethod: "cluster"`。eximbank 财务摘要能恢复顶部两行表，但完整表格仍不够；复杂表格继续用 ODL hybrid 或 PaddleOCR PP-StructureV3。两者应在同一批表格页上比较。
-3. **Bbox 引用**：ODL JSON 已有 `page number` 和 `bounding box`。要把 bbox 落到 chunk，需要扩展 `Source` 和数据库结构，单独做。
+3. **Bbox 引用**：ODL JSON 已有 `page number` 和 `bounding box`。已完成可映射性测量：正文覆盖率约 83%，见 [pdf-bbox-spike.md](pdf-bbox-spike.md)；暂不进入数据库和查看器改造。要把 bbox 落到 chunk，需要扩展 `Source` 和数据库结构，单独做。
 4. **标题层级**：tagged PDF 可以试 `useStructTree`；本次样本没有收益，保持默认启发式。
 
 ### MuPDF 要不要上

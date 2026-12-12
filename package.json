@@ -71,6 +71,8 @@
     "eval:rewrite:real": "tsx eval/run-rewrite.ts --embedder ollama --live --chat-provider openai --rewrite-timeout 3000",
     "smoke:magpie": "tsx scripts/magpie-smoke.ts",
     "smoke:liteparse": "tsx scripts/liteparse-smoke.ts",
+    "measure:bbox": "tsx scripts/measure-bbox.ts",
+    "odl:batch": "tsx scripts/opendataloader-batch.ts",
     "wiki:backfill": "tsx scripts/backfill-wiki.ts",
     "smoke:full": "tsx scripts/full-e2e.ts",
     "clean": "rm -rf dist coverage"

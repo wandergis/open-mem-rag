@@ -112,7 +112,11 @@ if (pdfParserMode === "liteparse") {
     timeoutMs: Number(process.env.LITEPARSE_TIMEOUT_MS ?? 300_000)
   });
 } else if (pdfParserMode === "opendataloader") {
-  pdfParser = new OpenDataLoaderParser();
+  pdfParser = new OpenDataLoaderParser({
+    tableMethod:
+      process.env.OPENDATALOADER_TABLE_METHOD === "cluster" ? "cluster" : undefined,
+    useStructTree: process.env.OPENDATALOADER_USE_STRUCT_TREE === "true"
+  });
   console.warn(
     "[warn] PDF_PARSER=opendataloader requires Java 11+ and @opendataloader/pdf; install both separately."
   );

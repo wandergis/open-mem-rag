@@ -26,6 +26,8 @@
 | `MUPDF_PYTHON` | `python3` | 安装 PyMuPDF 的 Python 可执行文件 |
 | `MUPDF_TABLES` | `true` | 用 PyMuPDF `find_tables()` 提取表格 |
 | `MUPDF_TIMEOUT_MS` | `300000` | 整份 PDF 的 MuPDF 超时 |
+| `OPENDATALOADER_TABLE_METHOD` | `default` | `default` 或 `cluster`；复杂表格可试 cluster |
+| `OPENDATALOADER_USE_STRUCT_TREE` | `false` | tagged PDF 优先使用结构树 |
 | `ON_SCANNED_PAGES` | `reject` | `reject`、`skip` 或 `ocr` |
 | `OCR_ALL_PAGES` | `false` | 全页 OCR，跳过原生 PDF 分类；页数用 PDFium WASM 读取 |
 
@@ -83,7 +85,9 @@ PDF_PARSER=opendataloader
 - 中文硬换行会合并，表格和列表保持原样。
 - `Producer: Skia/PDF` 的 Chrome 打印件走 PDFium 文本兜底，避免 CJK 兼容字符；需要表格结构时可改用 `PDF_PARSER=native`（anydoc，代价是没有页码）或 `PDF_PARSER=mupdf`（AGPL/商业依赖）。
 - 小于 20 个可见字符的页会标记为需要 OCR，交给 `ON_SCANNED_PAGES` 和现有 OCR provider 处理。
-- 入库时按文件单独转换；批量队列可以共用 JVM，但当前示例服务按请求转换。
+- `OPENDATALOADER_TABLE_METHOD=cluster` 可尝试无边框/复杂表格；默认 `default` 更快。
+- tagged PDF 可设 `OPENDATALOADER_USE_STRUCT_TREE=true`，优先使用 PDF 自带结构树；结构树质量差时保持默认。
+- 入库时按文件单独转换；批量离线转换可用 `npm run odl:batch -- <目录> <输出目录>`，共用一次 JVM。示例服务的上传仍按请求转换。
 
 许可证：OpenDataLoader 代码 Apache-2.0；Java 运行时另装。
 
