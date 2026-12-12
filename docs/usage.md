@@ -204,6 +204,8 @@ const rag = createRagModule({
 
 `complex`（默认）让表格/公式/复杂页优先走 VLM；`fallback` 让 VLM 只做失败回退；`off` 保持 classic/VL。
 
+没有单独的 VLM 配置时，`CHAT_PROVIDER=openai|magpie` 会复用主问答的 base URL、key 和 model。主模型必须支持 image 输入；纯文本模型仍然需要单独设置 `VLM_MODEL`。
+
 ## OpenAI 兼容网关
 
 任何实现 `/v1/chat/completions` 流式响应的服务都可以替换对话模型，例如 vLLM、LM Studio 或自建网关：

@@ -180,12 +180,20 @@ if (!process.env.ON_SCANNED_PAGES && ocrProviderMode !== "none") {
   );
 }
 const vlmReasoning = String(process.env.VLM_REASONING_EFFORT ?? "low");
+const chatUsesOpenAi = chatProvider === "openai" || chatProvider === "magpie";
+const reusedVlmModel = process.env.OPENAI_MODEL || process.env.MAGPIE_MODEL;
+const vlmBaseUrl =
+  process.env.VLM_BASE_URL || (chatUsesOpenAi ? openAiBaseUrl : undefined);
+const vlmModel =
+  process.env.VLM_MODEL || (chatUsesOpenAi ? reusedVlmModel : undefined);
+const vlmApiKey =
+  process.env.VLM_API_KEY || (chatUsesOpenAi ? openAiApiKey : undefined);
 const vlmConfig =
-  process.env.VLM_BASE_URL && process.env.VLM_MODEL
+  vlmBaseUrl && vlmModel
     ? {
-        baseUrl: process.env.VLM_BASE_URL,
-        apiKey: process.env.VLM_API_KEY || undefined,
-        model: process.env.VLM_MODEL,
+        baseUrl: vlmBaseUrl,
+        apiKey: vlmApiKey || undefined,
+        model: vlmModel,
         dpi: Number(process.env.VLM_DPI ?? 150),
         maxDimension: Number(process.env.VLM_MAX_DIMENSION ?? 1800),
         maxTokens: Number(process.env.VLM_MAX_TOKENS ?? 8192),
@@ -202,8 +210,11 @@ const vlmConfig =
     : undefined;
 if (ocrProviderMode === "vlm" && !vlmConfig) {
   console.warn(
-    "[warn] OCR_PROVIDER=vlm requires VLM_BASE_URL and VLM_MODEL; OCR will be disabled."
+    "[warn] OCR_PROVIDER=vlm requires VLM_BASE_URL/VLM_MODEL, or a multimodal OPENAI_MODEL/MAGPIE_MODEL; OCR will be disabled."
   );
+}
+if (vlmConfig) {
+  console.warn(`[info] VLM OCR: ${vlmConfig.model} at ${vlmConfig.baseUrl}`);
 }
 const ocr = {
   provider: ocrProviderMode as "auto" | "classic" | "vl" | "vlm" | "none",

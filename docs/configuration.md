@@ -49,9 +49,9 @@
 | `OCR_FALLBACK_TO_VL` | `true` | classic 失败时回退 VL |
 | `OCR_ROUTE_COMPLEX_PAGES` | `false` | 文本页含表格/复杂版面时也送 OCR |
 | `OCR_AUTO_VLM` | `complex` | `auto` 模式下 VLM 策略：`complex`、`fallback` 或 `off` |
-| `VLM_BASE_URL` | 空 | OpenAI 兼容 VLM 地址，例如 `http://127.0.0.1:3425/v1` |
-| `VLM_API_KEY` | 空 | VLM API key |
-| `VLM_MODEL` | 空 | 视觉模型 ID，例如 `qwen-token-plan/deepseek-v4.1-flash-1017` |
+| `VLM_BASE_URL` | 空 | OpenAI 兼容 VLM 地址；openai/magpie 模式下留空则复用 `OPENAI_BASE_URL` |
+| `VLM_API_KEY` | 空 | VLM API key；留空则复用 `OPENAI_API_KEY` |
+| `VLM_MODEL` | 空 | 视觉模型 ID；留空则复用 `OPENAI_MODEL`/`MAGPIE_MODEL`，该模型必须支持 image |
 | `VLM_DPI` | `150` | 页面渲染分辨率 |
 | `VLM_MAX_DIMENSION` | `1800` | 图片最长边上限 |
 | `VLM_MAX_TOKENS` | `8192` | 单页输出上限；密集页可给 12288 |
@@ -74,6 +74,21 @@
 | 只有 VLM 可用 | VLM |
 
 `OCR_AUTO_VLM=complex`（默认）时表格/公式/复杂页优先 VLM；`fallback` 让 VLM 只做失败回退；`off` 时 `auto` 不使用 VLM。
+
+不同链路的性价比：
+
+| 链路 | 适合 | 速度/成本 | 依赖 |
+| --- | --- | --- | --- |
+| 文本层 | 数字版正文、标题、表格文本 | 毫秒级，结果确定 | 无 |
+| classic OCR | 简单扫描件、票据、打印体 | 2 vCPU 实测约 40–65 秒/页；无按页 API 费用 | classic sidecar、模型下载 |
+| VL OCR | 表格、公式、复杂版面 | 取决于 llama-server/GPU，通常比 CPU classic 快 | PaddleOCR-VL sidecar/model |
+| VLM OCR | 图表、手写、复杂版式，或没有 VL OCR 时 | 5–20 秒/页，DeepSeek Flash 约 `$0.00175/页` | 任意 OpenAI 兼容多模态模型，可复用主问答模型 |
+
+VLM 端点会收到页面图片；端点在本机还是远程由部署决定。
+
+没有 PaddleOCR-VL 时，VLM 是最容易接入的复杂页方案。`CHAT_PROVIDER=openai|magpie` 且 `OPENAI_MODEL`/`MAGPIE_MODEL` 支持 `image` 输入时，`VLM_*` 留空会自动复用同一个 base URL、key 和 model；主问答模型是纯文本时单独设置 `VLM_MODEL`。
+
+CPU-only 且没有 VL sidecar 时，VLM 往往比 classic 更快，也不需要额外部署 OCR 模型；代价是按图片/输出 token 计费。有 GPU 或已部署 VL 时，VL 通常更便宜。
 
 `OCR_ROUTE_COMPLEX_PAGES=true` 会让带文本层的表格页也进入 OCR 路由。OpenDataLoader 和 MuPDF 会从 JSON 里提供 `hasTable`/`hasFormula` 页级信号；`pdf-inspector` 路径使用 `pagesWithTables`/`isComplex`。
 
@@ -99,6 +114,20 @@ VLM_REASONING_EFFORT=low
 
 ON_SCANNED_PAGES=ocr
 # 整本都走 VLM 时改用 OCR_PROVIDER=vlm + OCR_ALL_PAGES=true
+```
+
+复用主问答的多模态模型：
+
+```bash
+CHAT_PROVIDER=openai
+OPENAI_BASE_URL=http://127.0.0.1:3425/v1
+OPENAI_API_KEY=magpie
+OPENAI_MODEL=your-multimodal-model   # 必须支持 image
+
+OCR_PROVIDER=auto
+OCR_AUTO_VLM=complex
+ON_SCANNED_PAGES=ocr
+# VLM_BASE_URL / VLM_API_KEY / VLM_MODEL 留空，自动复用上面的 OPENAI_*
 ```
 
 行为：
