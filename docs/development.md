@@ -24,7 +24,7 @@ src/
   adapters/    # Ollama、OpenAI 兼容网关、Hono、LiteParse
   server.ts    # 示例 HTTP 服务
 web/           # React + Vite 工作台
-sidecars/      # classic OCR 与 PaddleOCR-VL sidecar
+sidecars/      # classic OCR、PaddleOCR-VL 与 OpenDataLoader sidecar
 test/          # 离线测试与 fixtures
 eval/          # 中文检索与追问改写评估集
 docs/          # 架构、配置、API、用法与计划
@@ -32,6 +32,8 @@ scripts/       # 冒烟测试、完整 E2E、Wiki 回填、PDF 批处理与 bbox
 ```
 
 各核心模块的职责见 [architecture.md](architecture.md#模块边界)。
+
+OpenDataLoader sidecar 的单元测试用本地 HTTP mock，不需要 Java。真实镜像构建和健康检查见 `sidecars/opendataloader/README.md`。
 
 ## 脚本
 
@@ -64,6 +66,7 @@ scripts/       # 冒烟测试、完整 E2E、Wiki 回填、PDF 批处理与 bbox
 | `test/ocr.test.ts` | OCR 路由、classic/VL 回退、HTTP provider 并发、全页 OCR、入库合并 |
 | `test/liteparse.test.ts` | LiteParse JSON 映射、CLI 调用、注入 PDF parser 入库 |
 | `test/opendataloader.test.ts` | OpenDataLoader 选项、PDFium 兜底、标题降级、空页检测 |
+| `test/opendataloader-sidecar.test.ts` | sidecar HTTP 契约、鉴权头、选项转发、错误映射 |
 | `test/mupdf.test.ts` | MuPDF JSON 映射、表格开关、空页检测 |
 | `test/pdf-markdown.test.ts` | 页面拆分、CJK 行合并、H4–H6 降级、表格换行清理 |
 | `test/pdfium-text.test.ts` | Skia/PDF 识别、PDFium 按页文本、CJK 兼容字符 |

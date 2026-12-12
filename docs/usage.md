@@ -133,6 +133,20 @@ const mupdf = new MuPdfParser({ tables: true });
 
 `PDF_PARSER=opendataloader|mupdf` 是示例服务的环境变量入口；作为模块使用时直接注入 `pdfParser`。完整配置见 [配置](configuration.md)。
 
+需要常驻 JVM 时用 sidecar 工厂：
+
+```ts
+import { createOpenDataLoaderSidecarParser } from "open-mem-rag";
+
+const parser = createOpenDataLoaderSidecarParser({
+  url: "http://127.0.0.1:8084",
+  token: process.env.OPENDATALOADER_TOKEN,
+  tableMethod: "cluster"
+});
+```
+
+sidecar 的构建和 HTTPS 契约见 `sidecars/opendataloader/README.md`。它只返回原始 Markdown 和页数，后续页面拆分、标题降级、CJK 合并和 OCR 检测与本地解析器共用。
+
 ## OpenAI 兼容网关
 
 任何实现 `/v1/chat/completions` 流式响应的服务都可以替换对话模型，例如 vLLM、LM Studio 或自建网关：

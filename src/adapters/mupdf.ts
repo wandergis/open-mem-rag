@@ -178,12 +178,6 @@ export class MuPdfParser implements PdfParser {
         demoteHeadings: this.demoteHeadings,
         lowTextThreshold: this.lowTextThreshold
       });
-      if (!prepared.markdown.trim()) {
-        throw new RagError(
-          "EMPTY_DOCUMENT",
-          `MuPDF returned no text for ${request.filename}`
-        );
-      }
 
       const warnings: string[] = [];
       if (!this.warned) {

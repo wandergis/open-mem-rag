@@ -66,6 +66,7 @@ flowchart TB
 | `adapters/ollama.ts` | Ollama embedder 与 `/api/chat` |
 | `adapters/liteparse.ts` | 可选 LiteParse CLI PDF 解析器（OCRia/Tesseract），输出带页码的 Markdown |
 | `adapters/opendataloader.ts` | 可选 OpenDataLoader 解析器：关闭图片、页码、标题降级、CJK 行合并、Skia/PDF 走 PDFium、空页 OCR |
+| `adapters/opendataloader-sidecar.ts` | 常驻 OpenDataLoader sidecar 的 HTTP transport，复用同一套后处理 |
 | `adapters/mupdf.ts` | 可选 MuPDF/PyMuPDF 解析器：按页文本与表格，外部 Python 依赖，AGPL/商业许可 |
 | `core/pdf-markdown.ts` | 页面拆分、CJK 行合并、H4–H6 降级、空文本页检测 |
 | `adapters/openai.ts` | OpenAI 兼容 `/v1/chat/completions`，接 Magpie/vLLM/LM Studio |
@@ -234,6 +235,8 @@ Node 侧仍使用 `HttpOcrProvider`，只是 `OCR_VL_URL` 指向 8082。复杂�
 - `ON_SCANNED_PAGES=ocr`：把空文本页交给 `OcrProvider`，再按页码合并。
 
 OpenDataLoader 和 MuPDF 都会做 H4–H6 降级、CJK 行合并和空页检测。OpenDataLoader 遇到 `Producer: Skia/PDF` 时优先用 PDFium 提取文本，避开 Chrome 打印件的 ToUnicode 问题；MuPDF/PyMuPDF 也能修正这类字符，但属于外部 AGPL/商业依赖。
+
+设置 `OPENDATALOADER_URL` 后，`createOpenDataLoaderSidecarParser()` 把 `convert` 换成 HTTP 请求，交给 `sidecars/opendataloader/` 的常驻 JVM。sidecar 只返回原始 Markdown 和页数；页面拆分、标题降级、CJK 合并和 OCR 检测仍由 Node 侧统一处理。sidecar 默认单 worker 串行，多个副本用于并发。
 
 ## 切片
 

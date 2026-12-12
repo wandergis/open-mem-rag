@@ -28,6 +28,9 @@
 | `MUPDF_TIMEOUT_MS` | `300000` | 整份 PDF 的 MuPDF 超时 |
 | `OPENDATALOADER_TABLE_METHOD` | `default` | `default` 或 `cluster`；复杂表格可试 cluster |
 | `OPENDATALOADER_USE_STRUCT_TREE` | `false` | tagged PDF 优先使用结构树 |
+| `OPENDATALOADER_URL` | 空 | 常驻 sidecar 地址，例如 `http://127.0.0.1:8084` |
+| `OPENDATALOADER_TOKEN` | 空 | sidecar bearer token |
+| `OPENDATALOADER_TIMEOUT_MS` | `300000` | sidecar 单次请求超时 |
 | `ON_SCANNED_PAGES` | `reject` | `reject`、`skip` 或 `ocr` |
 | `OCR_ALL_PAGES` | `false` | 全页 OCR，跳过原生 PDF 分类；页数用 PDFium WASM 读取 |
 
@@ -84,10 +87,26 @@ PDF_PARSER=opendataloader
 - 标题只保留 H1–H3，H4–H6 降级为正文，避免切片标题路径过碎。
 - 中文硬换行会合并，表格和列表保持原样。
 - `Producer: Skia/PDF` 的 Chrome 打印件走 PDFium 文本兜底，避免 CJK 兼容字符；需要表格结构时可改用 `PDF_PARSER=native`（anydoc，代价是没有页码）或 `PDF_PARSER=mupdf`（AGPL/商业依赖）。
-- 小于 20 个可见字符的页会标记为需要 OCR，交给 `ON_SCANNED_PAGES` 和现有 OCR provider 处理。
+- 小于 20 个可见字符的页会标记为需要 OCR，交给 `ON_SCANNED_PAGES` 和现有 OCR provider 处理；整份无文本时所有页都会标记，不静默返回空文档。
 - `OPENDATALOADER_TABLE_METHOD=cluster` 可尝试无边框/复杂表格；默认 `default` 更快。
 - tagged PDF 可设 `OPENDATALOADER_USE_STRUCT_TREE=true`，优先使用 PDF 自带结构树；结构树质量差时保持默认。
 - 入库时按文件单独转换；批量离线转换可用 `npm run odl:batch -- <目录> <输出目录>`，共用一次 JVM。示例服务的上传仍按请求转换。
+- 需要常驻 JVM 时使用 `sidecars/opendataloader/`，设置 `OPENDATALOADER_URL` 后 Node 走 HTTP，不再在每次转换时启动 JVM。
+- sidecar 用 `ODL_SIDECAR_TOKEN` 鉴权；Node 侧设置相同的 `OPENDATALOADER_TOKEN`。
+- sidecar 单 worker 串行处理，多个副本用于并发；OpenDataLoader Java API 不保证同一 JVM 内并发安全。
+
+常驻 sidecar：
+
+```bash
+cd sidecars/opendataloader
+docker compose up --build
+
+PDF_PARSER=opendataloader
+OPENDATALOADER_URL=http://127.0.0.1:8084
+OPENDATALOADER_TOKEN=change-me
+```
+
+44 页白皮书首次请求约 1.8 秒，热请求约 0.9 秒；不设置 `OPENDATALOADER_URL` 时仍走 Node SDK，每次转换启动 JVM。
 
 许可证：OpenDataLoader 代码 Apache-2.0；Java 运行时另装。
 

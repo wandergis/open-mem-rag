@@ -1,0 +1,12 @@
+services:
+  opendataloader:
+    build: .
+    ports:
+      - "8084:8084"
+    environment:
+      PORT: "8084"
+      ODL_THREADS: "1"
+      MAX_PDF_BYTES: "104857600"
+      # Set the same value in OPENDATALOADER_TOKEN on the Node side.
+      ODL_SIDECAR_TOKEN: "change-me"
+    restart: unless-stopped

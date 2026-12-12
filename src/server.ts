@@ -6,6 +6,7 @@ import { MuPdfParser } from "./adapters/mupdf.js";
 import { OllamaChatModel, OllamaEmbedder } from "./adapters/ollama.js";
 import { OpenAIChatModel } from "./adapters/openai.js";
 import { OpenDataLoaderParser } from "./adapters/opendataloader.js";
+import { createOpenDataLoaderSidecarParser } from "./adapters/opendataloader-sidecar.js";
 import { createPdfInspector } from "./core/pdf.js";
 import { createRagModule } from "./core/rag.js";
 import type { PdfParser, PublicConfig, QueryRewriteMode } from "./core/types.js";
@@ -104,6 +105,7 @@ if (!configuredOnScannedPages && pdfParserMode !== "native") {
 }
 const liteparseBackend =
   process.env.LITEPARSE_OCR_BACKEND === "tesseract" ? "tesseract" : "ocria-nano";
+let pdfParserLabel: string = pdfParserMode;
 let pdfParser: PdfParser | null = null;
 if (pdfParserMode === "liteparse") {
   pdfParser = new LiteParseParser({
@@ -112,14 +114,29 @@ if (pdfParserMode === "liteparse") {
     timeoutMs: Number(process.env.LITEPARSE_TIMEOUT_MS ?? 300_000)
   });
 } else if (pdfParserMode === "opendataloader") {
-  pdfParser = new OpenDataLoaderParser({
-    tableMethod:
-      process.env.OPENDATALOADER_TABLE_METHOD === "cluster" ? "cluster" : undefined,
-    useStructTree: process.env.OPENDATALOADER_USE_STRUCT_TREE === "true"
-  });
-  console.warn(
-    "[warn] PDF_PARSER=opendataloader requires Java 11+ and @opendataloader/pdf; install both separately."
-  );
+  const tableMethod =
+    process.env.OPENDATALOADER_TABLE_METHOD === "cluster" ? "cluster" : undefined;
+  const useStructTree = process.env.OPENDATALOADER_USE_STRUCT_TREE === "true";
+  const sidecarUrl = process.env.OPENDATALOADER_URL?.trim();
+  if (sidecarUrl) {
+    pdfParser = createOpenDataLoaderSidecarParser({
+      url: sidecarUrl,
+      token: process.env.OPENDATALOADER_TOKEN || undefined,
+      timeoutMs: Number(process.env.OPENDATALOADER_TIMEOUT_MS ?? 300_000),
+      tableMethod,
+      useStructTree
+    });
+    pdfParserLabel = "opendataloader-sidecar";
+    console.warn(`[info] OpenDataLoader sidecar: ${sidecarUrl}`);
+  } else {
+    pdfParser = new OpenDataLoaderParser({
+      tableMethod,
+      useStructTree
+    });
+    console.warn(
+      "[warn] PDF_PARSER=opendataloader requires Java 11+ and @opendataloader/pdf; install both separately."
+    );
+  }
 } else if (pdfParserMode === "mupdf") {
   pdfParser = new MuPdfParser({
     pythonBin: process.env.MUPDF_PYTHON || "python3",
@@ -128,6 +145,14 @@ if (pdfParserMode === "liteparse") {
   });
   console.warn(
     "[warn] PDF_PARSER=mupdf uses PyMuPDF (AGPL-3.0 or commercial). It is an optional external dependency and is not bundled."
+  );
+}
+if (
+  process.env.OPENDATALOADER_URL &&
+  pdfParserMode !== "opendataloader"
+) {
+  console.warn(
+    "[warn] OPENDATALOADER_URL is set but PDF_PARSER is not opendataloader; ignoring it."
   );
 }
 if (pdfParser && liteparseBackend === "tesseract") {
@@ -241,7 +266,7 @@ const publicConfig: PublicConfig = {
   },
   pdf: {
     inspector: Boolean(pdfInspector),
-    parser: pdfParserMode,
+    parser: pdfParserLabel,
     onScannedPages,
     ocr: ocrProviderMode,
     ocrAllPages

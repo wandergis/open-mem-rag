@@ -19,6 +19,12 @@ export {
 export { RagError, OcrRequiredError } from "./core/errors.js";
 export { LiteParseParser, parseLiteParseJson } from "./adapters/liteparse.js";
 export { OpenDataLoaderParser } from "./adapters/opendataloader.js";
+export type {
+  OpenDataLoaderConvert,
+  OpenDataLoaderParserOptions
+} from "./adapters/opendataloader.js";
+export { createOpenDataLoaderSidecarParser } from "./adapters/opendataloader-sidecar.js";
+export type { OpenDataLoaderSidecarOptions } from "./adapters/opendataloader-sidecar.js";
 export { MuPdfParser } from "./adapters/mupdf.js";
 export {
   cleanTableBreaks,

@@ -6,12 +6,13 @@ import { RagError } from "../core/errors.js";
 import { pagesToMarkdown, preparePdfMarkdown } from "../core/pdf-markdown.js";
 import {
   extractPdfiumText,
+  getPdfPageCount,
   isSkiaPdf,
   type PdfiumTextPage
 } from "../core/pdfium.js";
 import type { PdfParseRequest, PdfParseResult, PdfParser } from "../core/types.js";
 
-type Convert = (
+export type OpenDataLoaderConvert = (
   input: string | string[],
   options: Record<string, unknown>
 ) => Promise<unknown>;
@@ -21,8 +22,10 @@ type ExtractText = (
 ) => Promise<{ pageCount: number; pages: PdfiumTextPage[] }>;
 
 export interface OpenDataLoaderParserOptions {
-  /** Injected for tests. Defaults to `@opendataloader/pdf`'s `convert`. */
-  convert?: Convert;
+  /** Injected for tests or for a sidecar transport. */
+  convert?: OpenDataLoaderConvert;
+  /** Short label stored in source-note metadata. */
+  parserName?: string;
   /** Injected for tests. Defaults to PDFium's per-page text extraction. */
   extractText?: ExtractText;
   /** Use PDFium text for Chrome/Skia PDFs instead of OpenDataLoader. */
@@ -41,13 +44,13 @@ export interface OpenDataLoaderParserOptions {
   convertOptions?: Record<string, unknown>;
 }
 
-let cachedConvert: Convert | null = null;
+let cachedConvert: OpenDataLoaderConvert | null = null;
 
-function loadConvert(): Convert {
+function loadConvert(): OpenDataLoaderConvert {
   if (cachedConvert) return cachedConvert;
   try {
     const require = createRequire(import.meta.url);
-    const sdk = require("@opendataloader/pdf") as { convert?: Convert };
+    const sdk = require("@opendataloader/pdf") as { convert?: OpenDataLoaderConvert };
     if (typeof sdk.convert !== "function") {
       throw new Error("the package does not export convert()");
     }
@@ -74,8 +77,8 @@ function loadConvert(): Convert {
  * ToUnicode maps can produce Kangxi radicals in PDFBox-based extractors.
  */
 export class OpenDataLoaderParser implements PdfParser {
-  readonly name = "opendataloader";
-  private readonly convert?: Convert;
+  readonly name: string;
+  private readonly convert?: OpenDataLoaderConvert;
   private readonly extractText: ExtractText;
   private readonly pdfiumFallback: boolean;
   private readonly lowTextThreshold: number;
@@ -86,6 +89,7 @@ export class OpenDataLoaderParser implements PdfParser {
   private readonly convertOptions: Record<string, unknown>;
 
   constructor(options: OpenDataLoaderParserOptions = {}) {
+    this.name = options.parserName ?? "opendataloader";
     this.convert = options.convert;
     this.extractText = options.extractText ?? extractPdfiumText;
     this.pdfiumFallback = options.pdfiumFallback ?? true;
@@ -165,10 +169,20 @@ export class OpenDataLoaderParser implements PdfParser {
 
       const prepared = this.prepare(raw);
       if (!prepared.markdown.trim()) {
-        throw new RagError(
-          "EMPTY_DOCUMENT",
-          `OpenDataLoader returned no text for ${request.filename}`
-        );
+        const count =
+          pageCount ?? (await getPdfPageCount(request.data).catch(() => 1));
+        const pages = Array.from({ length: Math.max(1, count) }, (_, index) => ({
+          pageNo: index + 1,
+          markdown: ""
+        }));
+        return {
+          markdown: "",
+          pages,
+          pagesNeedingOcr: pages.map((page) => page.pageNo),
+          pageCount: count || pages.length,
+          skippedPages: [],
+          warnings: ["OpenDataLoader returned no text; all pages need OCR"]
+        };
       }
 
       return {

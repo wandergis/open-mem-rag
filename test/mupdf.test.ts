@@ -66,6 +66,29 @@ describe("MuPDF parser", () => {
     ).rejects.toMatchObject({ code: "TOO_MANY_PAGES" });
   });
 
+  it("marks every page for OCR when no text is produced", async () => {
+    const parser = new MuPdfParser({
+      run: async () =>
+        JSON.stringify({
+          pageCount: 2,
+          pages: [
+            { pageNo: 1, text: "" },
+            { pageNo: 2, text: "" }
+          ]
+        })
+    });
+
+    const result = await parser.parse({
+      data: pdf,
+      filename: "scan.pdf",
+      maxPages: 10
+    });
+
+    expect(result.markdown).toBe("");
+    expect(result.pageCount).toBe(2);
+    expect(result.pagesNeedingOcr).toEqual([1, 2]);
+  });
+
   it("maps missing Python to OCR_FAILED", async () => {
     const parser = new MuPdfParser({
       run: async () => {

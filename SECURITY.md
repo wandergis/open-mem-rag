@@ -38,6 +38,9 @@ reference integrations, not a hardened multi-tenant deployment.
   not distributed with this repository.
 - The optional OpenDataLoader parser is Apache-2.0 and requires a separately
   installed Java 11+ runtime.
+- The OpenDataLoader sidecar accepts PDFs over HTTP. Keep it on a private
+  network or set `ODL_SIDECAR_TOKEN` and `OPENDATALOADER_TOKEN`. It writes
+  request bodies to a temp directory and removes it after each request.
 - The optional MuPDF/PyMuPDF parser is licensed AGPL-3.0 or Artifex commercial.
   It is not bundled with this repository. If you expose it as a network
   service, review AGPL obligations or obtain a commercial license before

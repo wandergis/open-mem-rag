@@ -18,6 +18,10 @@ while the major version is `0`, minor releases may include breaking changes.
   output; see `docs/pdf-bbox-spike.md`.
 - `npm run odl:batch` to convert a directory of PDFs with one OpenDataLoader
   JVM, reusing the Java process across files.
+- Optional `sidecars/opendataloader/` persistent JVM with
+  `OPENDATALOADER_URL` / `OPENDATALOADER_TOKEN`, avoiding JVM startup on every
+  server upload. The sidecar returns raw Markdown; Node keeps page splitting,
+  heading demotion, CJK merging, and OCR routing.
 - Optional MuPDF/PyMuPDF parser behind `PDF_PARSER=mupdf`: page text and
   table extraction through an external Python dependency (AGPL-3.0 or
   commercial; not bundled).
@@ -40,6 +44,9 @@ while the major version is `0`, minor releases may include breaking changes.
 
 ### Fixed
 
+- Optional PDF parsers now report every page as needing OCR when the whole
+  document has no text, instead of returning `EMPTY_DOCUMENT` and bypassing the
+  OCR routing path.
 - Reject rewrites that merge the previous question into a topic switch.
 - Stop the answer model from incorrectly correcting earlier grounded answers
   when the current turn has different sources.

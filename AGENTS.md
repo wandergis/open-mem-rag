@@ -85,7 +85,8 @@ sidecars/paddleocr-vl/ PaddleOCR-VL sidecar for llama-server
 - `HYBRID_SEARCH=false` must degrade to vector-only retrieval.
 - OCR stays behind `OcrProvider`. Node must not load OCR models. `@hyzyla/pdfium` WASM is used for page counting, Skia/PDF text fallback, and page-level text checks.
 - LiteParse is an optional external CLI (`PDF_PARSER=liteparse`). Do not vendor OCRia weights: LiteParse code is Apache-2.0, but OCRia weights use a separate modified OpenRAIL license.
-- OpenDataLoader is an optional external Java SDK (`PDF_PARSER=opendataloader`, Apache-2.0). Keep it out of default dependencies; load it lazily and fail with a clear install message.
+- OpenDataLoader is an optional external Java SDK (`PDF_PARSER=opendataloader`, Apache-2.0). Keep it out of default dependencies; load it lazily and fail with a clear install message. Set `OPENDATALOADER_URL` to use the persistent JVM sidecar instead; keep its contract page-free and let Node own post-processing and OCR routing.
+- `sidecars/opendataloader/` keeps one JVM and processes requests sequentially. Run multiple replicas for parallelism; do not assume `OpenDataLoaderPDF.processFile()` is thread-safe.
 - MuPDF/PyMuPDF is an optional external Python dependency (`PDF_PARSER=mupdf`, AGPL-3.0 or Artifex commercial). Do not bundle it or make it a default; surface the license in docs and warnings.
 - Original uploads are stored by the example Hono layer in `FILES_DIR/<docId>` (legacy PDFs may be `<docId>.pdf`). Keep the file endpoint behind integration-level auth; do not serve `data/files` as a public static directory.
 - PDF viewing is lazy-loaded (`PdfCitationViewer`). Keep EmbedPDF out of the initial bundle; Markdown/TXT use the text viewer; other formats fall back to download.

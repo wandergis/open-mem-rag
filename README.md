@@ -62,7 +62,7 @@ npm run dev
 
 默认使用 512 维 `bge-small-zh-v1.5`。质量优先时改用 `bge-m3` + `EMBED_DIM=1024`，并换一个 `DB_PATH`。OpenAI 网关、OCR sidecar 和全部环境变量见 [配置](docs/configuration.md)。
 
-默认 PDF 链路是 `pdf-inspector + anydoc`。需要更强版面分析时可选 `PDF_PARSER=opendataloader`（Java 11+ 和 `@opendataloader/pdf`）或 `PDF_PARSER=mupdf`（Python + PyMuPDF，AGPL/商业许可）；扫描件仍走 OCR sidecar。
+默认 PDF 链路是 `pdf-inspector + anydoc`。需要更强版面分析时可选 `PDF_PARSER=opendataloader`（Java 11+ 和 `@opendataloader/pdf`）或 `PDF_PARSER=mupdf`（Python + PyMuPDF，AGPL/商业许可）；扫描件仍走 OCR sidecar。需要常驻 JVM 时设置 `OPENDATALOADER_URL` 并启动 `sidecars/opendataloader/`。
 
 ## 模块用法
 

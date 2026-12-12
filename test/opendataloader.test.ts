@@ -90,4 +90,27 @@ describe("OpenDataLoader parser", () => {
       parser.parse({ data: plainPdf, filename: "long.pdf", maxPages: 2 })
     ).rejects.toMatchObject({ code: "TOO_MANY_PAGES" });
   });
+
+  it("marks every page for OCR when no text is produced", async () => {
+    const parser = new OpenDataLoaderParser({
+      convert: async (_input, options) => {
+        const outputDir = String(options.outputDir);
+        await writeFile(join(outputDir, "input.md"), "");
+        await writeFile(
+          join(outputDir, "input.json"),
+          JSON.stringify({ "number of pages": 2 })
+        );
+      }
+    });
+
+    const result = await parser.parse({
+      data: plainPdf,
+      filename: "scan.pdf",
+      maxPages: 10
+    });
+
+    expect(result.markdown).toBe("");
+    expect(result.pageCount).toBe(2);
+    expect(result.pagesNeedingOcr).toEqual([1, 2]);
+  });
 });

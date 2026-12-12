@@ -32,6 +32,7 @@
 - [x] OpenDataLoader PDF spike：12 份 PDF（9 份真实中文、632 页）复测；ODL 全部可解析，阅读顺序、标题和页码优于 anydoc，anydoc 有 3 份真实文档抛 `needsOcr`；Chrome/Skia 字符映射和空文本页需要守卫。详见 [opendataloader-spike.md](opendataloader-spike.md)。
 - [x] 可选 OpenDataLoader 解析器：`PDF_PARSER=opendataloader`，关闭图片、保留页码、H4–H6 降级、CJK 行合并、Skia/PDF 走 PDFium、空文本页接入 OCR。默认链路不变。
 - [x] 可选 MuPDF 解析器：`PDF_PARSER=mupdf`，通过 PyMuPDF 提取按页文本和表格；AGPL/商业许可，外部安装，不随仓库分发。
+- [x] OpenDataLoader 常驻 JVM sidecar：`sidecars/opendataloader/`、`OPENDATALOADER_URL` 和 token 鉴权；44 页白皮书热请求约 0.9 秒，服务端不再每次启动 JVM。
 - [x] Wiki Phase 1：Markdown frontmatter、`[[双链]]`、反向链接、标签、只读笔记页和本地图谱。
 - [x] Wiki Phase 2：`source_notes` 原稿层、来源选择、预览/批准两步生成；`WikiCompiler` 从选中原稿生成带 `sources` 和来源段的页面；Markdown 编辑器原地重建索引并同步原稿；版本历史、行级 diff 和恢复；新建/删除撤销与改名别名保护。
 
