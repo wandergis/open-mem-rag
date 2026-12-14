@@ -188,8 +188,11 @@ const vlmModel =
   process.env.VLM_MODEL || (chatUsesOpenAi ? reusedVlmModel : undefined);
 const vlmApiKey =
   process.env.VLM_API_KEY || (chatUsesOpenAi ? openAiApiKey : undefined);
+const vlmEnabled =
+  ocrProviderMode === "vlm" ||
+  (ocrProviderMode === "auto" && autoVlm !== "off");
 const vlmConfig =
-  vlmBaseUrl && vlmModel
+  vlmEnabled && vlmBaseUrl && vlmModel
     ? {
         baseUrl: vlmBaseUrl,
         apiKey: vlmApiKey || undefined,
