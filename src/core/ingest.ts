@@ -70,10 +70,15 @@ export async function ingestDocument(
     );
   }
 
+  const contentFormat = formatFromBytes(data);
+  const binary = looksBinary(data);
+  const plainText =
+    isPlainTextDocument(name, input.mime) && !contentFormat && !binary;
+
   const hash = sha256(data);
   const existing = db.getDocByHash(hash);
   if (existing) {
-    if (isPlainTextDocument(name, input.mime)) {
+    if (plainText) {
       const markdown = extractPlainText(data, name).markdown;
       if (!db.getSourceNote(existing.id)) {
         db.upsertSourceNote({
@@ -101,12 +106,25 @@ export async function ingestDocument(
 
   let extracted: ExtractedDocument;
   let sourceParser = "text";
-  if (isPlainTextDocument(name, input.mime)) {
+  if (plainText) {
     extracted = extractPlainText(data, name);
   } else {
-    const format = detectFormat(data, name);
+    if (!contentFormat && binary) {
+      throw new RagError(
+        "UNSUPPORTED_FORMAT",
+        `unsupported binary document: ${name}`
+      );
+    }
+    const format =
+      contentFormat ?? formatFromExtension(extname(name).toLowerCase());
     if (!format) {
       throw new RagError("UNSUPPORTED_FORMAT", `unsupported document format: ${name}`);
+    }
+    if (format === "pdf" && !hasPdfHeader(data)) {
+      throw new RagError(
+        "UNSUPPORTED_FORMAT",
+        `file has a PDF name but its content is not a PDF: ${name}`
+      );
     }
     sourceParser =
       format === "pdf"
@@ -347,10 +365,42 @@ async function extractWithParser(
   };
 }
 
-function detectFormat(data: Buffer, filename: string): AnyDocFormat | null {
-  const fromContent = formatFromBytes(data);
-  if (fromContent) return fromContent;
-  return formatFromExtension(extname(filename).toLowerCase());
+const PDF_HEADER = Buffer.from("%PDF-");
+
+function hasPdfHeader(data: Buffer): boolean {
+  return data.subarray(0, 1024).includes(PDF_HEADER);
+}
+
+/** Avoid decoding a renamed binary file as UTF-8 text. */
+function looksBinary(data: Buffer): boolean {
+  if (
+    (data[0] === 0xff && data[1] === 0xfe) ||
+    (data[0] === 0xfe && data[1] === 0xff)
+  ) {
+    return false;
+  }
+  const sample = data.subarray(0, 64 * 1024);
+  if (sample.includes(0)) return true;
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(sample);
+    let control = 0;
+    for (const char of text) {
+      const code = char.codePointAt(0)!;
+      if (
+        code < 0x20 &&
+        char !== "\n" &&
+        char !== "\r" &&
+        char !== "\t" &&
+        char !== "\u001b" &&
+        char !== "\f"
+      ) {
+        control += 1;
+      }
+    }
+    return control / Math.max(1, text.length) > 0.01;
+  } catch {
+    return true;
+  }
 }
 
 const PLAIN_TEXT_EXTENSIONS = new Set([".md", ".markdown", ".mdx", ".txt", ".text", ".log"]);

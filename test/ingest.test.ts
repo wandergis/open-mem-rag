@@ -155,6 +155,48 @@ describe("document ingestion", () => {
     }
   });
 
+  it("sniffs PDF content even when the filename says text", async () => {
+    const rag = createTestRag();
+    try {
+      const result = await rag.ingest({
+        filename: "manual.txt",
+        mime: "text/plain",
+        data: loadFixture("text-zh.pdf")
+      });
+
+      expect(result.chunks).toBeGreaterThan(0);
+      const sources = await rag.search("退款政策", { topK: 3 });
+      expect(
+        sources.some((source) => source.docName === "manual.txt")
+      ).toBe(true);
+    } finally {
+      await rag.close();
+    }
+  });
+
+  it("rejects text renamed as PDF and binaries renamed as text", async () => {
+    const rag = createTestRag();
+    try {
+      await expect(
+        rag.ingest({
+          filename: "notes.pdf",
+          mime: "application/pdf",
+          data: Buffer.from("# 这不是 PDF\n\n只是 Markdown 文本。")
+        })
+      ).rejects.toMatchObject({ code: "UNSUPPORTED_FORMAT" });
+
+      await expect(
+        rag.ingest({
+          filename: "archive.txt",
+          mime: "text/plain",
+          data: Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00]), Buffer.alloc(64)])
+        })
+      ).rejects.toMatchObject({ code: "UNSUPPORTED_FORMAT" });
+    } finally {
+      await rag.close();
+    }
+  });
+
   it("rejects unsupported and oversized files", async () => {
     const rag = createTestRag({ maxUploadBytes: 10 });
     try {

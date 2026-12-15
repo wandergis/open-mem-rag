@@ -53,6 +53,9 @@ while the major version is `0`, minor releases may include breaking changes.
 
 ### Fixed
 
+- Content sniffing now runs before plain-text decoding: a PDF renamed `.txt`
+  is routed as PDF, while binary data renamed `.txt/.md` and text renamed
+  `.pdf` are rejected instead of being decoded or sent to the PDF parser.
 - Optional PDF parsers now report every page as needing OCR when the whole
   document has no text, instead of returning `EMPTY_DOCUMENT` and bypassing the
   OCR routing path.

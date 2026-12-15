@@ -58,6 +58,8 @@ flowchart TB
 | `core/errors.ts` | `RagError` 错误码与默认消息 |
 | `core/normalize.ts` | 去除 `<u>`、合并拆分标题、清理空白 |
 | `core/chunker.ts` | 标题面包屑、表格保护、递归切分、重叠 |
+
+文件类型先按内容识别（anydoc `formatFromBytes`），再回退扩展名。文本扩展名下出现二进制签名、或 PDF 扩展名但内容不是 PDF，会直接拒绝，不把二进制当 UTF-8 文本解码。
 | `core/retriever.ts` | query embedding + vector KNN + FTS + RRF |
 | `core/rewrite.ts` | 追问改写，复用 ChatModel，超时或失败回退原问题 |
 | `core/wiki.ts` | Markdown frontmatter/双链/标签解析，Wiki 列表、详情和图谱 |
