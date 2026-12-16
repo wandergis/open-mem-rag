@@ -111,5 +111,5 @@
 - `OCR_PROVIDER=auto` 支持 `OCR_AUTO_VLM=off|fallback|complex`：简单扫描走 classic，表格/公式/复杂页走 VL 或 VLM，失败按链回退。
 - OpenDataLoader/MuPDF 会返回页级 `hasTable`/`hasFormula` 信号；`OCR_ROUTE_COMPLEX_PAGES=true` 可把带文本层的表格页也送 OCR。
 - `npm run bench:vlm -- <manifest.json> <output-dir>` 可复跑页级对比；manifest 每项是 `{ "pdf": "...", "page": 1, "label": "..." }`。
-- 服务端在 `CHAT_PROVIDER=openai|magpie` 且主模型支持 image 时，`VLM_*` 留空会复用 `OPENAI_*`/`MAGPIE_*`；没有 VL sidecar 也能直接接入 VLM。
+- 服务端在 `CHAT_PROVIDER=openai` 且主模型支持 image 时，`VLM_*` 留空会复用 `OPENAI_*`；没有 VL sidecar 也能直接接入 VLM。
 - 24 页复测见上文；结果写入 `<output-dir>/results.json`，每页 Markdown 和 PDFium 文本分别保存。

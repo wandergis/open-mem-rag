@@ -233,7 +233,7 @@ Node 侧仍使用 `HttpOcrProvider`，只是 `OCR_VL_URL` 指向 8082。复杂�
 4. 空输出或 `finish_reason=length` 时提高 `max_tokens` 重试；仍失败则回退到已配置的 classic/VL provider。
 5. 返回页级 Markdown，进入现有 `chunkMarkdown` 和索引流程。
 
-`OCR_AUTO_VLM=complex`（默认）时复杂页优先 VLM，`fallback` 只做失败回退，`off` 保持 classic/VL。VLM 需要固定模型和 prompt，并对数字和表格关系做抽查。没有 PaddleOCR-VL sidecar 时，VLM 可以直接复用 `CHAT_PROVIDER=openai|magpie` 的多模态模型；classic/VL 没有按页 API 费用，但 CPU classic 实测约 40–65 秒/页，有 GPU 或已部署 VL 时通常更便宜。
+`OCR_AUTO_VLM=complex`（默认）时复杂页优先 VLM，`fallback` 只做失败回退，`off` 保持 classic/VL。VLM 需要固定模型和 prompt，并对数字和表格关系做抽查。没有 PaddleOCR-VL sidecar 时，VLM 可以直接复用 `CHAT_PROVIDER=openai` 的多模态模型；classic/VL 没有按页 API 费用，但 CPU classic 实测约 40–65 秒/页，有 GPU 或已部署 VL 时通常更便宜。
 
 页级信号来自三层：
 

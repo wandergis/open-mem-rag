@@ -37,24 +37,17 @@ const embedder = new OllamaEmbedder({
 });
 
 const chatProvider = (process.env.CHAT_PROVIDER ?? "ollama").toLowerCase();
+if (chatProvider !== "ollama" && chatProvider !== "openai") {
+  throw new Error('CHAT_PROVIDER must be "ollama" or "openai"');
+}
 const openAiBaseUrl = (
-  process.env.OPENAI_BASE_URL ??
-  process.env.MAGPIE_BASE_URL ??
-  process.env.ANTHROPIC_BASE_URL ??
-  "https://api.openai.com/v1"
+  process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1"
 ).replace(/\/+$/, "");
-const openAiApiKey =
-  process.env.OPENAI_API_KEY ??
-  process.env.MAGPIE_API_KEY ??
-  process.env.ANTHROPIC_AUTH_TOKEN ??
-  "";
-const openAiModel =
-  process.env.OPENAI_MODEL ??
-  process.env.MAGPIE_MODEL ??
-  "gpt-4o-mini";
+const openAiApiKey = process.env.OPENAI_API_KEY ?? "";
+const openAiModel = process.env.OPENAI_MODEL ?? "gpt-4o-mini";
 
 const chatModel =
-  chatProvider === "openai" || chatProvider === "magpie"
+  chatProvider === "openai"
     ? new OpenAIChatModel({
         baseUrl: openAiBaseUrl,
         apiKey: openAiApiKey,
@@ -180,8 +173,8 @@ if (!process.env.ON_SCANNED_PAGES && ocrProviderMode !== "none") {
   );
 }
 const vlmReasoning = String(process.env.VLM_REASONING_EFFORT ?? "low");
-const chatUsesOpenAi = chatProvider === "openai" || chatProvider === "magpie";
-const reusedVlmModel = process.env.OPENAI_MODEL || process.env.MAGPIE_MODEL;
+const chatUsesOpenAi = chatProvider === "openai";
+const reusedVlmModel = process.env.OPENAI_MODEL;
 const vlmBaseUrl =
   process.env.VLM_BASE_URL || (chatUsesOpenAi ? openAiBaseUrl : undefined);
 const vlmModel =
@@ -213,7 +206,7 @@ const vlmConfig =
     : undefined;
 if (ocrProviderMode === "vlm" && !vlmConfig) {
   console.warn(
-    "[warn] OCR_PROVIDER=vlm requires VLM_BASE_URL/VLM_MODEL, or a multimodal OPENAI_MODEL/MAGPIE_MODEL; OCR will be disabled."
+    "[warn] OCR_PROVIDER=vlm requires VLM_BASE_URL/VLM_MODEL, or a multimodal OPENAI_MODEL; OCR will be disabled."
   );
 }
 if (vlmConfig) {
@@ -274,14 +267,14 @@ const rag = createRagModule({
     embedApiKey: process.env.MEM0_EMBED_API_KEY || undefined,
     llmBaseUrl:
       process.env.MEM0_LLM_BASE_URL ||
-      (chatProvider === "openai" || chatProvider === "magpie" ? openAiBaseUrl : undefined),
+      (chatProvider === "openai" ? openAiBaseUrl : undefined),
     llmApiKey:
       process.env.MEM0_LLM_API_KEY ||
-      (chatProvider === "openai" || chatProvider === "magpie" ? openAiApiKey : undefined),
+      (chatProvider === "openai" ? openAiApiKey : undefined),
     embedModel: process.env.EMBED_MODEL ?? "bge-m3",
     chatModel:
       process.env.MEM0_CHAT_MODEL ??
-      (chatProvider === "openai" || chatProvider === "magpie"
+      (chatProvider === "openai"
         ? openAiModel
         : process.env.CHAT_MODEL),
     infer: process.env.MEM0_INFER !== "false",
@@ -301,7 +294,7 @@ const publicConfig: PublicConfig = {
   chat: {
     provider: chatProvider,
     model:
-      chatProvider === "openai" || chatProvider === "magpie"
+      chatProvider === "openai"
         ? openAiModel
         : process.env.CHAT_MODEL ?? "qwen2.5:7b"
   },

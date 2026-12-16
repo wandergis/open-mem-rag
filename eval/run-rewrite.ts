@@ -106,24 +106,21 @@ function buildChatModel(args: Map<string, string | true>): ChatModel {
   const timeoutMs = Number(args.get("chat-timeout") ?? 60_000);
   const maxTokens = Number(args.get("chat-max-tokens") ?? 96);
 
-  if (provider === "openai" || provider === "magpie") {
+  if (provider === "openai") {
     return new OpenAIChatModel({
       baseUrl: String(
         args.get("chat-base-url") ??
           process.env.OPENAI_BASE_URL ??
-          process.env.MAGPIE_BASE_URL ??
           "https://api.openai.com/v1"
       ),
       apiKey: String(
         args.get("chat-api-key") ??
           process.env.OPENAI_API_KEY ??
-          process.env.MAGPIE_API_KEY ??
           ""
       ),
       model: String(
         args.get("chat-model") ??
           process.env.OPENAI_MODEL ??
-          process.env.MAGPIE_MODEL ??
           "gpt-4o-mini"
       ),
       temperature: 0,
@@ -147,7 +144,7 @@ function buildChatModel(args: Map<string, string | true>): ChatModel {
     });
   }
 
-  throw new Error('--chat-provider must be "openai", "magpie", or "ollama"');
+  throw new Error('--chat-provider must be "openai" or "ollama"');
 }
 
 function p95(values: number[]): number {

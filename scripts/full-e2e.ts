@@ -11,25 +11,18 @@ import type { MemoryItem } from "../src/core/types.js";
 
 const ollamaBase = (process.env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434").replace(/\/+$/, "");
 const gatewayBase = (
-  process.env.OPENAI_BASE_URL ??
-  process.env.MAGPIE_BASE_URL ??
-  process.env.ANTHROPIC_BASE_URL ??
-  "https://api.openai.com/v1"
+  process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1"
 ).replace(/\/+$/, "");
-const gatewayKey =
-  process.env.OPENAI_API_KEY ??
-  process.env.MAGPIE_API_KEY ??
-  process.env.ANTHROPIC_AUTH_TOKEN ??
-  "";
-const modelName = process.env.OPENAI_MODEL ?? process.env.MAGPIE_MODEL;
+const gatewayKey = process.env.OPENAI_API_KEY ?? "";
+const modelName = process.env.OPENAI_MODEL;
 
 if (!gatewayKey) {
   throw new Error(
-    "Set OPENAI_API_KEY (or MAGPIE_API_KEY) to run the full E2E test"
+    "Set OPENAI_API_KEY to run the full E2E test"
   );
 }
 if (!modelName) {
-  throw new Error("Set OPENAI_MODEL (or MAGPIE_MODEL) to run the full E2E test");
+  throw new Error("Set OPENAI_MODEL to run the full E2E test");
 }
 
 const directory = mkdtempSync(join(tmpdir(), "open-mem-rag-full-"));

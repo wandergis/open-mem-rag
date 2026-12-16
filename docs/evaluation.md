@@ -134,7 +134,7 @@ npm run eval:rewrite:real
 --live                     # 调用真实改写模型
 --rewrite-mode auto|always|off
 --rewrite-timeout 3000
---chat-provider openai|magpie|ollama
+--chat-provider openai|ollama
 --chat-base-url / --chat-api-key / --chat-model
 --min-reference-recall 0.9
 --min-reference-ndcg 0.9

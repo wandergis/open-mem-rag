@@ -49,9 +49,9 @@
 | `OCR_FALLBACK_TO_VL` | `true` | classic 失败时回退 VL |
 | `OCR_ROUTE_COMPLEX_PAGES` | `false` | 文本页含表格/复杂版面时也送 OCR |
 | `OCR_AUTO_VLM` | `complex` | `auto` 模式下 VLM 策略：`complex`、`fallback` 或 `off` |
-| `VLM_BASE_URL` | 空 | OpenAI 兼容 VLM 地址；openai/magpie 模式下留空则复用 `OPENAI_BASE_URL` |
+| `VLM_BASE_URL` | 空 | OpenAI 兼容 VLM 地址；openai 模式下留空则复用 `OPENAI_BASE_URL` |
 | `VLM_API_KEY` | 空 | VLM API key；留空则复用 `OPENAI_API_KEY` |
-| `VLM_MODEL` | 空 | 视觉模型 ID；留空则复用 `OPENAI_MODEL`/`MAGPIE_MODEL`，该模型必须支持 image |
+| `VLM_MODEL` | 空 | 视觉模型 ID；留空则复用 `OPENAI_MODEL`，该模型必须支持 image |
 | `VLM_DPI` | `150` | 页面渲染分辨率 |
 | `VLM_MAX_DIMENSION` | `1800` | 图片最长边上限 |
 | `VLM_MAX_TOKENS` | `8192` | 单页输出上限；密集页可给 12288 |
@@ -86,7 +86,7 @@
 
 VLM 端点会收到页面图片；端点在本机还是远程由部署决定。
 
-没有 PaddleOCR-VL 时，VLM 是最容易接入的复杂页方案。`CHAT_PROVIDER=openai|magpie` 且 `OPENAI_MODEL`/`MAGPIE_MODEL` 支持 `image` 输入时，`VLM_*` 留空会自动复用同一个 base URL、key 和 model；主问答模型是纯文本时单独设置 `VLM_MODEL`。
+没有 PaddleOCR-VL 时，VLM 是最容易接入的复杂页方案。`CHAT_PROVIDER=openai` 且 `OPENAI_MODEL` 支持 `image` 输入时，`VLM_*` 留空会自动复用同一个 base URL、key 和 model；主问答模型是纯文本时单独设置 `VLM_MODEL`。
 
 CPU-only 且没有 VL sidecar 时，VLM 往往比 classic 更快，也不需要额外部署 OCR 模型；代价是按图片/输出 token 计费。有 GPU 或已部署 VL 时，VL 通常更便宜。
 
@@ -246,7 +246,7 @@ DB_PATH=./data/knowledge-m3.db
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `CHAT_PROVIDER` | `ollama` | `ollama` / `openai` / `magpie` |
+| `CHAT_PROVIDER` | `ollama` | `ollama` / `openai` |
 | `CHAT_MODEL` | `qwen2.5:7b` | `CHAT_PROVIDER=ollama` 时使用 |
 | `NUM_CTX` | `8192` | Ollama 上下文长度 |
 | `TEMPERATURE` | `0.2` | 采样温度 |
@@ -256,7 +256,7 @@ DB_PATH=./data/knowledge-m3.db
 | `OPENAI_API_KEY` | 空 | 网关密钥 |
 | `OPENAI_MODEL` | `gpt-4o-mini` | 网关模型名 |
 
-`CHAT_PROVIDER=openai` 或 `magpie` 时，`OPENAI_*` 生效。`OPENAI_API_KEY` 可以复用 `MAGPIE_API_KEY` 或 `ANTHROPIC_AUTH_TOKEN`。
+`CHAT_PROVIDER=openai` 时，`OPENAI_*` 生效。
 
 ### 记忆
 
