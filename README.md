@@ -1,5 +1,7 @@
 # Open Mem RAG
 
+[English](README.en.md) | 简体中文
+
 可嵌入 Node.js 的本地 RAG 与长期记忆模块，自带 React 工作台。
 
 面向中文文档：PDF、Office、EPUB、CSV、Markdown、TXT 入库，混合检索、引用问答、长期记忆和 Wiki 共用一套本地索引。数据落在 SQLite 与本地文件目录，核心模块不依赖 Web 框架。
