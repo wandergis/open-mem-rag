@@ -10,18 +10,26 @@ import { silentLogger } from "../src/core/logger.js";
 import type { MemoryItem } from "../src/core/types.js";
 
 const ollamaBase = (process.env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434").replace(/\/+$/, "");
-const magpieBase = (
+const gatewayBase = (
+  process.env.OPENAI_BASE_URL ??
   process.env.MAGPIE_BASE_URL ??
   process.env.ANTHROPIC_BASE_URL ??
-  "http://127.0.0.1:3425"
+  "https://api.openai.com/v1"
 ).replace(/\/+$/, "");
-const magpieKey = process.env.MAGPIE_API_KEY ?? process.env.ANTHROPIC_AUTH_TOKEN ?? "";
-const modelName = process.env.MAGPIE_MODEL ?? "qwen-token-plan/glm-5.3";
+const gatewayKey =
+  process.env.OPENAI_API_KEY ??
+  process.env.MAGPIE_API_KEY ??
+  process.env.ANTHROPIC_AUTH_TOKEN ??
+  "";
+const modelName = process.env.OPENAI_MODEL ?? process.env.MAGPIE_MODEL;
 
-if (!magpieKey) {
+if (!gatewayKey) {
   throw new Error(
-    "Set MAGPIE_API_KEY (or ANTHROPIC_AUTH_TOKEN) to run the full E2E test"
+    "Set OPENAI_API_KEY (or MAGPIE_API_KEY) to run the full E2E test"
   );
+}
+if (!modelName) {
+  throw new Error("Set OPENAI_MODEL (or MAGPIE_MODEL) to run the full E2E test");
 }
 
 const directory = mkdtempSync(join(tmpdir(), "open-mem-rag-full-"));
@@ -31,8 +39,8 @@ const embedder = new OllamaEmbedder({
   dimensions: 1024
 });
 const chatModel = new OpenAIChatModel({
-  baseUrl: magpieBase,
-  apiKey: magpieKey,
+  baseUrl: gatewayBase,
+  apiKey: gatewayKey,
   model: modelName,
   temperature: 0.1,
   maxTokens: 2048,
@@ -52,8 +60,8 @@ const rag = createRagModule({
     dimensions: 1024,
     embedBaseUrl: ollamaBase,
     embedApiKey: "ollama",
-    llmBaseUrl: magpieBase,
-    llmApiKey: magpieKey,
+    llmBaseUrl: gatewayBase,
+    llmApiKey: gatewayKey,
     embedModel: process.env.EMBED_MODEL ?? "bge-m3",
     chatModel: modelName,
     infer: process.env.MEM0_INFER !== "false",

@@ -42,7 +42,7 @@
 
 - Node.js 22+
 - [Ollama](https://ollama.com)，用于默认 embedding 和本地对话
-- 可选：任意 OpenAI 兼容网关，例如 vLLM、LM Studio、Magpie
+- 可选：任意 OpenAI 兼容网关，例如 vLLM、LM Studio、OpenAI
 
 ```bash
 ollama pull quentinz/bge-small-zh-v1.5

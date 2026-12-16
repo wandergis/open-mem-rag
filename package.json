@@ -70,6 +70,7 @@
     "eval:rewrite": "tsx eval/run-rewrite.ts --no-write --min-reference-recall 0.9 --min-reference-ndcg 0.9",
     "eval:rewrite:real": "tsx eval/run-rewrite.ts --embedder ollama --live --chat-provider openai --rewrite-timeout 3000",
     "smoke:magpie": "tsx scripts/magpie-smoke.ts",
+    "smoke:gateway": "tsx scripts/magpie-smoke.ts",
     "smoke:liteparse": "tsx scripts/liteparse-smoke.ts",
     "measure:bbox": "tsx scripts/measure-bbox.ts",
     "odl:batch": "tsx scripts/opendataloader-batch.ts",

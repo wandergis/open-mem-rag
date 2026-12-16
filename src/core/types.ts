@@ -440,7 +440,7 @@ export interface OcrConfig {
 }
 
 export interface VlmOcrConfig {
-  /** OpenAI-compatible chat completions base URL, e.g. http://127.0.0.1:3425/v1 */
+  /** OpenAI-compatible chat completions base URL, e.g. http://127.0.0.1:8000/v1 */
   baseUrl: string;
   apiKey?: string;
   model: string;

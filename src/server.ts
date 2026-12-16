@@ -41,7 +41,7 @@ const openAiBaseUrl = (
   process.env.OPENAI_BASE_URL ??
   process.env.MAGPIE_BASE_URL ??
   process.env.ANTHROPIC_BASE_URL ??
-  "http://127.0.0.1:3425"
+  "https://api.openai.com/v1"
 ).replace(/\/+$/, "");
 const openAiApiKey =
   process.env.OPENAI_API_KEY ??
@@ -51,7 +51,7 @@ const openAiApiKey =
 const openAiModel =
   process.env.OPENAI_MODEL ??
   process.env.MAGPIE_MODEL ??
-  "qwen-token-plan/glm-5.3";
+  "gpt-4o-mini";
 
 const chatModel =
   chatProvider === "openai" || chatProvider === "magpie"

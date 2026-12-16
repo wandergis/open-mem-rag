@@ -47,13 +47,13 @@ OpenDataLoader sidecar 的单元测试用本地 HTTP mock，不需要 Java。真
 | `npm test` | Vitest 离线测试 |
 | `npm run build` | 编译 `src` 到 `dist` |
 | `npm start` | 运行 `dist/server.js` |
-| `npm run smoke:magpie` | Magpie LLM 冒烟，HashEmbedder |
+| `npm run smoke:gateway` | OpenAI 兼容网关冒烟，HashEmbedder |
 | `npm run smoke:liteparse` | LiteParse/OCRia 解析单个 PDF，打印耗时与预览 |
 | `npm run measure:bbox` | 测量 OpenDataLoader 输出中 chunk 到 bbox 的映射覆盖率 |
 | `npm run odl:batch` | 用一个 JVM 批量转换目录内 PDF，输出 Markdown + JSON |
 | `npm run bench:vlm` | 按 manifest 跑 VLM 整页 OCR，输出 Markdown、PDFium 文本和 token/耗时 |
 | `npm run wiki:backfill` | 从已保存的 Markdown 原文补建 Wiki 笔记和双链 |
-| `npm run smoke:full` | bge-m3 + Magpie + mem0 完整 E2E |
+| `npm run smoke:full` | bge-m3 + OpenAI 兼容网关 + mem0 完整 E2E |
 
 ## 测试结构
 
@@ -100,21 +100,23 @@ npm run eval:rewrite:real # bge-m3 + 真实改写模型
 
 ## 真实链路
 
-### Magpie + 真实 LLM
+### OpenAI 兼容网关 + 真实 LLM
 
 ```bash
-export MAGPIE_BASE_URL=http://127.0.0.1:3425
-export MAGPIE_API_KEY=...
-npm run smoke:magpie
+export OPENAI_BASE_URL=http://127.0.0.1:8000/v1
+export OPENAI_API_KEY=...
+export OPENAI_MODEL=your-model
+npm run smoke:gateway
 ```
 
-### bge-m3 + Magpie + mem0
+### bge-m3 + OpenAI 兼容网关 + mem0
 
 ```bash
 ollama pull bge-m3
 
-export MAGPIE_BASE_URL=http://127.0.0.1:3425
-export MAGPIE_API_KEY=...
+export OPENAI_BASE_URL=http://127.0.0.1:8000/v1
+export OPENAI_API_KEY=...
+export OPENAI_MODEL=your-model
 npm run smoke:full
 ```
 

@@ -26,9 +26,9 @@ interface OpenAIChunk {
 /**
  * OpenAI-compatible chat client.
  *
- * Works with Magpie's `/v1/chat/completions`, vLLM, LM Studio, and any other
- * provider that speaks the OpenAI streaming format. Reasoning deltas are
- * ignored; only `delta.content` is emitted.
+ * Works with any OpenAI-compatible `/v1/chat/completions` gateway that uses
+ * the OpenAI streaming format. Reasoning deltas are ignored; only
+ * `delta.content` is emitted.
  */
 export class OpenAIChatModel implements ChatModel {
   private readonly endpoint: string;
@@ -40,7 +40,7 @@ export class OpenAIChatModel implements ChatModel {
   private readonly extraHeaders: Record<string, string>;
 
   constructor(options: OpenAIChatModelOptions) {
-    const baseUrl = (options.baseUrl ?? "http://127.0.0.1:3425").replace(/\/+$/, "");
+    const baseUrl = (options.baseUrl ?? "https://api.openai.com/v1").replace(/\/+$/, "");
     this.endpoint = baseUrl.endsWith("/v1")
       ? `${baseUrl}/chat/completions`
       : `${baseUrl}/v1/chat/completions`;

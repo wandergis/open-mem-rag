@@ -155,9 +155,9 @@ sidecar 的构建和 HTTPS 契约见 `sidecars/opendataloader/README.md`。它�
 import { VlmOcrProvider } from "open-mem-rag";
 
 const ocrProvider = new VlmOcrProvider({
-  baseUrl: "http://127.0.0.1:3425/v1",
+  baseUrl: "http://127.0.0.1:8000/v1",
   apiKey: process.env.VLM_API_KEY,
-  model: "qwen-token-plan/deepseek-v4.1-flash-1017",
+  model: "your-multimodal-model",
   dpi: 150,
   maxTokens: 8192,
   reasoningEffort: "low",

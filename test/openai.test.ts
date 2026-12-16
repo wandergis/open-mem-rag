@@ -58,7 +58,7 @@ describe("OpenAIChatModel", () => {
     const model = new OpenAIChatModel({
       baseUrl,
       apiKey: "test",
-      model: "qwen-token-plan/glm-5.3",
+      model: "test-model",
       timeoutMs: 5_000
     });
     const messages: ChatMessage[] = [{ role: "user", content: "你好" }];

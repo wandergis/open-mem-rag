@@ -121,10 +121,10 @@ HashEmbedder 是词面模型，不能代表真实语义能力。它主要用于 
 # 离线：HashEmbedder + reference，CI 使用
 npm run eval:rewrite
 
-# 真实：bge-m3 + Magpie 对话模型，跑 baseline/reference/live
-OPENAI_BASE_URL=http://127.0.0.1:3425 \
-OPENAI_API_KEY=magpie \
-OPENAI_MODEL=qwen-token-plan/glm-5.3 \
+# 真实：bge-m3 + OpenAI 兼容对话模型，跑 baseline/reference/live
+OPENAI_BASE_URL=http://127.0.0.1:8000/v1 \
+OPENAI_API_KEY=... \
+OPENAI_MODEL=your-model \
 npm run eval:rewrite:real
 ```
 
@@ -142,7 +142,7 @@ npm run eval:rewrite:real
 
 ### 当前结果
 
-bge-m3 + Magpie `qwen-token-plan/glm-5.3`，`reasoning_effort=none`，40 条用例：
+bge-m3 + 内部 Magpie 网关的 `qwen-token-plan/glm-5.3`，`reasoning_effort=none`，40 条用例：
 
 | 模式 | Recall@6 | MRR | NDCG | Phrase |
 | --- | --- | --- | --- | --- |

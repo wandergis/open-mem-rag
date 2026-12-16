@@ -74,7 +74,7 @@ flowchart TB
 | `adapters/opendataloader-sidecar.ts` | 常驻 OpenDataLoader sidecar 的 HTTP transport，复用同一套后处理 |
 | `adapters/mupdf.ts` | 可选 MuPDF/PyMuPDF 解析器：按页文本与表格，外部 Python 依赖，AGPL/商业许可 |
 | `core/pdf-markdown.ts` | 页面拆分、CJK 行合并、H4–H6 降级、空文本页检测 |
-| `adapters/openai.ts` | OpenAI 兼容 `/v1/chat/completions`，接 Magpie/vLLM/LM Studio |
+| `adapters/openai.ts` | OpenAI 兼容 `/v1/chat/completions`，接 vLLM/LM Studio/OpenAI |
 | `adapters/hono.ts` | 示例 HTTP 路由、任务状态、记忆管理、原始文件存储与下载 |
 
 ## PDF 路由

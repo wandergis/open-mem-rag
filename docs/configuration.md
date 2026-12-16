@@ -105,9 +105,9 @@ OCR_PROVIDER=auto
 OCR_AUTO_VLM=complex      # complex | fallback | off
 OCR_ROUTE_COMPLEX_PAGES=true
 
-VLM_BASE_URL=http://127.0.0.1:3425/v1
-VLM_API_KEY=magpie
-VLM_MODEL=qwen-token-plan/deepseek-v4.1-flash-1017
+VLM_BASE_URL=http://127.0.0.1:8000/v1
+VLM_API_KEY=your-key
+VLM_MODEL=your-multimodal-model
 VLM_DPI=150
 VLM_MAX_TOKENS=8192
 VLM_REASONING_EFFORT=low
@@ -120,8 +120,8 @@ ON_SCANNED_PAGES=ocr
 
 ```bash
 CHAT_PROVIDER=openai
-OPENAI_BASE_URL=http://127.0.0.1:3425/v1
-OPENAI_API_KEY=magpie
+OPENAI_BASE_URL=http://127.0.0.1:8000/v1
+OPENAI_API_KEY=your-key
 OPENAI_MODEL=your-multimodal-model   # 必须支持 image
 
 OCR_PROVIDER=auto
@@ -252,9 +252,9 @@ DB_PATH=./data/knowledge-m3.db
 | `TEMPERATURE` | `0.2` | 采样温度 |
 | `MAX_OUTPUT_TOKENS` | `1024` | Ollama 输出上限 |
 | `CHAT_TIMEOUT_MS` | `240000` | OpenAI 兼容流总超时 |
-| `OPENAI_BASE_URL` | `http://127.0.0.1:3425` | OpenAI 兼容网关 |
+| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | OpenAI 兼容网关 |
 | `OPENAI_API_KEY` | 空 | 网关密钥 |
-| `OPENAI_MODEL` | `qwen-token-plan/glm-5.3` | 网关模型名 |
+| `OPENAI_MODEL` | `gpt-4o-mini` | 网关模型名 |
 
 `CHAT_PROVIDER=openai` 或 `magpie` 时，`OPENAI_*` 生效。`OPENAI_API_KEY` 可以复用 `MAGPIE_API_KEY` 或 `ANTHROPIC_AUTH_TOKEN`。
 
@@ -331,7 +331,7 @@ EMBED_DIM=512
 MEMORY_BACKEND=mem0
 MEM0_EMBED_BASE_URL=http://127.0.0.1:11434
 MEM0_EMBED_API_KEY=ollama
-MEM0_LLM_BASE_URL=http://127.0.0.1:3425
+MEM0_LLM_BASE_URL=http://127.0.0.1:8000/v1
 MEM0_LLM_API_KEY=...
 MEM0_INFER=true
 ```
@@ -400,7 +400,7 @@ createRagModule({
 ```json
 {
   "app": { "name": "open-mem-rag", "version": "0.10.0" },
-  "chat": { "provider": "openai", "model": "qwen-token-plan/glm-5.3" },
+  "chat": { "provider": "openai", "model": "gpt-4o-mini" },
   "embedding": { "provider": "ollama", "model": "quentinz/bge-small-zh-v1.5", "dimensions": 512 },
   "memory": { "backend": "mem0", "enabled": true, "infer": true },
   "pdf": {

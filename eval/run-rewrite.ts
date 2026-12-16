@@ -112,7 +112,7 @@ function buildChatModel(args: Map<string, string | true>): ChatModel {
         args.get("chat-base-url") ??
           process.env.OPENAI_BASE_URL ??
           process.env.MAGPIE_BASE_URL ??
-          "http://127.0.0.1:3425"
+          "https://api.openai.com/v1"
       ),
       apiKey: String(
         args.get("chat-api-key") ??
@@ -124,7 +124,7 @@ function buildChatModel(args: Map<string, string | true>): ChatModel {
         args.get("chat-model") ??
           process.env.OPENAI_MODEL ??
           process.env.MAGPIE_MODEL ??
-          "qwen-token-plan/glm-5.3"
+          "gpt-4o-mini"
       ),
       temperature: 0,
       maxTokens,

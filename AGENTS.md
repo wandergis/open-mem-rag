@@ -121,7 +121,7 @@ Rules:
 - Offline tests use `HashEmbedder` and `MockChatModel`.
 - `test/pdf-inspector.test.ts` skips on platforms without a native binding.
 - `test/mem0-integration.test.ts` uses a local mock embedding server.
-- `npm run smoke:full` requires Ollama `bge-m3` and a Magpie key.
+- `npm run smoke:full` requires Ollama `bge-m3` and an OpenAI-compatible gateway key.
 
 ## Data and secrets
 

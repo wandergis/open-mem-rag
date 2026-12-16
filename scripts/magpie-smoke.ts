@@ -8,16 +8,24 @@ import {
 } from "../src/index.js";
 
 const baseUrl =
+  process.env.OPENAI_BASE_URL ??
   process.env.MAGPIE_BASE_URL ??
   process.env.ANTHROPIC_BASE_URL ??
-  "http://127.0.0.1:3425";
-const apiKey = process.env.MAGPIE_API_KEY ?? process.env.ANTHROPIC_AUTH_TOKEN ?? "";
-const modelName = process.env.MAGPIE_MODEL ?? "qwen-token-plan/glm-5.3";
+  "https://api.openai.com/v1";
+const apiKey =
+  process.env.OPENAI_API_KEY ??
+  process.env.MAGPIE_API_KEY ??
+  process.env.ANTHROPIC_AUTH_TOKEN ??
+  "";
+const modelName = process.env.OPENAI_MODEL ?? process.env.MAGPIE_MODEL;
 
 if (!apiKey) {
   throw new Error(
-    "Set MAGPIE_API_KEY (or ANTHROPIC_AUTH_TOKEN) to run the Magpie smoke test"
+    "Set OPENAI_API_KEY (or MAGPIE_API_KEY) to run the gateway smoke test"
   );
+}
+if (!modelName) {
+  throw new Error("Set OPENAI_MODEL (or MAGPIE_MODEL) to run the gateway smoke test");
 }
 
 const directory = mkdtempSync(join(tmpdir(), "open-mem-rag-magpie-"));
