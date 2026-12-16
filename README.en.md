@@ -2,9 +2,9 @@
 
 English | [简体中文](README.md)
 
-A local knowledge base and long-term memory module for Node.js, with a React workspace.
+An embeddable local RAG and long-term memory module for Node.js, with a React workspace.
 
-It ingests PDF, Office, EPUB, CSV, Markdown, and TXT files, stores chunks and vectors in SQLite, and answers questions from retrieved passages and user memory. The core is a library (`createRagModule()`); the Hono server and React UI are reference adapters.
+Built for Chinese documents: PDF, Office, EPUB, CSV, Markdown, and TXT files are ingested, and hybrid retrieval, cited answers, long-term memory, and Wiki share one local index. Data stays in SQLite and local files; the core module does not depend on a web framework.
 
 > Status: `0.x`. Core APIs are usable, but interfaces, schema, and default embedding settings may change before `1.0`.
 
@@ -14,16 +14,16 @@ It ingests PDF, Office, EPUB, CSV, Markdown, and TXT files, stores chunks and ve
 
 <img src="docs/assets/ui-chat-light.png" alt="Open Mem RAG chat workspace" width="100%" />
 
-## Features
+## Why this exists
 
-- **Local-first storage**: documents, vectors, sessions, and memory stay on the machine. One module instance maps to one knowledge base or tenant; the caller passes `dbPath`.
-- **PDF pipeline**: `pdf-inspector` classifies pages and extracts Markdown. Scanned or complex pages can be routed to classic OCR or PaddleOCR-VL per page. Without OCR, ingest fails with `OCR_REQUIRED` and page numbers.
-- **Chinese hybrid retrieval**: bge-small-zh or bge-m3 for dense retrieval, jieba + SQLite FTS5 for model numbers, IDs, and domain terms, fused with RRF. The default 512-d model runs on CPU.
-- **Page-level citations**: sources include document, page, heading path, snippet, and score. Originals stay in `FILES_DIR` and open in the built-in viewer.
-- **Long-term memory**: mem0 OSS or the built-in lightweight backend, scoped by `userId`. Retrieved memory is shown separately from document citations.
-- **Wiki**: wikilinks, backlinks, tags, graph view, source notes, LLM-generated pages, and per-note edit history with a 50-revision cap.
-- **Follow-up rewrites**: multi-turn questions are rewritten with the existing chat model. Timeouts and failures fall back to the original query, with no extra model service.
-- **Embeddable**: `createRagModule()` is the entry point. Hono and React are example adapters; auth, tenant routing, and quotas belong to the host application.
+- **Local-first**: documents, vectors, sessions, and memory stay in local SQLite and Ollama, which suits private deployments. One instance maps to one knowledge base or tenant; the caller passes `dbPath`.
+- **Layered PDF handling**: `pdf-inspector` handles page-level classification and Markdown extraction. Scanned pages and complex layouts can be routed per page to classic OCR or PaddleOCR-VL. Without OCR configured, ingest returns `OCR_REQUIRED` with page numbers.
+- **Chinese hybrid retrieval**: bge-small-zh or bge-m3 handles semantic recall, while jieba + FTS5 handles model numbers, IDs, and domain terms; RRF fuses both result sets. The default 512-d model runs on CPU.
+- **Cited answers**: citations include document, page, heading path, snippet, and retrieval score. Original files stay in `FILES_DIR` and can be located by page in the built-in viewer.
+- **Long-term memory**: mem0 OSS or the built-in lightweight backend, isolated by `userId`. Documents and memory are retrieved separately so preferences do not leak into document citations.
+- **Wiki**: Markdown wikilinks, backlinks, tags, graph view, source notes, and LLM-generated pages. Notes share the RAG index and support editing, 50 revisions, and undoable deletion.
+- **Follow-up rewriting**: multi-turn questions are rewritten into standalone retrieval queries with the current chat model. Timeouts and failures fall back to the original question, with no extra model service.
+- **Embeddable**: the entry point is `createRagModule()`. Hono and React are example adapters; authentication, tenant routing, and quotas belong to the host application.
 
 ## Screenshots
 
@@ -43,7 +43,7 @@ It ingests PDF, Office, EPUB, CSV, Markdown, and TXT files, stores chunks and ve
 Requirements:
 
 - Node.js 22+
-- [Ollama](https://ollama.com) for the default embedding and chat models
+- [Ollama](https://ollama.com) for the default embedding and local chat models
 - Optional: an OpenAI-compatible gateway such as vLLM, LM Studio, or OpenAI
 
 ```bash
@@ -62,14 +62,14 @@ npm run dev
 
 Open <http://localhost:3000>.
 
-The default embedding is 512-d `bge-small-zh-v1.5`. For higher recall, use `bge-m3` with `EMBED_DIM=1024` and a new `DB_PATH`. Gateways, OCR sidecars, and all environment variables are listed in [Configuration](docs/configuration.md) (Chinese).
+The default embedding is 512-d `bge-small-zh-v1.5`. For higher quality, switch to `bge-m3` with `EMBED_DIM=1024` and a new `DB_PATH`. Gateways, OCR sidecars, and all environment variables are listed in [Configuration](docs/configuration.md) (Chinese).
 
-The default PDF path is `pdf-inspector + anydoc`. Optional full-document parsers:
+The default PDF pipeline is `pdf-inspector + anydoc`. For stronger layout analysis, enable an optional full-document parser:
 
 - `PDF_PARSER=opendataloader` (Java 11+ and `@opendataloader/pdf`)
-- `PDF_PARSER=mupdf` (Python + PyMuPDF; AGPL-3.0 or commercial)
+- `PDF_PARSER=mupdf` (Python + PyMuPDF; AGPL-3.0 or commercial license)
 
-Scanned pages still go through the OCR sidecar. Without a PaddleOCR-VL sidecar, a multimodal chat model can be reused for VLM page OCR; `OCR_AUTO_VLM` controls complex-page routing. Set `OPENDATALOADER_URL` to use the persistent JVM sidecar in `sidecars/opendataloader/`.
+Scanned pages still go through the OCR sidecar. When no PaddleOCR-VL sidecar is available, a multimodal chat model can be reused for VLM page OCR; `OCR_AUTO_VLM` controls complex-page routing. Set `OPENDATALOADER_URL` and start `sidecars/opendataloader/` to reuse a persistent JVM.
 
 ## Usage as a module
 
@@ -91,7 +91,7 @@ for await (const event of rag.chat({ query: "What is the refund policy?", userId
 await rag.close();
 ```
 
-The package is not published to npm. Run `npm run build`, then import it through a local path or `npm link`. API details, event types, Wiki methods, and custom adapters are in [Module usage](docs/usage.md) (Chinese).
+The package is not published to npm. Run `npm run build`, then import it through a local path or `npm link`. Parameters, event types, Wiki methods, and custom adapters are documented in [Module usage](docs/usage.md) (Chinese).
 
 ## Architecture
 
@@ -107,7 +107,7 @@ flowchart LR
   Answer -.preferences.-> Memory[(Long-term memory)]
 ```
 
-The HTTP server is only an adapter. See [Architecture and data model](docs/architecture.md) (Chinese) for PDF routing, OCR dispatch, the schema, and the memory path.
+The example server is only an HTTP adapter. PDF routing, OCR dispatch, the data model, and the memory path are documented in [Architecture and data model](docs/architecture.md) (Chinese).
 
 ## Evaluation
 
@@ -117,7 +117,7 @@ The HTTP server is only an adapter. See [Architecture and data model](docs/archi
 | bge-small-zh-v1.5 + hybrid (default) | 97.9% | 94.7% | 95.7% | 100% |
 | bge-m3 + hybrid | 97.9% | 96.8% | 97.3% | 97.9% |
 
-47 Chinese queries covering semantic, model-number, table, and multi-hop cases. The 40-case follow-up set scores `97.5 / 84.6 / 87.9` with the original question and `100 / 98.8 / 99.1` after `auto` rewrite (Recall / MRR / NDCG). Definitions, cases, and 2-vCPU measurements are in [Evaluation](docs/evaluation.md) (Chinese).
+47 Chinese queries cover semantic, model-number, table, and multi-hop cases. On the 40-case follow-up set, the original question scores `97.5 / 84.6 / 87.9` and `auto` rewrite scores `100 / 98.8 / 99.1` (Recall / MRR / NDCG). Definitions, cases, and 2-vCPU measurements are in [Evaluation](docs/evaluation.md) (Chinese).
 
 ## Documentation
 
@@ -134,13 +134,13 @@ Detailed documentation is currently in Chinese.
 
 ## Limitations
 
-- OCR requires a separate sidecar. Without one, scanned pages fail with `OCR_REQUIRED` and page numbers.
+- Scanned pages require a separately deployed OCR sidecar. Without one, ingest returns `OCR_REQUIRED` with page numbers.
 - `PDF_PARSER=opendataloader` requires Java 11+ and an extra npm package; `PDF_PARSER=mupdf` requires Python and PyMuPDF under AGPL-3.0 or a commercial license.
-- `OCR_PROVIDER=vlm` sends page images to the configured vision model; `OCR_AUTO_VLM` selects complex-page priority or fallback behavior.
-- No multi-tenant connection pool, authentication, billing, or audit log. These are left to the host application.
+- `OCR_PROVIDER=vlm` uses the configured vision model for page OCR; `OCR_AUTO_VLM` controls complex-page priority and fallback.
+- No multi-tenant connection pool, authentication, billing, or audit log; these belong to the host application.
 - SQLite runs as a single instance. Multiple replicas require per-tenant sharding or shared storage.
 - The example upload path reads files into memory and keeps task state in-process. Production use needs a durable queue and streaming uploads.
-- The example file endpoint is unauthenticated and reads full files. Production use needs authentication and streaming or Range responses.
+- The example original-file endpoint is unauthenticated and reads full files into memory. Production use needs authentication and streaming or Range responses.
 
 ## Contributing
 
