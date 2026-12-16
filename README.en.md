@@ -4,7 +4,7 @@ English | [简体中文](README.md)
 
 An embeddable local RAG and long-term memory module for Node.js, with a React workspace.
 
-Built for Chinese documents: PDF, Office, EPUB, CSV, Markdown, and TXT files are ingested, and hybrid retrieval, cited answers, long-term memory, and Wiki share one local index. Data stays in SQLite and local files; the core module does not depend on a web framework.
+Supports PDF, Office, EPUB, CSV, Markdown, and TXT ingestion, with Chinese tokenization and hybrid retrieval built in. Cited answers, long-term memory, and Wiki share one local index. Data stays in SQLite and local files; the core module does not depend on a web framework.
 
 > Status: `0.x`. Core APIs are usable, but interfaces, schema, and default embedding settings may change before `1.0`.
 
@@ -18,7 +18,7 @@ Built for Chinese documents: PDF, Office, EPUB, CSV, Markdown, and TXT files are
 
 - **Local-first**: documents, vectors, sessions, and memory stay in local SQLite and Ollama, which suits private deployments. One instance maps to one knowledge base or tenant; the caller passes `dbPath`.
 - **Layered PDF handling**: `pdf-inspector` handles page-level classification and Markdown extraction. Scanned pages and complex layouts can be routed per page to classic OCR or PaddleOCR-VL. Without OCR configured, ingest returns `OCR_REQUIRED` with page numbers.
-- **Chinese hybrid retrieval**: bge-small-zh or bge-m3 handles semantic recall, while jieba + FTS5 handles model numbers, IDs, and domain terms; RRF fuses both result sets. The default 512-d model runs on CPU.
+- **Hybrid retrieval**: bge-small-zh or bge-m3 handles semantic recall, while jieba + FTS5 handles Chinese keywords, model numbers, IDs, and domain terms; RRF fuses both result sets. The default 512-d model runs on CPU.
 - **Cited answers**: citations include document, page, heading path, snippet, and retrieval score. Original files stay in `FILES_DIR` and can be located by page in the built-in viewer.
 - **Long-term memory**: mem0 OSS or the built-in lightweight backend, isolated by `userId`. Documents and memory are retrieved separately so preferences do not leak into document citations.
 - **Wiki**: Markdown wikilinks, backlinks, tags, graph view, source notes, and LLM-generated pages. Notes share the RAG index and support editing, 50 revisions, and undoable deletion.

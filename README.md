@@ -4,7 +4,7 @@
 
 可嵌入 Node.js 的本地 RAG 与长期记忆模块，自带 React 工作台。
 
-面向中文文档：PDF、Office、EPUB、CSV、Markdown、TXT 入库，混合检索、引用问答、长期记忆和 Wiki 共用一套本地索引。数据落在 SQLite 与本地文件目录，核心模块不依赖 Web 框架。
+支持 PDF、Office、EPUB、CSV、Markdown、TXT 入库，内置中文分词和混合检索；引用问答、长期记忆和 Wiki 共用一套本地索引。数据落在 SQLite 与本地文件目录，核心模块不依赖 Web 框架。
 
 > 状态：`0.x`。核心模块和 API 已经可用，但接口、存储结构和默认 embedding 配置在 `1.0` 前仍可能调整。
 
@@ -18,7 +18,7 @@
 
 - **本地优先**：文档、向量、会话和记忆都在本机 SQLite 与 Ollama 中，适合私有部署。一个实例对应一个知识库或租户，`dbPath` 由调用方传入。
 - **PDF 分层处理**：`pdf-inspector` 做页级分类和 Markdown 提取；扫描页与复杂版面按页路由到 classic OCR 或 PaddleOCR-VL，未配置 OCR 时返回 `OCR_REQUIRED` 和页码。
-- **中文混合检索**：bge-small-zh / bge-m3 向量负责语义召回，jieba + FTS5 负责型号、编号和专有词，RRF 融合两路结果。默认 512 维，CPU 可跑。
+- **混合检索**：bge-small-zh / bge-m3 向量负责语义召回，jieba + FTS5 负责中文关键词、型号、编号和专有词，RRF 融合两路结果。默认 512 维，CPU 可跑。
 - **引用问答**：引用包含文档、页码、标题路径、片段和召回分数；原文件保存在 `FILES_DIR`，可在内置查看器中按页定位。
 - **长期记忆**：mem0 OSS 或内置 lightweight 后端按 `userId` 隔离；资料与记忆分轨召回，偏好不会混进引用。
 - **Wiki**：Markdown 双链、反向链接、标签、图谱、原稿和 LLM 生成页；笔记与问答共用索引，支持编辑、50 版历史和撤销删除。
